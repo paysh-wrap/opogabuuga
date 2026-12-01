@@ -93,17 +93,35 @@ def test_full_auto_requires_preflight(authed, clock):
 
 
 def test_arming_a_new_stage_account_downgrades_full_to_semi(authed, clock):
-    """§13: first N sessions of each stage run OFF/SEMI only — also when the account is armed AFTER FULL was set."""
+    """§13: first N sessions of each stage run OFF/SEMI only — also when the account is armed AFTER FULL was set.
+    D185: this warm-up applies to REAL accounts only."""
     clock.set(AT)
     ctl = authed.app.state.controller
     ctl.mode = "FULL"  # e.g. set while no account was armed (allowed_mode had nothing to check)
-    aid = authed.post("/api/accounts", json={"label": "E9", "stage": "EVAL"}).json()["id"]
+    body = {"label": "E9", "stage": "EVAL", "tradovate_account": "REAL9"}
+    aid = authed.post("/api/accounts", json=body).json()["id"]
     assert authed.patch(f"/api/accounts/{aid}", json={"armed": True}).status_code == 200
     assert ctl.mode == "SEMI" and authed.get("/api/automation").json()["mode"] == "SEMI"
     with authed.app.state.sessionmaker() as s:
         from app.models import AuditLog
 
         assert s.query(AuditLog).filter(AuditLog.action == "automation.mode", AuditLog.entity == "SEMI").count() == 1
+
+
+def test_paper_account_skips_the_semi_warm_up(authed, clock):
+    """D185: a brand-new PAPER account (0 sessions in its stage) does not hold FULL-AUTO back; a real one still does."""
+    clock.set(AT)
+    ctl = authed.app.state.controller
+    ctl.mode = "FULL"
+    aid = authed.post("/api/accounts", json={"label": "P1", "stage": "EVAL"}).json()["id"]
+    assert authed.patch(f"/api/accounts/{aid}", json={"armed": True}).status_code == 200
+    assert ctl.mode == "FULL"
+    with authed.app.state.sessionmaker() as s:
+        assert ctl.set_mode(s, "FULL", "test") == "FULL"
+    body = {"label": "R1", "stage": "EVAL", "tradovate_account": "REAL1"}
+    rid = authed.post("/api/accounts", json=body).json()["id"]
+    assert authed.patch(f"/api/accounts/{rid}", json={"armed": True}).status_code == 200
+    assert ctl.mode == "SEMI"  # the real account still needs its SEMI sessions
 
 
 def test_flat_time_blocks_entries(authed, clock):

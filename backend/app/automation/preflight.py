@@ -89,8 +89,8 @@ def run(x: PreflightInput) -> PreflightResult:
 
 
 def allowed_mode(requested: str, stage_sessions: list[int], semi_sessions: int, conservative: bool) -> str:
-    """FULL-AUTO only after the first N sessions of each stage on every armed account, and never in
-    conservative mode (no position read-back). Otherwise the most it can be is SEMI."""
+    """FULL-AUTO only after the first N sessions of each stage on every armed REAL account (D185: the caller leaves
+    paper accounts out), and never in conservative mode (no position read-back). Otherwise the most it is SEMI."""
     if requested != "FULL":
         return requested
     if conservative or any(n < semi_sessions for n in stage_sessions):

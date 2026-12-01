@@ -68,7 +68,7 @@ Changes ONLY tiers/floor/middle/ceiling (10/12/14), warmup 10, max_risk_usd 140.
 Consistency guard (EVAL): cap 40%×1,250 = $500; day stop 38%×1,250 = $475 (D138; was 35%); reduce contracts to fit cap else Skip("CONSISTENCY_CAP").
 
 ## Automation (§13) & Payouts (§14)
-- Modes OFF | SEMI-AUTO | FULL-AUTO. Starts OFF. First 5 sessions of each stage: OFF/SEMI only.
+- Modes OFF | SEMI-AUTO | FULL-AUTO. Starts OFF. First 5 sessions of each stage: OFF/SEMI only on REAL accounts (D185: paper accounts skip this warm-up).
 - Pre-flight 09:25: broker, token >2 h, heartbeat, calendar, bias, VERIFY (LIVE), reconciled, no orphans, attestation, clock drift <2 s. Fail → OFF + banner.
 - Kill switch / mismatch / hedge / stop-modify pauses NEVER auto-resume.
 - Flatten: news −2 min; auto 16:40; hard flat 16:44 ET.

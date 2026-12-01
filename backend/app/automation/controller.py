@@ -365,7 +365,8 @@ class Controller:
         if requested != "OFF" and self.rules.error:
             raise ValueError(f"cannot enable automation: {self.rules.error}")
         armed = list(s.execute(select(Account).where(Account.armed)).scalars())
-        sessions = [st.stage_sessions(s, a) for a in armed]
+        # D185: the first-N-sessions SEMI warm-up guards REAL accounts only; paper (sim) accounts may go FULL at once
+        sessions = [st.stage_sessions(s, a) for a in armed if not a.is_sim]
         got = allowed_mode(
             requested,
             sessions,
