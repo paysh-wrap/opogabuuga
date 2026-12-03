@@ -670,3 +670,9 @@ Branch ccr-2354b05d-0csdc0 (= ccr-eea226b3-j4r2pm 74b83e4 + this session). Sessi
 - M4 fixed: rollback and load of pre-D167 saves keep at most ONE strategy choice ON (settings_store.enforce_one_choice; tests in test_strategy_exclusive.py).
 - Decisions D169-D173 in docs/DECISIONS.md: NOISE unchanged (12 variants rejected); CANDACE and late-day UNVERIFIED (late-day stays OFF); fast-pass odds caveat; early-close flatten (C1) NOT fixed, OPEN, user decision.
 - Open: C1 early-close flatten (Thanksgiving 11-26 and 11-27 are early-close days, watch manually).
+
+## 2026-12-03 Asia/London research (UNVERIFIED, nothing built)
+docs/results/asia_london/: Yahoo GC=F/NQ=F 1h (2024-07..2026-12) + 5m (~70 d), pick first 65 % / judge last 35 %. Only MGC Asia-range
+breakout at London (opposite-side stop, 1.5-2R, flat 08:00) was positive held-out (PF 1.09-1.24, avg R +0.02, noise level); all MNQ
+Asia/London, London ORB, Tokyo ORB, COMEX 08:20 ORB, Asia fades negative or too few trades. User declined Databento (2026-12-03), so no
+proper test. last30days run saved (no usable statistics). D193 desktop build dispatched at 901f301.
