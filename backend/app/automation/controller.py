@@ -1,6 +1,6 @@
 """Automation controller (§13): modes, approvals, fan-out to accounts, trade lifecycle, kill switch, safety monitor.
 
-Paper by default: the Sim adapter fills on the real TradingView prices. LIVE needs PAYTIENCE_ALLOW_LIVE + the
+Paper by default: the Sim adapter fills on the real TradingView prices. LIVE needs the
 checklist (§1.5) and a verified broker adapter — until then every account is a paper account.
 """
 

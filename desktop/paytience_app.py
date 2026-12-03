@@ -60,7 +60,7 @@ def ensure_env() -> None:
 
         env_file.write_text(
             f"PAYTIENCE_MASTER_KEY={new_master_key()}\nPAYTIENCE_WEBHOOK_SECRET={secrets.token_urlsafe(32)}\n"
-            "PAYTIENCE_ALLOW_LIVE=false\nPAYTIENCE_COOKIE_SECURE=false\n",
+            "PAYTIENCE_COOKIE_SECURE=false\n",
             encoding="utf-8",
         )
     for line in env_file.read_text(encoding="utf-8").splitlines():

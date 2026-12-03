@@ -1,4 +1,5 @@
-"""Live-Readiness Checklist (§1.5). PURE. LIVE orders need EVERY item true; the default is always PAPER."""
+"""Live-Readiness Checklist (§1.5). PURE. LIVE orders need EVERY item true; the default is always PAPER.
+D186 (user 2026-12-03): the PAYTIENCE_ALLOW_LIVE server flag is removed; every other item still applies."""
 
 from __future__ import annotations
 
@@ -28,7 +29,6 @@ def clean_paper_sessions(days: Iterable[PaperDay], today: date) -> int:
 
 @dataclass(frozen=True)
 class LiveInputs:
-    env_allow_live: bool  # PAYTIENCE_ALLOW_LIVE=true on the server
     toggle_on: bool  # Settings toggle (stored, typed phrase required to turn on)
     broker_name: str
     broker_reads_back: bool  # positions/fills read-back (CrossTrade yes)
@@ -46,7 +46,6 @@ def readiness_skipped(i: LiveInputs) -> bool:
 
 def checklist(i: LiveInputs) -> list[dict[str, object]]:
     items = [
-        ("server_allows_live", i.env_allow_live, "set PAYTIENCE_ALLOW_LIVE=true on the server"),
         ("live_toggle", i.toggle_on, f"turn on the live toggle and type {LIVE_PHRASE!r}"),
         ("broker_reads_back", i.broker_reads_back, f"{i.broker_name} cannot report positions — use CrossTrade"),
         ("broker_connected", i.broker_connected, "connect CrossTrade on the Connections page"),
@@ -61,8 +60,8 @@ def checklist(i: LiveInputs) -> list[dict[str, object]]:
     ]
     out: list[dict[str, object]] = [{"check": n, "ok": ok, "detail": "" if ok else d} for n, ok, d in items]
     if readiness_skipped(i):
-        out[4]["skipped"] = True
-        out[4]["detail"] = "skipped: readiness check turned OFF by the user (audit-logged)"
+        out[3]["skipped"] = True
+        out[3]["detail"] = "skipped: readiness check turned OFF by the user (audit-logged)"
     return out
 
 

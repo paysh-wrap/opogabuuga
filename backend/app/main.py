@@ -415,8 +415,8 @@ async def _watchdog(app: FastAPI) -> None:
 
 
 def _start_live(app: FastAPI) -> list[asyncio.Task[None]]:
-    """PAYTIENCE_ALLOW_LIVE=true only: attach CrossTrade for non-paper accounts. Orders still need the full
-    Live-Readiness Checklist (re-checked every 30 s; any failure → live orders refused)."""
+    """Attach CrossTrade for non-paper accounts when its key is saved (D186: no server flag any more). Orders still
+    need the full Live-Readiness Checklist (re-checked every 30 s; any failure → live orders refused)."""
     import types
 
     from sqlalchemy import select
@@ -450,7 +450,7 @@ def _start_live(app: FastAPI) -> list[asyncio.Task[None]]:
         return c
 
     ct = CrossTradeAdapter(token, st.http, tv, contract_for=contract_for)
-    flag = {"ok": False}
+    flag = st.live_flag  # D186: shared with /api/health and the Lab (PAPER until the checklist passes)
     st.controller.adapter.set_live(ct, accts, lambda: flag["ok"])
     st.controller.adapter.start()
 
@@ -528,8 +528,8 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             rows = [(e.symbol, e.payload) for e in s.execute(select(Event).where(Event.bar_time >= since)).scalars()]
         log.info("market_state.rebuilt", events=rebuild(app.state.market, rows))
         app.state.http = http_client(settings.http_timeout_s)
-        log.info("paytience.start", mode="LIVE" if settings.allow_live else "PAPER")
-        bg = _start_live(app) if settings.allow_live else []
+        log.info("paytience.start", mode="PAPER")  # D186: LIVE only once the full checklist passes (gate loop)
+        bg = _start_live(app)
         try:  # restart recovery: rebuild order management from the stored open trades + broker positions
             await app.state.controller.recover_open_trades()
         except Exception as e:  # never silent (§1.8)
@@ -569,6 +569,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
     app = FastAPI(title="Paytience", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
+    app.state.live_flag = {"ok": False}  # D186: True only while the Live-Readiness Checklist passes
     app.state.clock = clock or SystemClock()
     app.state.rules = RulesHolder(rules, plan=settings.rules_path.stem)
     app.state.engine = engine

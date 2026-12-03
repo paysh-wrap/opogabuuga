@@ -321,7 +321,7 @@ async def shadow_check(app: Any, s: Session, now: datetime, run: Runner | None =
         m["shadow"] = {"since": since.isoformat(), "sessions": sessions, **vars_perf(champ, chal), "verdict": verdict}
         prop.metrics = m
         if verdict == "pass":
-            auto = si.auto_promote_paper and not st.settings.allow_live
+            auto = si.auto_promote_paper and not st.live_flag["ok"]  # D186
             prop.status = "approved" if auto else "pending"
             audit.record(s, st.clock, "lab", "lab.shadow_passed", str(prop.id), {"auto_approved": auto})
             st.controller.notify(

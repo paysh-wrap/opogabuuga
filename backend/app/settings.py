@@ -16,7 +16,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PAYTIENCE_", env_file=(REPO_ROOT / ".env", ".env"), extra="ignore")
 
     env: str = "dev"
-    allow_live: bool = False  # §1.5 — LIVE also needs UI toggle + typed phrase + checklist
     database_url: str = f"sqlite:///{REPO_ROOT / 'data' / 'paytience.db'}"
     redis_url: str = "redis://localhost:6379/0"
     rules_path: Path = REPO_ROOT / "config" / "rules" / "lucid_flex_25k.yaml"  # default plan; switch on Risk page

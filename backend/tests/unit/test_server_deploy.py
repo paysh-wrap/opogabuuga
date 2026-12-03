@@ -36,7 +36,7 @@ def test_only_caddy_publishes_ports_and_the_api_trusts_only_that_proxy():
     assert sorted(s["caddy"]["ports"]) == ["443:443", "443:443/udp", "80:80"]
     env = s["api"]["environment"]
     assert env["PAYTIENCE_COOKIE_SECURE"] == "true" and env["PAYTIENCE_FORWARDED_ALLOW_IPS"] == "*"
-    assert env["PAYTIENCE_ALLOW_LIVE"].endswith(":-false}")  # PAPER unless the user opts in (§1.5)
+    assert "PAYTIENCE_ALLOW_LIVE" not in env  # D186: no env flag; LIVE needs the full in-app checklist (§1.5)
 
 
 def test_caddy_opens_only_the_webhook_post_without_the_edge_login():

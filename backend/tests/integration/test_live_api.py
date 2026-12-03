@@ -2,7 +2,7 @@ def test_live_checklist_defaults_to_paper(authed):
     r = authed.get("/api/live").json()
     assert r["live"] is False and r["toggle_on"] is False
     checks = {c["check"]: c["ok"] for c in r["checklist"]}
-    assert checks["server_allows_live"] is False and checks["broker_reads_back"] is True  # sim reads back
+    assert "server_allows_live" not in checks and checks["broker_reads_back"] is True  # D186 flag removed; sim reads back
     assert checks["paper_sessions"] is False and "indicator_parity" not in checks  # B1: dead item replaced
     assert r["readiness"] == {"mode": "paper_sessions", "sessions": 0, "needed": 20}
 
@@ -88,3 +88,41 @@ def test_readiness_toggle_off_skips_one_item_and_is_audited(authed):
     back = authed.put("/api/live/readiness", json={"mode": "paper_sessions"}).json()
     assert back["readiness"]["mode"] == "paper_sessions"
     assert next(c for c in back["checklist"] if c["check"] == "paper_sessions")["ok"] is False
+
+
+def test_d186_mode_follows_the_live_checklist_not_an_env_flag(authed):
+    """D186: no PAYTIENCE_ALLOW_LIVE; the header mode is LIVE only while the gate loop says the checklist passes."""
+    st = authed.app.state
+    assert not hasattr(st.settings, "allow_live")
+    assert authed.get("/api/health").json()["mode"] == "PAPER"
+    st.live_flag["ok"] = True
+    assert authed.get("/api/health").json()["mode"] == "LIVE"
+    st.live_flag["ok"] = False
+
+
+def test_d186_crosstrade_attaches_at_startup_without_an_env_flag(authed):
+    """A saved CrossTrade key attaches the live route at startup; orders still need every checklist item."""
+    import asyncio
+
+    from app.crypto import Vault
+    from app.main import _start_live
+    from app.models import ApiCredential
+
+    st = authed.app.state
+    with st.sessionmaker() as s:
+        blob = Vault(st.settings.master_key.get_secret_value()).seal({"token": "t"})
+        row = ApiCredential(provider="crosstrade", ciphertext=blob, status="connected", updated_at=st.clock.now())
+        s.add(row)
+        s.commit()
+    seen = {}
+    st.controller.adapter.set_live = lambda ct, accts, ok: seen.update(ct=ct, ok=ok)
+    st.controller.adapter.start = lambda: None
+
+    async def go():
+        tasks = _start_live(authed.app)
+        for t in tasks:
+            t.cancel()
+        return tasks
+
+    assert len(asyncio.run(go())) == 2 and seen["ct"].name
+    assert seen["ok"]() is False  # PAPER until the checklist passes

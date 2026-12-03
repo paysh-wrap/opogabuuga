@@ -12,7 +12,7 @@ from app.risk.live_gate import (
     live_allowed,
 )
 
-OK = LiveInputs(True, True, "crosstrade", True, True, MIN_PAPER_SESSIONS, 0, True, None)
+OK = LiveInputs(True, "crosstrade", True, True, MIN_PAPER_SESSIONS, 0, True, None)
 
 
 def test_all_ok_allows_live():
@@ -22,7 +22,6 @@ def test_all_ok_allows_live():
 
 def test_any_single_failure_blocks_live():
     for f in [
-        {"env_allow_live": False},
         {"toggle_on": False},
         {"broker_reads_back": False},
         {"broker_connected": False},
@@ -42,7 +41,7 @@ def test_readiness_off_skips_only_the_paper_sessions_item():
     assert live_allowed(off)
     item = next(c for c in checklist(off) if c["check"] == "paper_sessions")
     assert item["ok"] is True and item["skipped"] is True and "OFF" in str(item["detail"])
-    assert not live_allowed(replace(off, toggle_on=False)) and not live_allowed(replace(off, env_allow_live=False))
+    assert not live_allowed(replace(off, toggle_on=False)) and not live_allowed(replace(off, broker_connected=False))
     unknown = replace(OK, paper_sessions=3, readiness_mode="whatever")  # unknown mode → the count applies
     item = next(c for c in checklist(unknown) if c["check"] == "paper_sessions")
     assert item["ok"] is False and str(item["detail"]).startswith(f"3/{MIN_PAPER_SESSIONS}")

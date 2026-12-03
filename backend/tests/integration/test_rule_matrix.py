@@ -16,7 +16,7 @@ Asserted per cell:
   than the firm's; consistency cap/day-stop present exactly where the plan states a consistency rule;
 - D102 (user 2026-11-11, "Make no strategy stay paper only"): no strategy is FORCED paper-only - every plan ships
   paper_only false and no button is refused as PAPER_ONLY_STRATEGY; a plan that opts one in is still honoured.
-  Live trading itself stays behind the unchanged live gates (default PAPER, PAYTIENCE_ALLOW_LIVE, typed consent,
+  Live trading itself stays behind the unchanged live gates (default PAPER, typed consent,
   Live-Readiness Checklist) - covered by the live API tests.
 """
 

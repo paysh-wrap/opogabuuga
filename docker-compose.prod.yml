@@ -39,7 +39,6 @@ services:
       PAYTIENCE_PUBLIC_URL: https://${PAYTIENCE_DOMAIN}   # TradingView webhook base + mandatory "public HTTPS URL"
       PAYTIENCE_COOKIE_SECURE: "true"          # session cookie only over HTTPS
       PAYTIENCE_FORWARDED_ALLOW_IPS: "*"       # safe here: only Caddy can reach the API (no published port)
-      PAYTIENCE_ALLOW_LIVE: ${PAYTIENCE_ALLOW_LIVE:-false}   # §1.5: PAPER unless you set it AND pass every live gate
     volumes: ["paytience-data:/data"]
     expose: ["8000"]
     healthcheck:

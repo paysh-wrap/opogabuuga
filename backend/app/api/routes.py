@@ -27,7 +27,7 @@ def health(request: Request) -> dict[str, Any]:
         "app": "paytience",
         "status": "ok",
         "time": st.clock.now().isoformat(),
-        "mode": "LIVE" if st.settings.allow_live else "PAPER",
+        "mode": "LIVE" if st.live_flag["ok"] else "PAPER",  # D186: from the live gate loop
         "ws_clients": st.hub.count,
         **build_info(request),  # D97: build commit, start time, executable (pid/path only for local requests)
     }

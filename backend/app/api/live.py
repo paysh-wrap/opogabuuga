@@ -88,7 +88,6 @@ async def live_inputs(request: Request, db: Session) -> LiveInputs:
     pf = await _preflight(request, db)
     now = st.clock.now()
     return LiveInputs(
-        env_allow_live=bool(st.settings.allow_live),
         toggle_on=bool(stt.get_setting(db, "live_toggle", False)),
         broker_name=c.adapter.name,
         broker_reads_back=not conservative_mode(c.adapter),

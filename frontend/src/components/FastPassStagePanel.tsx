@@ -36,7 +36,7 @@ export function FastPassStagePanel() {
           return (
             <div key={s} className="rounded border border-border p-2 text-sm" data-testid={`fp-stage-${s}`}>
               <b className="text-gold">{s}</b> · {v.enabled ? "ON" : "OFF"} · {v.accounts} account{v.accounts === 1 ? "" : "s"}
-              {s === "LIVE" && v.blocked && <p className="text-xs text-goldLight" data-testid="fp-stage-live-blocked">⚠ {v.blocked}. Turning it on needs every live gate (PAYTIENCE_ALLOW_LIVE, live toggle with typed phrase, Live-Readiness Checklist, VERIFY values, attestation).</p>}
+              {s === "LIVE" && v.blocked && <p className="text-xs text-goldLight" data-testid="fp-stage-live-blocked">⚠ {v.blocked}. Turning it on needs every live gate (live toggle with typed phrase, Live-Readiness Checklist, VERIFY values, attestation).</p>}
               {v.enabled ? (
                 <button data-testid={`fp-stage-off-${s}`} className={`${btn} mt-1 border-gold text-gold`} disabled={set.isPending} onClick={() => set.mutate({ stage: s, on: false })}>ON — turn off</button>
               ) : open !== s ? (
