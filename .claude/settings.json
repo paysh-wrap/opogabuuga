@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(last30days)",
+      "Bash(python3 .claude/skills/last30days/scripts/last30days.py *)",
+      "Bash(python3 /home/user/opogabuuga/.claude/skills/last30days/scripts/last30days.py *)",
+      "Bash(python3 ~/.claude/skills/last30days/scripts/last30days.py *)",
+      "Bash(ffmpeg *)",
+      "Bash(ffprobe *)",
+      "Bash(yt-dlp *)",
+      "Bash(pip install yt-dlp*)"
+    ]
+  }
+}
