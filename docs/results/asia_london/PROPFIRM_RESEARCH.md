@@ -17,3 +17,10 @@ Y78RDx6Xnu0 (Lucid MGC eval pass) is a livestream with no rules. Asia-session vi
 ## Handoff
 Rule sets A (London breakout), B (ORB control) and C (MFM) were sent to backtest agent a5a954c8a564283a6 with a daily-lock overlay. Its results go to YOUTUBE_RESULTS.md.
 Raw: l30/prop-firm-*-raw.md, youtube/WfC6NlhVENA.en.txt.
+
+## Backtest follow-up (agent a5a954c8a564283a6; UNVERIFIED, Yahoo data, 1 micro, 65/35 split; details in YOUTUBE_RESULTS.md section 6)
+- A) MGC London breakout does NOT reproduce the seller's PF 1.38. 20:00-03:00 range, 1h, 2.4y: 486 trades, 40% win, PF 1.00, -$228, maxDD $6.9k (IS PF 0.94, OOS 1.07). 00:00-03:00: PF 0.94. 5m over 70 days looks positive but is noise (OOS 9-16 trades). MNQ same rule PF 0.94.
+- B) First-candle ORB, 5m, 70 days, 47-48 trades: MGC 10R PF 1.69, 2R PF 1.40. MNQ 10R PF 1.22 IS but 0.65 OOS. Too small to contradict the paper's net +0.002R.
+- C) MFM not coded (discretionary, overlaps CANDACE).
+- Consistency overlay ($475/day): MNQ ORB has one day at 182-234% of net and 4 days above $475, so it fails a 40% rule. MGC ORB at 2R has largest day 38% of net.
+- Verdict: none is an app candidate. This lowers the rank of shortlist item 1.

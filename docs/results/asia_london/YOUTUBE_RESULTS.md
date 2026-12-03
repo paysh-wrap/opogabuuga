@@ -80,3 +80,24 @@ The app runs NOISE (entries 10:00, 11:00 ... 15:00; 517 trading days of 1,300 ov
 1. No NY NQ rule is supported: none has PF clearly above 1 on 47 trades, and the headline claims (50% win, 81% win) are not reproduced; samples are too small to say they are false.
 2. The one idea with measured support is the jHEXI Asia 18:00 range break on MGC (midpoint stop, 2R, flat 01:00): positive in 1h proxy and in the 70-day 5m test, OOS better than IS. It is a thin edge (PF about 1.2), 4 nights/week, long trade count, and only Yahoo unrolled data. Per the project rules (Databento MGC.v.0, 1m bars, pick 2019-2023 / judge 2024-2026) it needs that proper test, with the TP value (2.0 vs 2.2R), 30m vs 60m range and the Sunday/Friday exclusion decided on the earlier years only. Nothing should enter the app on this evidence.
 3. Next step if wanted: ask the user whether to run the jHEXI rule on Databento MGC.v.0 1m data (agent job). No app code changed, nothing committed.
+
+## 6. Prop-firm rule sets from the researcher (yt_bt2.py, yt_results2.csv)
+
+A) London breakout (mql5 777540): range 20:00-03:00 or 00:00-03:00 ET, OCO stop orders at 03:00 (same-bar double trigger counted as a loss), stop = opposite side capped 0.6% of price, 2.5R, BE at 1.5R (applied from the next bar), skip if range < 0.30% or > 1.60% of price, flat 16:00 (1h) / 16:40 (5m). B) Zarattini first-candle ORB: direction of the 09:30 5m candle, enter 09:35 open, stop at the candle extreme, 10R (negative control) and 2R. With one trade/day the "daily lock after +1R" changes nothing, so it is not a separate row. C) MFM ICT sweep: not coded (4H FVG, swing sweep, inverse FVG/CISD = discretionary; overlaps CANDACE).
+
+| Sym | Strategy | n | win% | PF | net $/micro | maxDD $ | IS n / PF / net$ | OOS n / win% / PF / net$ / DD$ |
+|---|---|---|---|---|---|---|---|---|
+| MGC | A London brk 20:00-03:00 2.5R BE1.5 [1h 2.4y] | 486 | 39.7 | 1.0 | -228 | 6949 | 327 / 0.94 / -1818 | 159 / 39.6 / 1.07 / +1591 / 4229 |
+| MGC | A London brk 20:00-03:00 2.5R BE1.5 [5m 70d] | 36 | 36.1 | 1.01 | +58 | 2593 | 27 / 0.48 / -2269 | 9 / 66.7 / 5.78 / +2327 / 238 |
+| MGC | A London brk 00:00-03:00 2.5R BE1.5 [1h 2.4y] | 494 | 34.2 | 0.94 | -3278 | 10394 | 300 / 0.9 / -2805 | 194 / 33.5 / 0.98 / -473 / 5971 |
+| MGC | A London brk 00:00-03:00 2.5R BE1.5 [5m 70d] | 47 | 36.2 | 1.12 | +692 | 2231 | 31 / 0.76 / -1042 | 16 / 43.8 / 2.08 / +1734 / 885 |
+| MGC | B first-candle ORB rr10 [5m 70d] | 48 | 29.2 | 1.69 | +1648 | 571 | 32 / 1.44 / +745 | 16 / 37.5 / 2.26 / +903 / 269 |
+| MGC | B first-candle ORB rr2 [5m 70d] | 48 | 41.7 | 1.4 | +818 | 571 | 32 / 1.11 / +157 | 16 / 43.8 / 2.01 / +661 / 269 |
+| MNQ | A London brk 20:00-03:00 2.5R BE1.5 [1h 2.4y] | 474 | 31.4 | 0.94 | -4042 | 8265 | 285 / 0.83 / -6376 | 189 / 34.4 / 1.07 / +2334 / 3726 |
+| MNQ | A London brk 20:00-03:00 2.5R BE1.5 [5m 70d] | 43 | 34.9 | 1.01 | +117 | 1988 | 29 / 1.22 / +1142 | 14 / 21.4 / 0.66 / -1025 / 1988 |
+| MNQ | A London brk 00:00-03:00 2.5R BE1.5 [1h 2.4y] | 321 | 27.7 | 0.94 | -2763 | 8198 | 166 / 0.76 / -4800 | 155 / 32.3 / 1.09 / +2037 / 4122 |
+| MNQ | A London brk 00:00-03:00 2.5R BE1.5 [5m 70d] | 43 | 41.9 | 1.59 | +3781 | 2125 | 27 / 1.54 / +2137 | 16 / 43.8 / 1.68 / +1643 / 2125 |
+| MNQ | B first-candle ORB rr10 [5m 70d] | 47 | 25.5 | 1.22 | +1349 | 2580 | 31 / 1.78 / +2403 | 16 / 18.8 / 0.65 / -1054 / 2580 |
+| MNQ | B first-candle ORB rr2 [5m 70d] | 47 | 36.2 | 1.08 | +430 | 1924 | 31 / 1.11 / +328 | 16 / 31.2 / 1.04 / +102 / 1924 |
+
+Findings (UNVERIFIED, Yahoo). A on MGC does NOT reproduce the seller's PF 1.38 / 49% winners: 2.4 years, 486 trades, win 40%, PF 1.00, -$228, max DD $6.9k; IS PF 0.94, OOS PF 1.07. The 00:00-03:00 range is worse on 1h (PF 0.94, -$3.3k). 5m 70-day runs look positive (PF 1.0-1.1, OOS 9-16 trades PF 2-6) but IS is negative, so that is noise. A on MNQ is PF 0.94 on 1h in both ranges. B: the Zarattini rule is a positive "control" here on 70 days (MGC PF 1.4-1.7, MNQ PF 1.1-1.2) only because the sample is 47 trades; paper says NQ +0.002R. MNQ 10R flips negative OOS (PF 0.65). Consistency overlay (daily lock about 38% of target = $475 at 1 micro): MNQ B has one day worth 182-234% of the whole net (4 days above $475), so it would fail a 40% rule; MGC B rr2 largest day 38% of net. Nothing here is a candidate for the app.
