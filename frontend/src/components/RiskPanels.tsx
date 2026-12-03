@@ -169,13 +169,47 @@ export function Versions() {
   );
 }
 
-// ---------- Firm rules (read-only, VERIFY badges), day lock-in, cooldowns, kill log ----------
+// ---------- Firm rules (VERIFY badges + D188 confirm form), day lock-in, cooldowns, kill log ----------
 interface RulesResp {
   rules: { eval: { drawdown_type: string; daily_loss_limit: string | null; dll_scale_above_lock_pct?: string | null; consistency_max_day_pct: string | null; profit_target: string; max_loss_limit: string };
     internal: { day_lockin_r: string; kill_switch_mll_distance: string; pause_below_risk_base: string } };
   verify_paths: string[]; verified_paths: string[]; firm_version: number | null;
 }
 interface Log { id: number; at: string; actor: string; action: string; entity: string; payload: unknown }
+
+const FIRM_PHRASE = "UPDATE FIRM RULES";
+
+/** D188: tick the VERIFY values you confirmed with Lucid, type the phrase, add a note → PUT /api/rules (audit-logged). */
+function ConfirmVerify({ paths }: { paths: string[] }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [phrase, setPhrase] = useState("");
+  const [note, setNote] = useState("");
+  const save = useMutation({
+    mutationFn: () => api("/api/rules", { method: "PUT", body: JSON.stringify({ verify: picked, confirm: phrase, note }) }),
+    onSuccess: () => { setPicked([]); setPhrase(""); setNote(""); void qc.invalidateQueries(); },
+  });
+  const err = save.error ? (save.error instanceof ApiError ? save.error.message : String(save.error)) : null;
+  if (!open) return <button className={`${btn} mt-2 border-gold text-gold`} data-testid="verify-open" onClick={() => setOpen(true)}>Confirm VERIFY values…</button>;
+  return (
+    <div className="mt-2 rounded-md border border-border p-2 text-sm" data-testid="verify-form">
+      <p className="text-xs">Tick only the values you confirmed with Lucid (or your broker for fees). A confirmed value loses its VERIFY badge; it cannot be un-ticked here.</p>
+      <ul className="mt-1 grid gap-1">{paths.map((p) => (
+        <li key={p}><label className="flex items-center gap-2"><input type="checkbox" checked={picked.includes(p)} data-testid={`verify-${p}`}
+          onChange={(ev) => setPicked(ev.target.checked ? [...picked, p] : picked.filter((x) => x !== p))} /> <code>{p}</code></label></li>
+      ))}</ul>
+      <input className="mt-2 w-full rounded border border-border bg-transparent px-2 py-1" placeholder="Note (e.g. Lucid support, Dec 3)" value={note} onChange={(ev) => setNote(ev.target.value)} data-testid="verify-note" />
+      <input className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1" placeholder={`Type ${FIRM_PHRASE}`} value={phrase} onChange={(ev) => setPhrase(ev.target.value)} data-testid="verify-phrase" />
+      <div className="mt-2 flex gap-2">
+        <button className={`${btn} border-gold text-gold`} data-testid="verify-save" disabled={picked.length === 0 || phrase !== FIRM_PHRASE || !note.trim() || save.isPending} onClick={() => save.mutate()}>Confirm {picked.length} value(s)</button>
+        <button className={`${btn} border-border`} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+      {err && <p role="alert" className="mt-1 text-xs text-goldLight">⚠ {err}</p>}
+      {save.isSuccess && <p className="mt-1 text-xs text-gold" data-testid="verify-done">Saved.</p>}
+    </div>
+  );
+}
 
 export function FirmAndSafety() {
   const r = useQuery({ queryKey: ["rules-full"], queryFn: () => api<RulesResp>("/api/rules") });
@@ -193,6 +227,7 @@ export function FirmAndSafety() {
         <p className="text-sm" data-testid="lucid-scale">LucidScale DLL (above initial trail): <b className="text-gold">{e.dll_scale_above_lock_pct ? `${e.dll_scale_above_lock_pct}% of peak EOD profit` : "none (fixed DLL)"}</b>
           {unverified.some((p) => p.includes("dll_scale_above_lock_pct")) && <span className="ml-1 rounded border border-gold px-1 text-xs font-semibold text-gold">VERIFY</span>}</p>
         {unverified.length > 0 && <p className="mt-1 text-xs"><span className="rounded border border-gold px-1 font-semibold text-gold">VERIFY</span> {unverified.length} rule value(s) not yet confirmed: {unverified.slice(0, 6).join(", ")}{unverified.length > 6 ? "…" : ""}</p>}
+        {unverified.length > 0 && <ConfirmVerify paths={unverified} />}
       </section>
       <section className={card} data-testid="safety">
         <h2 className="font-semibold text-gold">Day lock-in, cooldowns, kill switch</h2>

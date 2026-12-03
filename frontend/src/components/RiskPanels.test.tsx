@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { EvalModePanel } from "./RiskPanels";
+import { EvalModePanel, FirmAndSafety } from "./RiskPanels";
 
 const odds = (text: string) => ({ plan: "p", table: "regular", eod_on: true, text, pass_pct: 1, bust_pct: 1, last12_pass_pct: 1, last12_bust_pct: 1 });
 
@@ -21,4 +21,29 @@ test("Evaluation Mode panel shows the server's eval odds for the active plan (D1
 test("without odds from the server the panel says not measured yet", async () => {
   show({ enabled: false, has_eval_accounts: false, confirm_phrase: "x" });
   expect(await screen.findByTestId("eval-mode-main")).toHaveTextContent("Regular, capped table: not measured yet");
+});
+
+test("D188: VERIFY values can be confirmed from the Firm rules card (phrase + note, PUT /api/rules)", async () => {
+  const rules = { rules: { eval: { drawdown_type: "eod", daily_loss_limit: "600", consistency_max_day_pct: "40", profit_target: "1250", max_loss_limit: "1000" },
+    internal: { day_lockin_r: "2.0", kill_switch_mll_distance: "50", pause_below_risk_base: "500" } }, verify_paths: ["session", "behavior.max_total_accounts"], verified_paths: [], firm_version: null };
+  const calls: { url: string; init?: RequestInit }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    calls.push({ url: String(url), init });
+    const u = String(url);
+    return new Response(JSON.stringify(u.startsWith("/api/logs") ? { logs: [] } : u.startsWith("/api/cooldowns") ? { cooldowns: [] } : rules));
+  });
+  render(<QueryClientProvider client={new QueryClient()}><FirmAndSafety /></QueryClientProvider>);
+  fireEvent.click(await screen.findByTestId("verify-open"));
+  const save = screen.getByTestId("verify-save");
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByTestId("verify-session"));
+  fireEvent.change(screen.getByTestId("verify-note"), { target: { value: "Lucid support" } });
+  fireEvent.change(screen.getByTestId("verify-phrase"), { target: { value: "update" } });
+  expect(save).toBeDisabled(); // wrong phrase
+  fireEvent.change(screen.getByTestId("verify-phrase"), { target: { value: "UPDATE FIRM RULES" } });
+  fireEvent.click(save);
+  await waitFor(() => expect(calls.some((c) => c.init?.method === "PUT")).toBe(true));
+  const put = calls.find((c) => c.init?.method === "PUT")!;
+  expect(put.url).toBe("/api/rules");
+  expect(JSON.parse(String(put.init!.body))).toEqual({ verify: ["session"], confirm: "UPDATE FIRM RULES", note: "Lucid support" });
 });
