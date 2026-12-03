@@ -131,8 +131,8 @@ Pending proposals: docs/IMPROVEMENTS.md (build nothing there without approval). 
   watchdog uses the CLOSED balance only (risk/eod_balance.py); intraday accounts unchanged; VERIFY with Lucid. Eval pass/bust shown in the UI
   come ONLY from config/eval_odds.yaml (session-21 realistic sim: kill switch, room check, brake, D57 shrink) — never hard-code figures.
 - D138 (user 2026-11-13, lucidtrading.com Pro plan cards): Pro EVAL consistency 40% (no One Day Pass: D187, CONFIRMED); Pro 25K eval DLL $600;
-  LucidScale DLL above initial trail = 60% of peak EOD profit (risk/lucid_scale.py via state.dll_for; VERIFY interpretation); Pro funded payout
-  3 profitable days per cycle (VERIFY). Consistency day stop 38% of target on ALL plans (`internal.consistency_day_stop_buffer_pct: 2`).
+  LucidScale DLL above initial trail = 60% of peak EOD profit (risk/lucid_scale.py via state.dll_for; CONFIRMED D189); Pro funded payout
+  3 profitable days per cycle (D189: implied by 40% consistency, no separate Lucid minimum). Consistency day stop 38% of target on ALL plans (`internal.consistency_day_stop_buffer_pct: 2`).
   backend/scripts/make_plans.py uses a stale template: never regenerate the plan YAMLs, edit them in place.
 - D142 (user 2026-11-14): Strategy button "JJ F.P.T STRAT" (`strategy.jj_fpt`, default OFF) = JJ's Fair Pricing Theory from his
   transcripts ONLY (docs/JJ_FPT_RULES.md; engine/jj_fpt.py, strategy_service.run_jj_fpt; controller sizes 25% of drawdown, one free

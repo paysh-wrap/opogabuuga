@@ -12,7 +12,7 @@ eval:
   max_loss_limit: 3000
   drawdown_type: eod                   # 12890136 / 12945815
   daily_loss_limit: 1800               # 12890122 soft; plan card 2026-11-13
-  dll_scale_above_lock_pct: 60   # VERIFY interpretation: card says 'LucidScale DLL (above initial trail): 60% of peak EOD balance'; implemented as 60% of the peak EOD PROFIT (peak EOD balance - starting balance) once the MLL has locked (= above the initial trail)
+  dll_scale_above_lock_pct: 60   # CONFIRMED (user 2026-12-03, D189: 60% of peak EOD PROFIT): card says 'LucidScale DLL (above initial trail): 60% of peak EOD balance'; implemented as 60% of the peak EOD PROFIT (peak EOD balance - starting balance) once the MLL has locked (= above the initial trail)
   lock_trigger: 103100
   lock_level: 100100
   news_allowed_by_firm: true           # 11404728
@@ -25,7 +25,7 @@ funded:
   lock_trigger: 103100
   lock_level: 100100
   daily_loss_limit: 1800               # 12890069 fixed part (plan card 2026-11-13)
-  dll_scale_above_lock_pct: 60   # VERIFY interpretation: card says 'LucidScale DLL (above initial trail): 60% of peak EOD balance'; implemented as 60% of the peak EOD PROFIT (peak EOD balance - starting balance) once the MLL has locked (= above the initial trail)
+  dll_scale_above_lock_pct: 60   # CONFIRMED (user 2026-12-03, D189: 60% of peak EOD PROFIT): card says 'LucidScale DLL (above initial trail): 60% of peak EOD balance'; implemented as 60% of the peak EOD PROFIT (peak EOD balance - starting balance) once the MLL has locked (= above the initial trail)
   consistency_max_day_pct: 40            # Pro funded 40% for payouts 12890109
   news_allowed_by_firm: true           # 11404728
   news_breach_min_before: 1
@@ -42,11 +42,11 @@ funded:
     max_first: 2500
     max_next: 3000
     max_payouts: 5
-    min_profitable_days: 3   # VERIFY interpretation of 'Days to Payout 3' (lucidtrading.com plan card, user 2026-11-13): 3 profitable days (profit > 0) per payout cycle
+    min_profitable_days: 3   # CONFIRMED (user 2026-12-03, D189): Lucid lists no separate minimum; 40% payout consistency already needs >= 3 profitable days, so 3 never blocks a payout consistency allows. Was: 'Days to Payout 3' (lucidtrading.com plan card, user 2026-11-13): 3 profitable days (profit > 0) per payout cycle
 
 live: {starting_balance: 0, max_loss_limit: 3000, drawdown_type: eod, lock_trigger: 3100, lock_level: 100, sim_payout_cap_on_move: 0}   # 16558826 (lock at $100 once profit = start DD) VERIFY
 
-session: {flat_by: "16:45", reopen: "18:00"}                            # VERIFY
+session: {flat_by: "16:45", reopen: "18:00"}                            # CONFIRMED (user 2026-12-03, D189)
 
 behavior:
   # Lucid microscalping rule: flagged if > firm_microscalp_pct % of profits come from trades held
@@ -60,10 +60,10 @@ behavior:
   no_hedging: true
   hedge_lock_scope: EQUITY_INDEX
   max_funded_per_household: 5
-  max_total_accounts: 10               # VERIFY
+  max_total_accounts: 10               # CONFIRMED (user 2026-12-03, D189): 10 total incl. evals
   max_open_positions_per_account: 1
   inactivity_alert_days: 21
-  firm_inactivity_delete_days: 30      # VERIFY
+  firm_inactivity_delete_days: 30      # CONFIRMED (user 2026-12-03, D189)
 
 # D1: MYM (Micro E-mini Dow / "US30", CBOT) and MGC (Micro Gold, COMEX) added — both on Lucid's
 # "Approved Products and Commissions" list. Disabled until the §16.6 addition gate passes.
@@ -72,7 +72,7 @@ behavior:
 instruments:
   MNQ: {tick: 0.25, tick_value: 0.50, fee_rt: 1.00, enabled: true, group: NQ, super_group: EQUITY_INDEX, bias_proxy: QQQ, exchange: CME, tv_symbol: "MNQ1!", contract: {months: HMUZ, roll: expiry, roll_days: 8}, windows: [["03:00", "09:30"], ["09:35", "15:30"]], trend_filters: false}    # D49: MNQ back on (profitable with the D49 rules on Nov 2024+). VERIFY fees
   MYM: {tick: 1.0, tick_value: 0.50, fee_rt: 1.00, enabled: false, group: YM, super_group: EQUITY_INDEX, bias_proxy: DIA, exchange: CBOT, tv_symbol: "MYM1!", contract: {months: HMUZ, roll: expiry, roll_days: 8}}   # VERIFY fees
-  MGC: {tick: 0.10, tick_value: 1.00, fee_rt: 1.60, enabled: false, group: GC, super_group: METALS, bias_proxy: GLD, exchange: COMEX, tv_symbol: "MGC1!", contract: {months: GJMQVZ, roll: fnd, roll_days: 2}, min_stop_ticks: 16, news_after_min: 15, windows: [["03:00", "15:30"]]}      # VERIFY fees
+  MGC: {tick: 0.10, tick_value: 1.00, fee_rt: 1.60, enabled: false, group: GC, super_group: METALS, bias_proxy: GLD, exchange: COMEX, tv_symbol: "MGC1!", contract: {months: GJMQVZ, roll: fnd, roll_days: 2}, min_stop_ticks: 16, news_after_min: 15, windows: [["03:00", "15:30"]]}      # fee CONFIRMED (user 2026-12-03, D189: Lucid $0.80/side = $1.60 RT); fees
 
 correlation_groups:
   NQ: [NQ, MNQ]
@@ -426,21 +426,21 @@ fast_eval:                             # D87 Fast Evaluation — EVAL stage ONLY
   applies_to_stages: [EVAL]
   confirm_phrase: "ENABLE FAST EVALUATION"
   pace_escalation: false               # no martingale: size never rises after a loss
-  ladder:                              # VERIFY not a study pick for this plan, kept OFF - 1. cushion size ladder
+  ladder:                              # not a study pick (not a Lucid rule; badge cleared D189) for this plan, kept OFF - 1. cushion size ladder
     enabled: false
     steps: [{cushion_frac: 0.5, extra: 1}]
     max_contracts: 2
-  harvest:                             # VERIFY not a study pick for this plan, kept OFF - 2. day-cap harvesting (study: no measured benefit)
+  harvest:                             # not a study pick (not a Lucid rule; badge cleared D189) for this plan, kept OFF - 2. day-cap harvesting (study: no measured benefit)
     enabled: false
     day_stop_pct_of_target: 35
-  early:                               # VERIFY not a study pick for this plan, kept OFF - 3. early-evaluation tier (study: no measured benefit)
+  early:                               # not a study pick (not a Lucid rule; badge cleared D189) for this plan, kept OFF - 3. early-evaluation tier (study: no measured benefit)
     enabled: false
     first_trades: 10
     until_profit_frac: 0.5
     cushion_frac: 0.5
     risk_pct: 0.14
     extra_contracts: 1
-  quality_day:                         # VERIFY not a study pick for this plan, kept OFF - 4. quality-day filter
+  quality_day:                         # not a study pick (not a Lucid rule; badge cleared D189) for this plan, kept OFF - 4. quality-day filter
     enabled: false
     mode: prev_day
     trailing_days: 10
