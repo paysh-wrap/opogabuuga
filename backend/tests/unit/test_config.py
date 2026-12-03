@@ -110,7 +110,6 @@ def test_lucid_symbols_and_fees(loaded_rules):
     i = loaded_rules.rules.instruments
     assert {s: (x.exchange, x.tv_symbol, x.fee_rt) for s, x in i.items()} == {
         "MNQ": ("CME", "MNQ1!", Decimal("1.00")),
-        "MES": ("CME", "MES1!", Decimal("1.00")),
         "MGC": ("COMEX", "MGC1!", Decimal("1.60")),
     }
 

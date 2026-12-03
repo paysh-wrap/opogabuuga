@@ -42,7 +42,7 @@ def test_symbol_mapping():
         "MNQ",
         "MGC",
         None,  # D191: MYM removed
-        "MES",
+        None,  # D192: MES removed
         "MGC",
         None,
         None,

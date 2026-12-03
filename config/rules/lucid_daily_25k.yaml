@@ -55,16 +55,15 @@ behavior:
 
 # D1: MGC (Micro Gold, COMEX) added (MYM removed by D191, user 2026-12-03) — on Lucid's
 # "Approved Products and Commissions" list. Disabled until the §16.6 addition gate passes.
-# fee_rt = Lucid commission per side × 2 (MNQ/MES $0.50/side, MGC $0.80/side) — VERIFY in your dashboard.
+# fee_rt = Lucid commission per side × 2 (MNQ $0.50/side, MGC $0.80/side) — VERIFY in your dashboard.
 # Per-instrument trade-plan overrides fall back to trade_plan.* when absent.
 instruments:
   MNQ: {tick: 0.25, tick_value: 0.50, fee_rt: 1.00, enabled: true, group: NQ, super_group: EQUITY_INDEX, bias_proxy: QQQ, exchange: CME, tv_symbol: "MNQ1!", contract: {months: HMUZ, roll: expiry, roll_days: 8}}    # VERIFY fees
-  MES: {tick: 0.25, tick_value: 1.25, fee_rt: 1.00, enabled: false, group: ES, super_group: EQUITY_INDEX, bias_proxy: SPY, exchange: CME, tv_symbol: "MES1!", contract: {months: HMUZ, roll: expiry, roll_days: 8}}   # VERIFY fees
   MGC: {tick: 0.10, tick_value: 1.00, fee_rt: 1.60, enabled: false, group: GC, super_group: METALS, bias_proxy: GLD, exchange: COMEX, tv_symbol: "MGC1!", contract: {months: GJMQVZ, roll: fnd, roll_days: 2}, min_stop_ticks: 16, news_after_min: 15, windows: [["03:00", "11:00"], ["13:30", "15:30"]]}      # VERIFY fees
 
 correlation_groups:
   NQ: [NQ, MNQ]
-  ES: [ES, MES]
+  ES: [ES, MES]  # D192: MES no longer tradable, kept for the hedge lock
   YM: [YM, MYM]  # D191: MYM no longer tradable, kept here so an outside MYM position still counts for the hedge lock
   RTY: [RTY, M2K]
   GC: [GC, MGC]
