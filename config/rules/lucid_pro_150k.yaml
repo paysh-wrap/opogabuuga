@@ -54,9 +54,9 @@ behavior:
   # min_hold_seconds. Protective exits are NEVER delayed: stop-loss, take-profit bracket leg, kill switch,
   # MLL/DLL breach, news flatten, flat times.
   min_hold_seconds: 7.5                # user: hold ≥ 7.5 s before any app exit (Lucid flags ≤ 5 s)
-  firm_microscalp_hold_seconds: 5      # CONFIRMED by user rule (2026-12-03, D190): never close before 6 s; app exits wait min_hold_seconds (7.5)
+  firm_microscalp_hold_seconds: 5      # CONFIRMED Lucid help center (user screenshot 2026-12-03, D190): flagged if > 50% of profits come from trades held <= 5 s; app exits wait min_hold_seconds (7.5)
   rapid_trade_warn_pct: 20
-  firm_microscalp_pct: 50              # D190: covered by the >= 6 s hold (warning at 20%)
+  firm_microscalp_pct: 50              # CONFIRMED Lucid help center (D190); app warns at 20%
   no_hedging: true
   hedge_lock_scope: EQUITY_INDEX
   max_funded_per_household: 5
