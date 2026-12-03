@@ -682,3 +682,9 @@ the app. Only lead = jHEXI MGC Asia 18:00 range break (PF ~1.2, t 1.47, not dist
 spike); adding it CUT Lucid Pro eval pass rate 10-15 pts on every plan (PASS_RATE_IMPACT.md). Frozen Databento MGC.v.0 test design in
 SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last30days, .claude/agents (4 agency-agents roles),
 .claude/settings.json allows, Default env setup script installs yt-dlp. Buzz (block/buzz) evaluated: needs Docker+Postgres+Redis server; not run here.
+
+## 2026-12-03 Pass-faster v2 (45–60 trading days at ≥70% pass): FINISHED, negative
+- User kept 40% eval consistency / 38% day stop / $600 25K DLL ("My cards are right").
+- Verdict: no sizing, brake, day-lock, late-leg, stagger or reset lever beats the built rows on held-out 2024–26 data at an equal or higher pass rate. Nothing changed in the app.
+- At ≥70% pass, P(pass ≤60 d) is about 15–27%. Getting there needs a better edge or new data.
+- Details: docs/results/pass_faster_v2/SYNTHESIS.md, plus the acceptance test in STATISTICIAN.md.
