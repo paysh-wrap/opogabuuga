@@ -253,6 +253,11 @@ class Controller:
                     Decimal(0),
                 )
                 self.adapter.add_account(a.broker_account_id, (a.starting_balance or Decimal(0)) + closed - paid)
+                if not any(t.closed_at is None for t in s.execute(select(Trade).where(Trade.account_id == a.id)).scalars()):
+                    try:  # D193: a paper account whose size does not match its plan restarts at the plan size
+                        self.fit_paper_account_to_plan(s, a, "startup")
+                    except Exception as e:  # never block startup; the account keeps its old numbers
+                        log.error("account.fit_to_plan_failed", account=a.broker_account_id, error=type(e).__name__)
                 for t in s.execute(select(Trade).where(Trade.account_id == a.id, Trade.closed_at.is_(None))).scalars():
                     if t.om_state is None:  # no snapshot (pre-session-14 row): cannot be rebuilt → close, as before
                         t.closed_at, t.exit_reason, t.pnl_usd = self.clock.now(), "SIM_RESTART", Decimal(0)
@@ -269,6 +274,45 @@ class Controller:
             self.bus.publish(event, data)
 
     # ---------- accounts ----------
+    def closed_balance(self, s: Session, a: Account) -> Decimal:
+        """Paper balance = start + closed P&L - processed payouts (the same formula load_accounts uses)."""
+        closed = sum(
+            (t.pnl_usd or Decimal(0) for t in s.execute(
+                select(Trade).where(Trade.account_id == a.id, Trade.closed_at.is_not(None))).scalars()),
+            Decimal(0),
+        )  # fmt: skip
+        paid = sum(
+            (p.amount for p in s.execute(
+                select(Payout).where(Payout.account_id == a.id, Payout.status == "processed")).scalars()),
+            Decimal(0),
+        )  # fmt: skip
+        return (a.starting_balance or Decimal(0)) + closed - paid
+
+    def fit_paper_account_to_plan(self, s: Session, a: Account, actor: str) -> bool:
+        """D193: a PAPER account whose size differs from its rule plan's account size restarts at the plan size with a
+        fresh MLL and stage start (an old 25K paper account switched to the 100K plan showed a $25,000 balance and a
+        $24,000 MLL beside 100K targets). Real accounts are never touched (their balance is the broker's). Returns
+        True when the account was reset. Callers make sure no trade is open on it."""
+        if not a.is_sim:
+            return False
+        name = self.rules.plan_for(a)
+        r = self.rules.rules_for_name(s, name)
+        size = Decimal(r.account_size)
+        if a.starting_balance == size:
+            return False  # right size; P&L on top of it is real paper history: keep it
+        old_start, old_bal = a.starting_balance, self.closed_balance(s, a)
+        m = new_mll(stage_rules(r, a.stage, a.drawdown_type), size)
+        a.starting_balance = size - (old_bal - (a.starting_balance or Decimal(0)))  # so start + closed - paid = size
+        a.mll, a.mll_peak, a.mll_locked = m.mll, m.peak, False
+        a.stage_started_at = self.clock.now()
+        self.adapter.add_account(a.broker_account_id, size)
+        audit.record(
+            s, self.clock, actor, "account.resized_to_plan", a.broker_account_id,
+            {"plan": name, "old_start": str(old_start), "old_balance": str(old_bal), "new_balance": str(size)},
+        )  # fmt: skip
+        self.notify("info", f"{a.label}: paper account reset to the {name} size", f"balance ${size}, MLL ${m.mll}")
+        return True
+
     def create_paper_account(
         self,
         s: Session,

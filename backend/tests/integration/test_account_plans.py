@@ -158,3 +158,50 @@ def test_ensure_account_plan_records_a_missing_file_and_reports_not_loaded(authe
         with pytest.raises(ValueError, match="not found"):
             h.rules_for_name(s, "ghost")
         assert h.rules_for_name(s, "lucid_pro_50k").eval.profit_target == D(3000)
+
+
+def test_d193_new_account_without_a_size_gets_its_plan_size(authed, clock):
+    """D193: the add-account form sends no balance; the account must start at its plan's size (not a fixed 25K)."""
+    st = authed.app.state
+    clock.set(AT)
+    aid = authed.post("/api/accounts", json={"label": "p100", "stage": "EVAL", "plan": "lucid_pro_100k"}).json()["id"]
+    a = _acct(st, aid)
+    assert a.starting_balance == D(100000) and a.mll == D(97000)  # Pro 100K: $3,000 max loss
+    assert st.controller.adapter.sim.accounts[a.broker_account_id].balance == D(100000)
+
+
+def test_d193_switching_a_paper_account_plan_restarts_it_at_the_new_size(authed, clock):
+    st = authed.app.state
+    clock.set(AT)
+    aid = authed.post("/api/accounts", json={"label": "old", "stage": "EVAL", "balance": "25000",
+                                              "plan": "lucid_pro_25k"}).json()["id"]  # fmt: skip
+    assert _acct(st, aid).mll == D(24000)
+    assert authed.patch(f"/api/accounts/{aid}", json={"plan": "lucid_pro_100k"}).status_code == 200
+    a = _acct(st, aid)
+    assert a.starting_balance == D(100000) and a.mll == D(97000) and not a.mll_locked
+    assert st.controller.adapter.sim.accounts[a.broker_account_id].balance == D(100000)
+
+
+def test_d193_real_accounts_are_never_resized(authed, clock):
+    st = authed.app.state
+    clock.set(AT)
+    aid = authed.post("/api/accounts", json={"label": "r", "stage": "EVAL", "balance": "25000", "plan": "lucid_pro_25k",
+                                              "tradovate_account": "LT1"}).json()["id"]  # fmt: skip
+    assert authed.patch(f"/api/accounts/{aid}", json={"plan": "lucid_pro_100k"}).status_code == 200
+    a = _acct(st, aid)
+    assert a.starting_balance == D(25000) and a.mll == D(24000)  # broker's numbers; never reset by the app
+
+
+def test_d193_startup_repairs_an_existing_mismatched_paper_account(authed, clock):
+    """The user's 25K paper accounts set to the 100K plan before D193 are fixed at the next start."""
+    st = authed.app.state
+    clock.set(AT)
+    aid = authed.post("/api/accounts", json={"label": "m", "stage": "EVAL", "balance": "25000",
+                                              "plan": "lucid_pro_25k"}).json()["id"]  # fmt: skip
+    with st.sessionmaker() as s:
+        s.get(Account, aid).plan = "lucid_pro_100k"  # the pre-D193 state: plan changed, size and MLL left at 25K
+        s.commit()
+    st.rules.ensure_account_plan(st.sessionmaker(), _acct(st, aid))
+    st.controller.load_accounts()
+    a = _acct(st, aid)
+    assert a.starting_balance == D(100000) and a.mll == D(97000)

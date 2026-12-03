@@ -67,10 +67,10 @@ export default function Automation() {
   const qc = useQueryClient();
   const [err, setErr] = useState("");
   const [kill, setKill] = useState("");
-  const [nf, setNf] = useState({ label: "", stage: "EVAL", real: "" });
+  const [nf, setNf] = useState({ label: "", stage: "EVAL", real: "", plan: "" });
   const st = useQuery({ queryKey: ["automation"], queryFn: () => api<Status>("/api/automation"), refetchInterval: 5000 });
   const pf = useQuery({ queryKey: ["preflight"], queryFn: () => api<Preflight>("/api/automation/preflight", { method: "POST" }), refetchInterval: 30000 });
-  const accts = useQuery({ queryKey: ["accounts"], queryFn: () => api<{ accounts: Acct[] }>("/api/accounts") });
+  const accts = useQuery({ queryKey: ["accounts"], queryFn: () => api<{ accounts: Acct[]; plans?: { id: string }[]; active_plan?: string }>("/api/accounts") });
   const pos = useQuery({ queryKey: ["positions"], queryFn: () => api<{ accounts: Pos[] }>("/api/positions"), refetchInterval: 5000 });
   const refresh = () => ["automation", "preflight", "accounts", "positions"].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
   const run = useMutation({
@@ -172,13 +172,20 @@ export default function Automation() {
         <form className="mt-3 flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => {
           e.preventDefault();
           if (!nf.label) return;
-          run.mutate(() => api("/api/accounts", { method: "POST", body: JSON.stringify({ label: nf.label, stage: nf.stage, tradovate_account: nf.real || null }) }));
-          setNf({ label: "", stage: "EVAL", real: "" });
+          // D193: the account starts at its plan's size (balance from the plan file, never a fixed 25K)
+          run.mutate(() => api("/api/accounts", { method: "POST", body: JSON.stringify({ label: nf.label, stage: nf.stage, tradovate_account: nf.real || null, plan: nf.plan || null }) }));
+          setNf({ label: "", stage: "EVAL", real: "", plan: "" });
         }}>
           <label className="flex flex-col">Name<input aria-label="Account name" value={nf.label} onChange={(e) => setNf({ ...nf, label: e.target.value })} /></label>
           <label className="flex flex-col">Stage
             <select aria-label="Stage" value={nf.stage} onChange={(e) => setNf({ ...nf, stage: e.target.value })}>
               <option>EVAL</option><option>FUNDED</option><option>LIVE</option>
+            </select>
+          </label>
+          <label className="flex flex-col">Plan (account size)
+            <select aria-label="Plan" data-testid="new-plan" value={nf.plan} onChange={(e) => setNf({ ...nf, plan: e.target.value })}>
+              <option value="">active plan ({accts.data?.active_plan ?? "…"})</option>
+              {(accts.data?.plans ?? []).map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
             </select>
           </label>
           <label className="flex flex-col">Tradovate account # (blank = paper)

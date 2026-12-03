@@ -174,7 +174,7 @@ class NewAccount(BaseModel):
     label: str = Field(min_length=1, max_length=64)
     stage: str = "EVAL"
     drawdown_type: str | None = None  # None → the stage default from the rules file
-    balance: Decimal = Decimal(25000)
+    balance: Decimal | None = None  # D193: None → the size of the account's rule plan (never a fixed 25K)
     tradovate_account: str | None = Field(default=None, max_length=64)  # set → REAL account (not paper)
     plan: str | None = Field(default=None, max_length=64)  # D168: rule plan file stem; None → inferred from the size
 
@@ -198,6 +198,7 @@ def create_account(
         plan_rules = h.rules_for_name(db, resolve_plan(plan, body.balance, h.plan, h.available_plans()))
     except Exception as e:  # missing / invalid plan file → refuse (never another plan's numbers)
         raise HTTPException(422, f"rule plan unusable: {e}") from e
+    balance = body.balance if body.balance is not None else Decimal(plan_rules.account_size)  # D193
     dd = body.drawdown_type or stage_rules(plan_rules, body.stage).drawdown_type
     c = _ctl(request)
     if body.tradovate_account:
@@ -205,12 +206,12 @@ def create_account(
         if db.execute(select(Account).where(Account.broker_account_id == ext)).scalar_one_or_none():
             raise HTTPException(409, "account already added")
         a = c.create_paper_account(
-            db, body.label, body.stage, dd, body.balance, p.user.username, real_id=ext, plan=plan
+            db, body.label, body.stage, dd, balance, p.user.username, real_id=ext, plan=plan
         )
         db.commit()
         h.ensure_account_plan(db, a)
         return {"id": a.id, "broker_account_id": ext, "paper": False}
-    a = c.create_paper_account(db, body.label, body.stage, dd, body.balance, p.user.username, plan=plan)
+    a = c.create_paper_account(db, body.label, body.stage, dd, balance, p.user.username, plan=plan)
     db.commit()
     h.ensure_account_plan(db, a)
     return {"id": a.id, "broker_account_id": a.broker_account_id, "paper": True}
@@ -306,6 +307,8 @@ async def patch_account(
     db.commit()
     if replan:  # D168: load the new plan once; an unusable plan blocks this account's new entries (banner)
         request.app.state.rules.ensure_account_plan(db, a)
+        if request.app.state.rules.account_error(a) is None and c.fit_paper_account_to_plan(db, a, p.user.username):
+            db.commit()  # D193: paper account restarted at the new plan's size
     await request.app.state.hub.broadcast("account.updated", {"id": a.id})
     return {
         "id": a.id,
