@@ -8,7 +8,7 @@ max_contracts: {minis: 10, micros: 100}                 # 12890029/12945790
 eval:
   profit_target: 9000
   consistency_max_day_pct: 40            # user 2026-11-13, lucidtrading.com plan card
-  min_profitable_days: 1                # kept; 40% consistency already forces >= 3 profitable days. The card also shows 'One Day Pass Eval' (25K/100K), which conflicts with a 40% eval consistency # VERIFY
+  min_profitable_days: 1                # CONFIRMED (user 2026-12-03, D187): there is NO One Day Pass; no separate minimum-days rule — 40% consistency already forces >= 3 profitable days
   max_loss_limit: 4500
   drawdown_type: eod                   # 12890136 / 12945815
   daily_loss_limit: 2700               # 12890122 soft; plan card 2026-11-13

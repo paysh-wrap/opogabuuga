@@ -130,7 +130,7 @@ Pending proposals: docs/IMPROVEMENTS.md (build nothing there without approval). 
 - D137 (user 2026-11-13): toggle `strategy.eod_closed_balance` (default OFF): ON = on EOD-drawdown accounts the kill switch / MLL
   watchdog uses the CLOSED balance only (risk/eod_balance.py); intraday accounts unchanged; VERIFY with Lucid. Eval pass/bust shown in the UI
   come ONLY from config/eval_odds.yaml (session-21 realistic sim: kill switch, room check, brake, D57 shrink) — never hard-code figures.
-- D138 (user 2026-11-13, lucidtrading.com Pro plan cards): Pro EVAL consistency 40% (One-Day-Pass conflict = VERIFY); Pro 25K eval DLL $600;
+- D138 (user 2026-11-13, lucidtrading.com Pro plan cards): Pro EVAL consistency 40% (no One Day Pass: D187, CONFIRMED); Pro 25K eval DLL $600;
   LucidScale DLL above initial trail = 60% of peak EOD profit (risk/lucid_scale.py via state.dll_for; VERIFY interpretation); Pro funded payout
   3 profitable days per cycle (VERIFY). Consistency day stop 38% of target on ALL plans (`internal.consistency_day_stop_buffer_pct: 2`).
   backend/scripts/make_plans.py uses a stale template: never regenerate the plan YAMLs, edit them in place.
