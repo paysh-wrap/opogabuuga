@@ -676,3 +676,9 @@ docs/results/asia_london/: Yahoo GC=F/NQ=F 1h (2024-07..2026-12) + 5m (~70 d), p
 breakout at London (opposite-side stop, 1.5-2R, flat 08:00) was positive held-out (PF 1.09-1.24, avg R +0.02, noise level); all MNQ
 Asia/London, London ORB, Tokyo ORB, COMEX 08:20 ORB, Asia fades negative or too few trades. User declined Databento (2026-12-03), so no
 proper test. last30days run saved (no usable statistics). D193 desktop build dispatched at 901f301.
+2026-12-03 (later): full agent study (YouTube transcripts via yt-dlp/ffmpeg, last30days, investment-researcher, statistician,
+financial-analyst, synthesist; agents exchanged rule sets via SendMessage). Verdict docs/results/asia_london/SYNTHESIS.md: nothing for
+the app. Only lead = jHEXI MGC Asia 18:00 range break (PF ~1.2, t 1.47, not distinguishable from luck, profit from the Jan-Jun 2026 gold
+spike); adding it CUT Lucid Pro eval pass rate 10-15 pts on every plan (PASS_RATE_IMPACT.md). Frozen Databento MGC.v.0 test design in
+SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last30days, .claude/agents (4 agency-agents roles),
+.claude/settings.json allows, Default env setup script installs yt-dlp. Buzz (block/buzz) evaluated: needs Docker+Postgres+Redis server; not run here.
