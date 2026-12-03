@@ -277,7 +277,7 @@ PROVIDERS: tuple[Provider, ...] = (
         id="databento",
         name="Databento (historical futures data)",
         category="data",
-        purpose="1-minute MNQ/MES/MYM/MGC history for backtests and the Strategy Lab (self-learning).",
+        purpose="1-minute MNQ/MES/MGC history for backtests and the Strategy Lab (self-learning).",
         links=(Link("Sign up", "https://databento.com/signup"), Link("API keys", "https://databento.com/portal/keys")),
         fields=(FieldSpec("api_key", "API key", placeholder="db-..."),),
     ),

@@ -31,4 +31,4 @@ def test_one_to_one_and_scalp_keep_full_hours():
 
 def test_market_without_intraday_windows_unchanged():
     r = apply_intraday_windows(_r())
-    assert r.instrument("MYM").windows == _r().instrument("MYM").windows
+    assert r.instrument("MGC").windows == _r().instrument("MGC").windows  # D191: MGC replaces the removed MYM here

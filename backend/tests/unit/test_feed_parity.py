@@ -41,7 +41,7 @@ def test_symbol_mapping():
     assert [map_symbol(s, r) for s in ("MNQ1!", "MGC1!", "MYMZ2026", "MESH7", "COMEX_MINI:MGC1!", "NQ1!", "ESZ6")] == [
         "MNQ",
         "MGC",
-        "MYM",
+        None,  # D191: MYM removed
         "MES",
         "MGC",
         None,

@@ -44,7 +44,7 @@ PLAN_FILES = sorted((REPO_ROOT / "config" / "rules").glob("lucid_*.yaml"))
 PLAN_IDS = [p.stem for p in PLAN_FILES]
 STAGES = ("EVAL", "FUNDED")
 AT = datetime(2026, 10, 13, 15, 0, tzinfo=UTC)  # Tuesday 11:00 ET
-PRICE = {"MNQ": D(20000), "MYM": D(40000), "MGC": D(2650)}  # test inputs only (not rules)
+PRICE = {"MNQ": D(20000), "MGC": D(2650)}  # test inputs only (not rules)
 
 
 @cache
@@ -277,7 +277,7 @@ def test_sizing_worst_case_one_position_and_hedge_lock_per_plan(authed, clock, s
         if not ctx.execute(ctx.signal(nz, pts, "h1"), a)[0].ok:
             out.append(f"{stem}/{stage}: hedge setup trade (NOISE long) did not open")
         else:
-            for sym in ("MNQ", "MYM"):
+            for sym in ("MNQ",):  # D191: MYM is no longer a tradable instrument
                 res = ctx.execute(ctx.signal(nz, pts, f"h-{sym}", Direction.SHORT, sym), b)
                 if res[0].reason != "HEDGE_LOCK":
                     out.append(

@@ -41,9 +41,9 @@ def test_exact_spec_values(loaded_rules):
 def test_user_changes_d1_d2(loaded_rules):
     r = loaded_rules.rules
     assert r.internal.windows == [("06:45", "09:30"), ("09:35", "11:30"), ("13:30", "15:30")]
-    assert r.instruments["MYM"].tick == Decimal("1.0") and r.instruments["MYM"].tick_value == Decimal("0.50")
+    assert "MYM" not in r.instruments  # D191: MYM removed (still in the YM hedge group)
     assert r.instruments["MGC"].tick == Decimal("0.10") and r.instruments["MGC"].tick_value == Decimal("1.00")
-    assert not r.instruments["MYM"].enabled and not r.instruments["MGC"].enabled  # §16.6 gate first
+    assert not r.instruments["MGC"].enabled  # §16.6 gate first
     assert r.super_group_of("MYM") == r.super_group_of("MNQ") == r.super_group_of("ES") == "EQUITY_INDEX"
     assert r.super_group_of("MGC") == "METALS"
     assert r.schedule.preflight < "06:45" and r.schedule.bias < r.schedule.preflight
@@ -62,7 +62,6 @@ def test_verify_paths(loaded_rules):
         "session",
         "instruments.MNQ",
         "instruments.MGC",
-        "instruments.MYM",
     ):
         assert k in p
     assert "eval.profit_target" not in p
@@ -112,7 +111,6 @@ def test_lucid_symbols_and_fees(loaded_rules):
     assert {s: (x.exchange, x.tv_symbol, x.fee_rt) for s, x in i.items()} == {
         "MNQ": ("CME", "MNQ1!", Decimal("1.00")),
         "MES": ("CME", "MES1!", Decimal("1.00")),
-        "MYM": ("CBOT", "MYM1!", Decimal("1.00")),
         "MGC": ("COMEX", "MGC1!", Decimal("1.60")),
     }
 
