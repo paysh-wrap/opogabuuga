@@ -688,3 +688,9 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - Verdict: no sizing, brake, day-lock, late-leg, stagger or reset lever beats the built rows on held-out 2024–26 data at an equal or higher pass rate. Nothing changed in the app.
 - At ≥70% pass, P(pass ≤60 d) is about 15–27%. Getting there needs a better edge or new data.
 - Details: docs/results/pass_faster_v2/SYNTHESIS.md, plus the acceptance test in STATISTICIAN.md.
+
+## 2026-12-04 Sprint-mode eval test: FINISHED, not built
+- Bigger size + immediate reset on bust (docs/results/sprint_mode/RESULTS.md): the first pass comes ~33–43% sooner on 100K/150K, but costs ~2.5x the built row on 2024–26 (3.5–5.9 attempts, 30–39% pass per attempt).
+- The speed comes almost entirely from the unverified D166 late leg.
+- Only formal win: 50K, on the proxy stream only (unreliable).
+- No app change.
