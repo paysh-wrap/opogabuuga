@@ -121,7 +121,11 @@ namespace NinjaTrader.NinjaScript.AddOns
             public Order Entry, Stop, Target;
             public int Qty;
             public double StopPrice, TargetPrice;
+            public bool EntryBuy;
             public bool ProtectiveSent;
+            public bool Closed;          // position gone / bracket cancelled: never submit protective orders for it again
+            public int ProtectedQty;     // quantity the OCO pair currently covers
+            public readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1); // serialises protect/resize work
             public TaskCompletionSource<string> Outcome = new TaskCompletionSource<string>(); // null = protective orders submitted
         }
 
@@ -313,11 +317,18 @@ namespace NinjaTrader.NinjaScript.AddOns
             if (cl.Length == 0) throw new BrokerException("bad clOrdId", false);
             string e = "AR-" + cl + "-E", s = "AR-" + cl + "-S", t = "AR-" + cl + "-T";
 
+            // Hedge / reversal guard on top of Paytience's own rule: one position per account, nothing else working.
+            if (NetPos(a, inst) != 0)
+                throw new BrokerException("account " + r.Account + " already has a position in " + r.Contract + "; refusing a new bracket", false);
+            foreach (Order w in LiveOrders(a))
+                if (w.Instrument == inst)
+                    throw new BrokerException("account " + r.Account + " has a working order (" + IdOf(w) + ") on " + r.Contract + "; refusing a new bracket", false);
+
             Bracket b;
             lock (_gate)
             {
                 if (_brackets.ContainsKey(cl)) throw new BrokerException("duplicate clOrdId " + cl + ": refusing to place twice", false);
-                b = new Bracket { ClOrdId = cl, Account = a, Instrument = inst, Qty = r.Qty };
+                b = new Bracket { ClOrdId = cl, Account = a, Instrument = inst, Qty = r.Qty, EntryBuy = buy };
                 _brackets[cl] = b;
             }
 
@@ -330,7 +341,8 @@ namespace NinjaTrader.NinjaScript.AddOns
                 // VERIFY signature: Account.CreateOrder(Instrument, OrderAction, OrderType, OrderEntry, TimeInForce, int quantity,
                 //   double limitPrice, double stopPrice, string oco, string name, DateTime gtd, CustomOrder customOrder)
                 // (older 8.0.x builds have no OrderEntry argument: remove it there.)
-                b.Entry = a.CreateOrder(inst, buy ? OrderAction.Buy : OrderAction.Sell,
+                // A short is OPENED with SellShort; plain Sell only closes a long. VERIFY: OrderAction.SellShort / BuyToCover.
+                b.Entry = a.CreateOrder(inst, buy ? OrderAction.Buy : OrderAction.SellShort,
                     r.OrderType == "limit" ? OrderType.Limit : OrderType.Market, OrderEntry.Automated, TimeInForce.Day,
                     r.Qty, limPx, 0, string.Empty, e, NinjaTrader.Core.Globals.MaxDate, null);
                 CreateProtective(b, r.Qty, buy, stopPx, tpPx, s, t);
@@ -387,14 +399,50 @@ namespace NinjaTrader.NinjaScript.AddOns
             await Task.Yield(); // command ack only; Paytience confirms with a snapshot
         }
 
-        public async Task CancelAllAsync(string account)
+        /// <summary>Cancels unfilled ENTRY orders only. Protective orders (-S/-T, stops, anything reducing the position) of an
+        /// open position stay working; returns how many were kept. With NO position on an instrument, leftover protective
+        /// orders are cancelled (never leave a resting GTC stop on a flat account).</summary>
+        public async Task<int> CancelAllAsync(string account)
         {
             Account a = FindUp(account);
-            List<Order> live = LiveOrders(a);
-            if (live.Count == 0) return;
-            try { a.Cancel(live); } // VERIFY: Account.Cancel(IEnumerable<Order>)
-            catch (Exception ex) { throw new BrokerException("cancel failed (" + ex.Message + "); outcome unknown", true); }
+            var cancel = new List<Order>();
+            int kept = 0;
+            foreach (Order o in LiveOrders(a))
+            {
+                if (IsProtective(a, o) && NetPos(a, o.Instrument) != 0) { kept++; continue; }
+                cancel.Add(o);
+            }
+            foreach (Order o in cancel) CloseBracketOf(o);
+            if (cancel.Count > 0)
+            {
+                try { a.Cancel(cancel); } // VERIFY: Account.Cancel(IEnumerable<Order>)
+                catch (Exception ex) { throw new BrokerException("cancel failed (" + ex.Message + "); outcome unknown", true); }
+            }
             await Task.Yield();
+            return kept;
+        }
+
+        bool IsProtective(Account a, Order o)
+        {
+            return (o.Name != null && (o.Name.EndsWith("-S", StringComparison.Ordinal) || o.Name.EndsWith("-T", StringComparison.Ordinal)))
+                || IsStopType(o)
+                || (NetPos(a, o.Instrument) > 0 && ActionName(o.OrderAction) == "Sell")
+                || (NetPos(a, o.Instrument) < 0 && ActionName(o.OrderAction) == "Buy");
+        }
+
+        /// <summary>An order is being cancelled by command: its bracket must not later submit protective orders for an
+        /// entry that never filled. A partly filled entry keeps its bracket open (the cancel-with-fills path protects it).</summary>
+        void CloseBracketOf(Order o)
+        {
+            if (o.Name == null || !o.Name.StartsWith("AR-", StringComparison.Ordinal) || o.Name.Length < 5) return;
+            string cl = o.Name.Substring(3, o.Name.Length - 5);
+            lock (_gate)
+            {
+                Bracket b;
+                if (!_brackets.TryGetValue(cl, out b)) return;
+                if (o.Name.EndsWith("-E", StringComparison.Ordinal) && o.Filled > 0) return; // VERIFY: Order.Filled
+                if (o.Name.EndsWith("-E", StringComparison.Ordinal)) b.Closed = true;
+            }
         }
 
         public async Task CancelOrderAsync(string account, string orderId)
@@ -404,11 +452,8 @@ namespace NinjaTrader.NinjaScript.AddOns
             if (o == null) throw new BrokerException("order " + orderId + " not found or not working", false);
             // Only an unfilled ENTRY may be cancelled by itself. Protective orders (our -S/-T, any stop, or any order that
             // reduces the open position) are refused: cancelling them would leave a position naked.
-            bool protective = (o.Name != null && (o.Name.EndsWith("-S", StringComparison.Ordinal) || o.Name.EndsWith("-T", StringComparison.Ordinal)))
-                || IsStopType(o)
-                || (NetPos(a, o.Instrument) > 0 && ActionName(o.OrderAction) == "Sell")
-                || (NetPos(a, o.Instrument) < 0 && ActionName(o.OrderAction) == "Buy");
-            if (protective) throw new BrokerException("refusing to cancel protective order " + orderId + " (only an unfilled entry)", false);
+            if (IsProtective(a, o)) throw new BrokerException("refusing to cancel protective order " + orderId + " (only an unfilled entry)", false);
+            CloseBracketOf(o);
             try { a.Cancel(new[] { o }); }
             catch (Exception ex) { throw new BrokerException("cancel failed (" + ex.Message + "); outcome unknown", true); }
             await Task.Yield();
@@ -420,6 +465,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             var insts = new List<Instrument>();
             lock (a.Positions) { foreach (Position p in a.Positions) if (p.MarketPosition != MarketPosition.Flat) insts.Add(p.Instrument); }
             foreach (Order o in LiveOrders(a)) if (!insts.Contains(o.Instrument)) insts.Add(o.Instrument);
+            lock (_gate) { foreach (Bracket bk in _brackets.Values) if (bk.Account == a) bk.Closed = true; } // nothing may be re-protected after this
             if (insts.Count == 0) return; // already flat, nothing working
             try { a.Flatten(insts); } // VERIFY: Account.Flatten(ICollection<Instrument>) closes positions and cancels working orders
             catch (Exception ex) { throw new BrokerException("flatten failed (" + ex.Message + "); outcome unknown", true); }
@@ -498,11 +544,14 @@ namespace NinjaTrader.NinjaScript.AddOns
 
                 if (role == "E")
                 {
-                    if (e.OrderState == OrderState.Filled) SubmitProtective(b, o.Quantity);
-                    else if ((e.OrderState == OrderState.Cancelled) && e.Filled > 0) SubmitProtective(b, e.Filled); // partial then cancelled
+                    // Cumulative filled quantity is protected at once, also on PartFilled (later fills resize the pair).
+                    if (e.OrderState == OrderState.PartFilled) ProtectAsync(b, e.Filled);
+                    else if (e.OrderState == OrderState.Filled) ProtectAsync(b, o.Quantity);
+                    else if (e.OrderState == OrderState.Cancelled && e.Filled > 0) ProtectAsync(b, e.Filled); // remainder cancelled: protect what filled
                     else if (e.OrderState == OrderState.Rejected || (e.OrderState == OrderState.Cancelled && e.Filled == 0))
                     {
                         b.Outcome.TrySetResult("entry " + e.OrderState + " (" + e.Error + ")"); // VERIFY: OrderEventArgs.Error
+                        lock (_gate) { b.Closed = true; }
                         Forget(cl);
                     }
                 }
@@ -516,22 +565,77 @@ namespace NinjaTrader.NinjaScript.AddOns
             catch (Exception ex) { _log("OrderUpdate error: " + ex.Message); }
         }
 
-        void SubmitProtective(Bracket b, int filledQty)
+        /// <summary>Protect (or enlarge protection to) qty contracts. Runs off the NinjaTrader event thread and one at a time per bracket.</summary>
+        void ProtectAsync(Bracket b, int qty)
         {
-            lock (_gate) { if (b.ProtectiveSent) return; b.ProtectiveSent = true; }
+            Task.Run(async () =>
+            {
+                await b.Gate.WaitAsync().ConfigureAwait(false);
+                try { await ProtectLocked(b, qty).ConfigureAwait(false); }
+                catch (Exception ex)
+                {
+                    _log("COULD NOT PROTECT (" + ex.Message + "): flattening " + b.Account.Name);
+                    EmergencyFlatten(b);
+                    b.Outcome.TrySetResult("UNKNOWN: protective submit failed, account flattened; reconcile");
+                }
+                finally { b.Gate.Release(); }
+            });
+        }
+
+        async Task ProtectLocked(Bracket b, int qty)
+        {
+            if (qty <= b.ProtectedQty) return; // already covered
+            // The position must really exist with the entry's sign and at least this size. NinjaTrader updates positions
+            // a moment around the order event, so look for up to ~1 s before concluding it is gone.
+            int net = 0;
+            for (int i = 0; i < 20; i++)
+            {
+                net = NetPos(b.Account, b.Instrument);
+                if (net != 0 && (net > 0) == b.EntryBuy && Math.Abs(net) >= qty) break;
+                await Task.Delay(50).ConfigureAwait(false);
+            }
+            bool posOk = net != 0 && (net > 0) == b.EntryBuy && Math.Abs(net) >= qty;
+            bool closed; lock (_gate) closed = b.Closed;
+            if (closed || !posOk)
+            {
+                // No protective order is ever submitted for a position that is gone, and none is left resting.
+                lock (_gate) { b.Closed = true; }
+                CancelBracketOrders(b);
+                if (net != 0 && (net > 0) == b.EntryBuy)
+                {
+                    _log("Entry filled after the bracket was closed: flattening " + b.Account.Name + " rather than leave it unprotected");
+                    EmergencyFlatten(b);
+                }
+                b.Outcome.TrySetResult("UNKNOWN: position not as expected after the fill (net " + net + "); no protective orders submitted; reconcile");
+                return;
+            }
+            if (!b.ProtectiveSent)
+            {
+                if (qty != b.Qty)
+                    CreateProtective(b, qty, b.EntryBuy, b.StopPrice, b.TargetPrice, b.Stop.Name, b.Target.Name);
+                b.ProtectiveSent = true;
+                b.Account.Submit(new[] { b.Stop, b.Target }); // two orders, one OCO id
+            }
+            else
+            {
+                // Later partial fill: resize the working OCO pair. VERIFY: Order.QuantityChanged + Account.Change.
+                b.Stop.QuantityChanged = qty; b.Target.QuantityChanged = qty;
+                b.Account.Change(new[] { b.Stop, b.Target });
+            }
+            b.ProtectedQty = qty;
+            b.Outcome.TrySetResult(null);
+        }
+
+        void CancelBracketOrders(Bracket b)
+        {
             try
             {
-                if (filledQty != b.Qty)
-                    CreateProtective(b, filledQty, b.Entry.OrderAction == OrderAction.Buy, b.StopPrice, b.TargetPrice, b.Stop.Name, b.Target.Name);
-                b.Account.Submit(new[] { b.Stop, b.Target }); // two orders, one OCO id
-                b.Outcome.TrySetResult(null);
+                var rest = new List<Order>();
+                foreach (Order o in LiveOrders(b.Account))
+                    if (o.Name != null && o.Name.StartsWith("AR-" + b.ClOrdId + "-", StringComparison.Ordinal)) rest.Add(o);
+                if (rest.Count > 0) b.Account.Cancel(rest);
             }
-            catch (Exception ex)
-            {
-                _log("COULD NOT SUBMIT PROTECTIVE ORDERS (" + ex.Message + "): flattening " + b.Account.Name);
-                EmergencyFlatten(b);
-                b.Outcome.TrySetResult("UNKNOWN: protective submit failed, account flattened; reconcile");
-            }
+            catch (Exception ex) { _log("Could not cancel leftover orders: " + ex.Message); }
         }
 
         void EmergencyFlatten(Bracket b)

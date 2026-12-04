@@ -468,7 +468,10 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
         if link.detach(session):  # False when a newer add-on session already replaced this one
             log.error("ankh.disconnected")  # §1.8: never silent; live calls now fail closed
             app.state.controller.notify(
-                "error", "AnkhReflect disconnected", "New live entries are refused until the add-on reconnects.", "broker"
+                "error",
+                "AnkhReflect disconnected",
+                "New live entries are refused until the add-on reconnects.",
+                "broker",
             )
         else:
             log.info("ankh.old_session_closed")
