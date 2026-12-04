@@ -91,7 +91,9 @@ namespace AnkhReflect.Core
         Task<IReadOnlyList<AccountSnapshot>> SnapshotAsync();
         Task<BracketResult> PlaceBracketAsync(PlaceBracketRequest request);
         Task ModifyStopAsync(string account, string orderId, decimal stopPrice);
-        Task CancelAllAsync(string account);
+        /// <summary>Cancels unfilled ENTRY orders only. Protective orders of an open position are NEVER cancelled here
+        /// (that would strip its stop); returns how many protective orders were kept working.</summary>
+        Task<int> CancelAllAsync(string account);
         /// <summary>Cancels an unfilled ENTRY order only. Must throw BrokerException(unknown:false) for a protective order.</summary>
         Task CancelOrderAsync(string account, string orderId);
         Task FlattenAsync(string account);

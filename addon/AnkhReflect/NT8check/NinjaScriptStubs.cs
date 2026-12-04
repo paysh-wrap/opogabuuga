@@ -20,7 +20,7 @@ namespace NinjaTrader.Cbi {
   public enum ErrorCode { NoError }
   public class MasterInstrument { public string Name; public double RoundToTickSize(double d) { return d; } }
   public class Instrument { public string FullName; public MasterInstrument MasterInstrument; public static Instrument GetInstrument(string n) { return null; } }
-  public class Order { public string Name, OrderId; public OrderState OrderState; public OrderType OrderType; public OrderAction OrderAction; public int Quantity; public Instrument Instrument; public double LimitPrice, StopPrice, StopPriceChanged; }
+  public class Order { public string Name, OrderId; public OrderState OrderState; public OrderType OrderType; public OrderAction OrderAction; public int Quantity, Filled, QuantityChanged; public Instrument Instrument; public double LimitPrice, StopPrice, StopPriceChanged; }
   public class Position { public Instrument Instrument; public MarketPosition MarketPosition; public int Quantity; public double AveragePrice; }
   public class Execution { public string ExecutionId; public Order Order; public Instrument Instrument; public double Price; public int Quantity; public DateTime Time; }
   public class ExecutionEventArgs : EventArgs { public Execution Execution; public string ExecutionId; public double Price; public int Quantity; public DateTime Time; }

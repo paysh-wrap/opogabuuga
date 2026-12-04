@@ -11,7 +11,7 @@ Accounts stay **PAPER** in Paytience until phase A4 passes. This add-on does not
 |---|---|---|
 | `Core/` | Plain C#, no NinjaTrader references: JSON, contract mapping, `IBroker`, `CommandDispatcher`, `RelayClient`. Targets `net48` + `net8.0`, C# 7.3. | inside NT8 and in tests |
 | `NT8/` | `NtBroker.cs` (order layer on the NinjaScript Account API, DPAPI settings) and `AnkhReflectAddOn.cs` (AddOn entry, menu, settings window). | only inside NinjaTrader 8 |
-| `Tests/` | 37 tests with a `FakeBroker` (own tiny runner, no NuGet test packages). | here / CI |
+| `Tests/` | 41 tests with a `FakeBroker` (own tiny runner, no NuGet test packages). | here / CI |
 | `interop/` | The real Paytience backend + the real Python adapter against the C# Core. One command. | here / CI |
 | `NT8check/` | Compiles `NT8/*.cs` against hand-written stubs (syntax and typing only). | here |
 

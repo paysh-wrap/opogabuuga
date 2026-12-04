@@ -36,7 +36,7 @@ namespace AnkhReflect.Tests
 
         static async Task<int> Main(string[] args)
         {
-            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2();
+            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2(); RegisterSafety();
             foreach (var (name, fn) in Tests)
             {
                 try { await fn(); _pass++; Console.WriteLine("  ok    " + name); }
@@ -307,8 +307,9 @@ namespace AnkhReflect.Tests
                 var fb = new FakeBroker("A1", "A2");
                 var d = new CommandDispatcher(fb);
                 await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1"));
-                Eq((await Send(d, "cancel_all", "{\"account\":\"A1\"}"))["ok"], true);
-                Eq(fb.Orders("A1").Count, 0); Eq(fb.NetPos("A1"), 2);
+                var ca = await Send(d, "cancel_all", "{\"account\":\"A1\"}");
+                Eq(ca["ok"], true); Eq(Json.Obj(ca["result"])["keptProtective"], 2L);
+                Eq(fb.Orders("A1").Count, 2, "stop and target of the open position must survive cancel_all"); Eq(fb.NetPos("A1"), 2);
                 Eq((await Send(d, "flatten", "{\"account\":\"A1\"}"))["ok"], true);
                 Eq(fb.NetPos("A1"), 0);
                 var st = Json.Obj((await Send(d, "status", "{}"))["result"]);
@@ -337,6 +338,79 @@ namespace AnkhReflect.Tests
             });
         }
 
+        static void RegisterSafety()
+        {
+            T("safety: cancel_all keeps protectives of an open position, cancels a pending entry", async () =>
+            {
+                var fb = new FakeBroker("A1", "A2");
+                var d = new CommandDispatcher(fb);
+                await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1"));
+                var r = await Send(d, "cancel_all", "{\"account\":\"A1\"}");
+                Eq(Json.Obj(r["result"])["keptProtective"], 2L);
+                Eq(fb.Orders("A1").Count(o => o.OrderType == "Stop"), 1);
+                string lim = Bracket.Replace("LTP100K1", "A2").Replace("\"market\"", "\"limit\",\"limitPrice\":\"19990\"");
+                await Send(d, "place_bracket", lim);
+                var r2 = await Send(d, "cancel_all", "{\"account\":\"A2\"}");
+                Eq(Json.Obj(r2["result"])["keptProtective"], 0L); Eq(fb.Orders("A2").Count, 0);
+            });
+            T("safety: flat account keeps no resting protective order after cancel_all", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                await Send(d, "place_bracket", Bracket);
+                fb.FillWorking("LTP100K1", "AR-abc123-T", 20150m); // target hit -> flat, sibling cleared
+                Eq((await Send(d, "cancel_all", "{\"account\":\"LTP100K1\"}"))["ok"], true);
+                Eq(fb.Orders("LTP100K1").Count, 0);
+            });
+            T("safety: place_bracket refused with a position or a working order on the account", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                fb.ExternalFill("LTP100K1", "Buy", 1, 20000m);
+                var r = await Send(d, "place_bracket", Bracket);
+                Eq(r["ok"], false); Eq(r["unknown"], false); True(((string)r["error"]).Contains("position"));
+                var fb2 = new FakeBroker();
+                var d2 = new CommandDispatcher(fb2);
+                await Send(d2, "place_bracket", Bracket.Replace("\"market\"", "\"limit\",\"limitPrice\":\"19990\""));
+                var r2 = await Send(d2, "place_bracket", Bracket.Replace("abc123", "other"));
+                Eq(r2["ok"], false); Eq(r2["unknown"], false); True(((string)r2["error"]).Contains("working order"));
+            });
+            T("safety: a mutation that outlived the timeout keeps the mutex until it really finishes", async () =>
+            {
+                var gate = new TaskCompletionSource<bool>();
+                var sb = new SlowBroker(gate.Task);
+                var d = new CommandDispatcher(sb, TimeSpan.FromMilliseconds(200));
+                var first = await Send(d, "flatten", "{\"account\":\"A\"}", "c1");
+                Eq(first["ok"], false); Eq(first["unknown"], true);
+                await Task.Delay(250); // well past the timeout; the broker call is STILL running
+                var second = await Send(d, "cancel_all", "{\"account\":\"A\"}", "c2");
+                Eq(second["ok"], false); Eq(second["unknown"], false); True(((string)second["error"]).Contains("busy"));
+                Eq(sb.CancelAllCalls, 0, "nothing sent to the broker while the first call runs");
+                gate.SetResult(true);
+                await Task.Delay(100);
+                var third = await Send(d, "cancel_all", "{\"account\":\"A\"}", "c3");
+                Eq(third["ok"], true); Eq(sb.CancelAllCalls, 1);
+            });
+        }
+
+        sealed class SlowBroker : IBroker
+        {
+            readonly Task _release; public int CancelAllCalls;
+            public SlowBroker(Task release) { _release = release; }
+            public IReadOnlyList<string> AccountNames() => new string[0];
+            public Task<IReadOnlyList<AccountSnapshot>> SnapshotAsync() => Task.FromResult<IReadOnlyList<AccountSnapshot>>(new AccountSnapshot[0]);
+            public Task<BracketResult> PlaceBracketAsync(PlaceBracketRequest r) => throw new NotSupportedException();
+            public Task ModifyStopAsync(string a, string o, decimal p) => Task.CompletedTask;
+            public Task<int> CancelAllAsync(string a) { CancelAllCalls++; return Task.FromResult(0); }
+            public Task CancelOrderAsync(string a, string o) => Task.CompletedTask;
+            public Task FlattenAsync(string a) => _release;
+            public BrokerStatus Status() => new BrokerStatus();
+            public IReadOnlyList<FillEvent> SessionFills() => new FillEvent[0];
+            public IReadOnlyList<PnlEvent> PnlSnapshot() => new PnlEvent[0];
+            public event Action<FillEvent> FillReceived { add { } remove { } }
+            public event Action<PnlEvent> PnlUpdated { add { } remove { } }
+        }
+
         sealed class ThrowingBroker : IBroker
         {
             readonly Exception _e;
@@ -345,7 +419,7 @@ namespace AnkhReflect.Tests
             public Task<IReadOnlyList<AccountSnapshot>> SnapshotAsync() { throw _e; }
             public Task<BracketResult> PlaceBracketAsync(PlaceBracketRequest r) { throw _e; }
             public Task ModifyStopAsync(string a, string o, decimal p) { throw _e; }
-            public Task CancelAllAsync(string a) { throw _e; }
+            public Task<int> CancelAllAsync(string a) { throw _e; }
             public Task CancelOrderAsync(string a, string o) { throw _e; }
             public Task FlattenAsync(string a) { throw _e; }
             public BrokerStatus Status() => new BrokerStatus();

@@ -726,3 +726,28 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
   - `make install` stops at the TradingAgents pin: the upstream tag moved and the commit check refused it. This is
     correct behaviour and was not overridden.
   - `ruff check app` shows 84 pre-existing lint findings and mypy 9 pre-existing errors, none in the D194 files.
+
+## 2026-12-04 AnkhReflect A3 (D194): NinjaTrader 8 add-on built and reviewed
+- Code: addon/AnkhReflect, with Core (net48 + net8.0), an NT8 layer, Tests, interop and README.
+- Results:
+  - 41 C# tests pass.
+  - The interop test against the real backend passes 27/27.
+  - The NT8 layer compiles against stubs only; `VERIFY:` comments mark the API names to confirm in NinjaTrader.
+- A safety review found 9 issues. All are fixed, except two that stay the same as CrossTrade:
+  - flatten is acknowledged as "requested";
+  - a refused or unknown modify_stop returns False, which triggers flatten + pause.
+- Fixes on the add-on side:
+  - cancel_all keeps the protective orders;
+  - no protective orders are sent onto a flat account;
+  - partial fills are protected;
+  - a bracket is refused while a position or working orders exist;
+  - shorts open with SellShort;
+  - the dispatcher lock is held until the broker call finishes.
+- Fixes on the backend side:
+  - a link silent for 30 s counts as disconnected and is replaced;
+  - frames from an old session are ignored;
+  - a bad fill is never lost;
+  - fills of restored brackets are applied after a restart.
+- Next, A4 on the user's Windows PC:
+  - NinjaTrader Sim account tests per addon/AnkhReflect/README.md.
+  - Accounts stay PAPER until then.

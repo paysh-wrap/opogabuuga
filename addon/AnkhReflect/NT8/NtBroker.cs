@@ -317,6 +317,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             if (cl.Length == 0) throw new BrokerException("bad clOrdId", false);
             string e = "AR-" + cl + "-E", s = "AR-" + cl + "-S", t = "AR-" + cl + "-T";
 
+            bool buy = r.Action == "buy";
             // Hedge / reversal guard on top of Paytience's own rule: one position per account, nothing else working.
             if (NetPos(a, inst) != 0)
                 throw new BrokerException("account " + r.Account + " already has a position in " + r.Contract + "; refusing a new bracket", false);
@@ -332,7 +333,6 @@ namespace NinjaTrader.NinjaScript.AddOns
                 _brackets[cl] = b;
             }
 
-            bool buy = r.Action == "buy";
             double stopPx = inst.MasterInstrument.RoundToTickSize((double)r.StopLoss);   // VERIFY: MasterInstrument.RoundToTickSize
             double tpPx = inst.MasterInstrument.RoundToTickSize((double)r.TakeProfit);
             double limPx = r.LimitPrice.HasValue ? inst.MasterInstrument.RoundToTickSize((double)r.LimitPrice.Value) : 0;

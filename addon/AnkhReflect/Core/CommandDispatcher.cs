@@ -61,6 +61,7 @@ namespace AnkhReflect.Core
             catch (ArgumentException e) { return Fail(id, "bad args: " + e.Message, false); }
 
             bool locked = false;
+            bool handOver = false; // true: the broker call outlived the timeout; its completion releases the mutex
             try
             {
                 if (mutation)
@@ -73,7 +74,10 @@ namespace AnkhReflect.Core
                 Task done = await Task.WhenAny(t, Task.Delay(_timeout)).ConfigureAwait(false);
                 if (done != t)
                 {
-                    Task observed = t.ContinueWith(x => { var ignore = x.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                    // The call may still be running inside the broker: keep the mutex until it really finishes so no
+                    // second order command can overlap it. Later mutations are refused as "busy" (nothing sent).
+                    handOver = true;
+                    Task observed = t.ContinueWith(x => { var ignore = x.Exception; _mutex.Release(); });
                     return Fail(id, "broker did not answer in time", mutation); // a mutation may still complete: unknown
                 }
                 return Ok(id, await t.ConfigureAwait(false));
@@ -89,7 +93,7 @@ namespace AnkhReflect.Core
             }
             finally
             {
-                if (locked) _mutex.Release();
+                if (locked && !handOver) _mutex.Release();
             }
         }
 
@@ -127,7 +131,11 @@ namespace AnkhReflect.Core
                 case "cancel_all":
                     {
                         string acct = Account(a);
-                        return async () => { await _broker.CancelAllAsync(acct).ConfigureAwait(false); return new Dictionary<string, object>(); };
+                        return async () =>
+                        {
+                            int kept = await _broker.CancelAllAsync(acct).ConfigureAwait(false);
+                            return new Dictionary<string, object> { { "keptProtective", kept } };
+                        };
                     }
                 case "cancel_order":
                     {

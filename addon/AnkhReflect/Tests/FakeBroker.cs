@@ -100,6 +100,8 @@ namespace AnkhReflect.Tests
             lock (_gate)
             {
                 Acct a = Get(r.Account);
+                if (a.NetPos != 0) throw new BrokerException("account already has a position; refusing a new bracket", false);
+                if (a.Orders.Count > 0) throw new BrokerException("account has a working order; refusing a new bracket", false);
                 string e = "AR-" + r.ClOrdId + "-E", s = "AR-" + r.ClOrdId + "-S", t = "AR-" + r.ClOrdId + "-T";
                 if (a.Orders.Any(o => o.OrderId == e) || _fills.Any(f => f.OrderId == e))
                     throw new BrokerException("duplicate clOrdId " + r.ClOrdId + ": refusing to place twice", false);
@@ -180,11 +182,22 @@ namespace AnkhReflect.Tests
             }
         }
 
-        public async Task CancelAllAsync(string account)
+        public async Task<int> CancelAllAsync(string account)
         {
             CancelAllCalls++;
             await Gate();
-            lock (_gate) Get(account).Orders.Clear();
+            lock (_gate)
+            {
+                Acct a = Get(account);
+                // Entries go; protective orders of an open position stay (a flat account keeps nothing resting).
+                int kept = 0;
+                foreach (WorkingOrderInfo o in a.Orders.ToList())
+                {
+                    bool prot = o.OrderId.EndsWith("-S") || o.OrderId.EndsWith("-T");
+                    if (prot && a.NetPos != 0) kept++; else a.Orders.Remove(o);
+                }
+                return kept;
+            }
         }
 
         public async Task CancelOrderAsync(string account, string orderId)
