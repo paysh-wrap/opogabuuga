@@ -694,3 +694,13 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - The speed comes almost entirely from the unverified D166 late leg.
 - Only formal win: 50K, on the proxy stream only (unreliable).
 - No app change.
+
+## 2026-12-04 Pass-faster round 3 (filters, size tilts, new strategies, idea sweep): no app change
+- Skip filters (198 configs): none win. Win-rate rule dropped 117. Near miss: VIX<16 skip CANDACE.
+- New strategies on Yahoo 60m (Williams VB, IBS, Smash Day, NR7, Turtle Soup): none win. A 1-micro side leg blocks the main trades (1 position per account).
+- Idea sweep (last30days + web): nothing new beyond the research ideas. last30days yield was poor (Reddit 0, X off, YT transcripts blocked).
+- Size tilts: RSI5 tilt (NOISE ×0.5 after RSI5<30, ×1.5 after >70) passed the formal WIN rule on 100K only (P60 +7.3, pass +0.2, Holm p 0.026).
+  - Opposite sign to the noise-area paper. Found among 35 configs. Fails on 150K.
+  - PROVISIONAL, not built. Re-test on fresh data first.
+- Open ideas: MGC noise-band on Yahoo 60m; last-session momentum.
+- Files: docs/results/{pass_faster_filters,new_strategies_v3,idea_sweep}/
