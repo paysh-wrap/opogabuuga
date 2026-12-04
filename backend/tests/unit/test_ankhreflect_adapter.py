@@ -336,3 +336,10 @@ def test_startup_history_books_fills_of_brackets_restored_from_the_db():
     f = asyncio.run(go())
     assert (f.bracket_id, f.role) == ("E5", "STOP")  # the stop that closed it while Paytience was down
     assert "OLD" in ad._seen  # unrelated history stays history
+
+
+def test_d195_stored_hash_is_argon2_and_rejects_wrong_passwords():
+    from app.api.dev import DEV_PASSWORD_HASH, check_password
+
+    assert DEV_PASSWORD_HASH.startswith("$argon2id$")
+    assert check_password("not-the-password") is False

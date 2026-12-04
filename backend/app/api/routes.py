@@ -13,6 +13,7 @@ from app import audit
 from app.api.deps import Principal, current_user, get_db
 from app.auth import CSRF_COOKIE, SESSION_COOKIE, authenticate, close_session, open_session
 from app.buildinfo import build_info
+from app.api.dev import ankh_unlocked
 from app.connections import service as conn
 from app.connections.registry import LLM_PROVIDERS, get_provider
 from app.crypto import MasterKeyMissing, Vault
@@ -148,6 +149,8 @@ async def list_connections(
 ) -> dict[str, Any]:
     st = request.app.state
     views = conn.list_views(db, st.clock, await _extras(request))
+    if not ankh_unlocked(db):  # D195: AnkhReflect option hidden until the developer password is entered
+        views = [v for v in views if v["id"] != "ankhreflect"]
     required = [v for v in views if v["required"]]
     return {
         "connections": views,
@@ -187,6 +190,8 @@ async def save_connection(
         get_provider(pid)
     except KeyError as e:
         raise HTTPException(404, "unknown connection") from e
+    if pid == "ankhreflect" and not ankh_unlocked(db):
+        raise HTTPException(403, "AnkhReflect is locked — enter the developer password first")
     try:
         await conn.save_and_test(db, _vault(request), st.clock, st.http, st.ta, pid, body.values, p.user.username)
     except ValueError as e:

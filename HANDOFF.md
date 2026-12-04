@@ -751,3 +751,6 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - Next, A4 on the user's Windows PC:
   - NinjaTrader Sim account tests per addon/AnkhReflect/README.md.
   - Accounts stay PAPER until then.
+- D195: the AnkhReflect option is locked behind the developer password (Connections → Developer options).
+  - Only the argon2 hash is in the repo.
+  - Full suite: 1824 backend and 187 frontend tests pass.

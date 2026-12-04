@@ -1221,3 +1221,12 @@ strategy.ai_duo_cfg.windows = MGC 09:36–11:30, MNQ 09:36–11:30 (still editab
   - A4: Sim and lost-connection tests on the user's PC.
   - A5: AnkhReflect counts toward LIVE only after A4.
 - Spec: docs/ANKHREFLECT_SPEC.md.
+
+## D195 — 2026-12-04 — Developer password lock for the AnkhReflect option (user)
+- The AnkhReflect connection card is hidden, and saving its pairing secret is refused (403), until the developer
+  password is entered on the Connections page under "Developer options". Lock again in one click.
+- Only an argon2 hash is stored (backend/app/api/dev.py). The password itself is not in the repo, the tests or the
+  docs; the user gave it in chat.
+- Wrong passwords: 5 per 5 minutes, then 429. Unlock, failed attempts and lock are all audited.
+- The lock gates the OPTION only. An already saved bridge keeps protecting open positions, so a UI lock never cuts a
+  live safety path off.

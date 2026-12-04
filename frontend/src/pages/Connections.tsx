@@ -11,6 +11,7 @@ import TestAlert from "../components/TestAlert";
 import { etDateTime } from "../lib/time";
 import { isMandatoryConnection, isOptionalUrlConnection, PUBLIC_URL_NOTE } from "../lib/mandatory";
 import MandatoryChecklist from "../components/MandatoryChecklist";
+import DevUnlock from "../components/DevUnlock";
 
 const GROUPS: [string, string][] = [
   ["signals", "Signals"],
@@ -283,6 +284,7 @@ export default function Connections() {
           </section>
         );
       })}
+      <DevUnlock />
       <AiPricing />
     </div>
   );

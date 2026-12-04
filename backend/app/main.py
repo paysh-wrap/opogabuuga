@@ -21,6 +21,7 @@ from app.api.ai_ledger import router as ai_ledger_router
 from app.api.automation import router as automation_router
 from app.api.backtest import router as backtest_router
 from app.api.dashboard import router as dashboard_router
+from app.api.dev import router as dev_router
 from app.api.gate import router as gate_router
 from app.api.income import router as income_router
 from app.api.insights import router as insights_router
@@ -753,6 +754,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.include_router(strategy_gates_router)  # D106: per-strategy gates (read-only)
     app.include_router(updates_router)
     app.include_router(system_router)  # D97: local-only shutdown for a newer start
+    app.include_router(dev_router)  # D195: developer lock for the AnkhReflect option
 
     @app.websocket("/api/ws")
     @app.websocket("/ws")

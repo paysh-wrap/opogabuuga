@@ -15,6 +15,15 @@ from app.main import _start_live
 from app.models import ApiCredential
 
 SECRET = "s" * 40
+DEV_PW = "test-dev-password-123"  # the real developer password is NOT in the repo; only its hash is
+
+
+@pytest.fixture(autouse=True)
+def _test_dev_hash(monkeypatch):
+    import app.api.dev as dev
+
+    monkeypatch.setattr(dev, "DEV_PASSWORD_HASH", dev._ph.hash(DEV_PW))
+    monkeypatch.setattr(dev, "_limiter", dev.RateLimiter(5, 300))
 
 
 def _save(st, provider: str, token: str, status: str = "saved") -> None:
@@ -45,6 +54,7 @@ def _wait(cond, timeout: float = 2.0) -> bool:
 
 def test_pairing_secret_must_be_long_and_is_saved_never_tested(authed, mock_http):
     mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
+    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code == 200
     r = authed.put("/api/connections/ankhreflect", json={"values": {"token": "short"}})
     assert r.status_code == 422 and "32" in r.text
     r = authed.put("/api/connections/ankhreflect", json={"values": {"token": SECRET}})
@@ -131,3 +141,38 @@ def test_live_checklist_counts_ankhreflect_only_while_the_addon_is_connected(aut
     _save(st, "crosstrade", "t", status="connected")
     assert broker_ok() is False  # two bridges = ambiguous = not connected
     st.ankh_link.detach()
+
+
+def test_d195_developer_password_gates_the_ankhreflect_option(authed, mock_http):
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
+
+    def ids() -> set[str]:
+        return {c["id"] for c in authed.get("/api/connections").json()["connections"]}
+
+    assert authed.get("/api/dev/ankhreflect").json() == {"unlocked": False}
+    assert "ankhreflect" not in ids()
+    r = authed.put("/api/connections/ankhreflect", json={"values": {"token": SECRET}})
+    assert r.status_code == 403 and "developer password" in r.text
+    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": "wrong-password"}).status_code == 403
+    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).json() == {"unlocked": True}
+    assert "ankhreflect" in ids()
+    assert authed.put("/api/connections/ankhreflect", json={"values": {"token": SECRET}}).status_code == 200
+    assert authed.post("/api/dev/ankhreflect/lock").json() == {"unlocked": False}  # one click
+    assert "ankhreflect" not in ids()
+
+
+def test_d195_wrong_passwords_are_rate_limited_and_only_a_hash_is_stored(authed):
+    from pathlib import Path
+
+    import app.api.dev as dev
+
+    codes = [authed.post("/api/dev/ankhreflect/unlock", json={"password": f"bad{i}"}).status_code for i in range(6)]
+    assert codes[:5] == [403] * 5 and codes[5] == 429
+    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code == 429  # still blocked
+    assert "$argon2id$" in Path(dev.__file__).read_text() and "password" not in dev.DEV_PASSWORD_HASH
+    assert authed.post("/api/dev/ankhreflect/unlock", json={}).status_code == 422
+
+
+def test_d195_needs_login(client):
+    assert client.get("/api/dev/ankhreflect").status_code == 401
+    assert client.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code in (401, 403)
