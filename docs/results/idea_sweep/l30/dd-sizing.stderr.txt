@@ -69,3 +69,18 @@
 [HN] Prefix filter removed 30/30 false-positive hits for 'trailing drawdown position'
 [YouTube] Backfilling transcripts for 4 finalized videos (target: 2)
 [YouTube] Fetching transcripts for 4 videos
+[YouTube] yt-dlp transcript transient failure for djUiiUzoLu0 (attempt 1/3): ERROR: Unable to download video subtitles for 'en-orig': HTTP Error 429: Too Many Requests
+[YouTube] yt-dlp transcript transient failure for rcG6URN1FIg (attempt 1/3): ERROR: [youtube] rcG6URN1FIg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for SXXrHyFZrLY (attempt 1/3): ERROR: [youtube] SXXrHyFZrLY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for djUiiUzoLu0 (attempt 2/3): ERROR: Unable to download video subtitles for 'en-orig': HTTP Error 429: Too Many Requests
+[YouTube] yt-dlp transcript transient failure for rcG6URN1FIg (attempt 2/3): ERROR: [youtube] rcG6URN1FIg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for SXXrHyFZrLY (attempt 2/3): ERROR: [youtube] SXXrHyFZrLY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for djUiiUzoLu0 (exit 1): ERROR: [youtube] djUiiUzoLu0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for djUiiUzoLu0: ERROR: [youtube] djUiiUzoLu0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for djUiiUzoLu0
+[YouTube] Got transcripts for 3/4 videos (1 failed)
+✓ Research complete (63.9s) - Reddit: 0 threads, YouTube: 4 videos, TikTok: 0 videos, Instagram: 0 reels, HN: 1 story
+[last30days] Follow-up cache ID: a5b024198f7b4e11b324afbde69ce76a
+[last30days] Saved output to /home/user/opogabuuga/docs/results/idea_sweep/l30/trailing-drawdown-position-sizing-prop-firm-raw-dd-sizing.md
+
+Optional source omitted: X/Twitter was not enabled; research continued with the available sources.
