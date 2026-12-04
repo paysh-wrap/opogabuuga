@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The real C# Core (RelayClient + CommandDispatcher) with the in-memory FakeBroker, as a console process.
+       run_interop.py starts it and connects it to the REAL Paytience backend. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>AnkhReflect.Interop</RootNamespace>
+    <NoWarn>CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\AnkhReflect.Core.csproj" />
+    <Compile Include="..\Tests\FakeBroker.cs" Link="FakeBroker.cs" />
+  </ItemGroup>
+</Project>

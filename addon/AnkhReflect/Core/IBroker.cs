@@ -1,0 +1,108 @@
+// The seam between the protocol (Core, testable anywhere) and NinjaTrader (NT8/AnkhReflectAddOn.cs).
+// Contract names reaching a broker are NinjaTrader instrument names ("MNQ 12-26"); the dispatcher converts.
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace AnkhReflect.Core
+{
+    /// <summary>
+    /// Thrown by a broker. Unknown=true means "the order MAY have reached the broker" (e.g. exception after submit):
+    /// Paytience must reconcile, never resend. Unknown=false means nothing was done.
+    /// </summary>
+    public sealed class BrokerException : Exception
+    {
+        public bool Unknown { get; private set; }
+        public BrokerException(string message, bool unknown) : base(message) { Unknown = unknown; }
+    }
+
+    public sealed class PositionInfo
+    {
+        public string Symbol;      // root, e.g. MNQ
+        public string Contract;    // NinjaTrader name, e.g. "MNQ 12-26"
+        public int NetPos;         // signed
+        public decimal NetPrice;
+    }
+
+    public sealed class WorkingOrderInfo
+    {
+        public string OrderId;
+        public string Contract;    // NinjaTrader name
+        public string Action;      // "Buy" | "Sell"
+        public int Qty;
+        public string OrderType;   // "Market" | "Limit" | "Stop"
+        public decimal? Price;     // limit price
+        public decimal? StopPrice;
+    }
+
+    public sealed class AccountSnapshot
+    {
+        public string Name;
+        public decimal? NetLiq;    // null = not available (never guessed)
+        public decimal? OpenPnl;
+        public string Error;       // set instead of data when this account cannot be read
+        public List<PositionInfo> Positions = new List<PositionInfo>();
+        public List<WorkingOrderInfo> WorkingOrders = new List<WorkingOrderInfo>();
+    }
+
+    public sealed class PlaceBracketRequest
+    {
+        public string Account;
+        public string Contract;    // NinjaTrader name
+        public string Action;      // "buy" | "sell"
+        public int Qty;
+        public string OrderType;   // "market" | "limit"
+        public decimal? LimitPrice;
+        public decimal StopLoss;
+        public decimal TakeProfit;
+        public string ClOrdId;
+    }
+
+    public sealed class BracketResult
+    {
+        public string OrderId, StopId, TpId;
+    }
+
+    public sealed class FillEvent
+    {
+        public string Account, ExecutionId, OrderId, Contract;
+        public string Action;      // "Buy" | "Sell"
+        public int Qty;
+        public decimal Price;
+        public DateTime Timestamp; // UTC
+    }
+
+    public sealed class PnlEvent
+    {
+        public string Account;
+        public decimal? NetLiq, OpenPnl;
+        public DateTime Timestamp; // UTC
+    }
+
+    public sealed class BrokerStatus
+    {
+        public bool Connected;     // NinjaTrader side usable (at least one connected account)
+        public List<string> Accounts = new List<string>();
+    }
+
+    public interface IBroker
+    {
+        IReadOnlyList<string> AccountNames();
+        Task<IReadOnlyList<AccountSnapshot>> SnapshotAsync();
+        Task<BracketResult> PlaceBracketAsync(PlaceBracketRequest request);
+        Task ModifyStopAsync(string account, string orderId, decimal stopPrice);
+        Task CancelAllAsync(string account);
+        /// <summary>Cancels an unfilled ENTRY order only. Must throw BrokerException(unknown:false) for a protective order.</summary>
+        Task CancelOrderAsync(string account, string orderId);
+        Task FlattenAsync(string account);
+        BrokerStatus Status();
+
+        /// <summary>All fills seen since the add-on started (re-sent as the history frame after every (re)connect).</summary>
+        IReadOnlyList<FillEvent> SessionFills();
+        /// <summary>Current P&amp;L of every account (pushed at least every 5 s).</summary>
+        IReadOnlyList<PnlEvent> PnlSnapshot();
+
+        event Action<FillEvent> FillReceived;
+        event Action<PnlEvent> PnlUpdated;
+    }
+}

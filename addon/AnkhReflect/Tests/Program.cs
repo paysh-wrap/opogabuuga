@@ -1,0 +1,527 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.WebSockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using AnkhReflect.Core;
+
+namespace AnkhReflect.Tests
+{
+    static class Program
+    {
+        static int _pass, _fail;
+        static readonly List<(string, Func<Task>)> Tests = new List<(string, Func<Task>)>();
+
+        static void T(string name, Action a) { Tests.Add((name, () => { a(); return Task.CompletedTask; })); }
+        static void T(string name, Func<Task> a) { Tests.Add((name, a)); }
+        static void True(bool c, string what = "") { if (!c) throw new Exception("assert failed " + what); }
+        static void Eq(object a, object b, string what = "") { if (!Equals(a, b)) throw new Exception($"expected [{b}] got [{a}] {what}"); }
+        static void Throws<E>(Action a) where E : Exception
+        {
+            try { a(); } catch (E) { return; }
+            throw new Exception("expected " + typeof(E).Name);
+        }
+
+        static async Task<Dictionary<string, object>> Send(CommandDispatcher d, string op, string argsJson, string id = "c1")
+        {
+            string reply = await d.HandleAsync("{\"type\":\"cmd\",\"id\":\"" + id + "\",\"op\":\"" + op + "\",\"args\":" + argsJson + "}");
+            True(reply != null, "reply expected");
+            return Json.Obj(Json.Parse(reply));
+        }
+
+        const string Bracket = "{\"account\":\"LTP100K1\",\"contract\":\"MNQZ6\",\"action\":\"buy\",\"qty\":2,\"orderType\":\"market\",\"stopLoss\":\"19900.25\",\"takeProfit\":\"20150\",\"clOrdId\":\"abc123\"}";
+
+        static async Task<int> Main(string[] args)
+        {
+            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2();
+            foreach (var (name, fn) in Tests)
+            {
+                try { await fn(); _pass++; Console.WriteLine("  ok    " + name); }
+                catch (Exception e) { _fail++; Console.WriteLine("  FAIL  " + name + " -> " + e.Message); }
+            }
+            Console.WriteLine($"\n{_pass} passed, {_fail} failed");
+            return _fail == 0 ? 0 : 1;
+        }
+
+        // ---------------------------------------------------------------- JSON
+        static void RegisterJson()
+        {
+            T("json: parse object/array/number/literals", () =>
+            {
+                var o = Json.Obj(Json.Parse(" {\"a\":1,\"b\":[true,false,null,2.50],\"c\":{\"d\":\"x\"}} "));
+                Eq(o["a"], 1L);
+                var b = (List<object>)o["b"];
+                Eq(b[0], true); Eq(b[1], false); Eq(b[2], null); Eq(b[3], 2.50m);
+                Eq(Json.Str(Json.Obj(o["c"]), "d", true), "x");
+            });
+            T("json: string escapes and unicode round-trip", () =>
+            {
+                string s = "q\"uote\\ \n\t\u00e9 \u20ac \u0001";
+                string w = Json.Write(new Dictionary<string, object> { { "k", s } });
+                Eq(Json.Str(Json.Obj(Json.Parse(w)), "k", true), s);
+                Eq(Json.Str(Json.Obj(Json.Parse("{\"k\":\"\\u00e9\\/\"}")), "k", true), "\u00e9/");
+            });
+            T("json: decimals are written as strings, ints as numbers, exact", () =>
+            {
+                string w = Json.Write(new Dictionary<string, object> { { "p", 19900.25m }, { "q", 2 }, { "n", null }, { "t", true } });
+                Eq(w, "{\"p\":\"19900.25\",\"q\":2,\"n\":null,\"t\":true}");
+                Eq(Json.Write(0.1m + 0.2m), "\"0.3\"");
+            });
+            T("json: DateTime is ISO-8601 UTC", () =>
+                Eq(Json.Write(new DateTime(2026, 12, 4, 15, 30, 1, 5, DateTimeKind.Utc)), "\"2026-12-04T15:30:01.005Z\""));
+            T("json: doubles are refused (no float rounding of prices)", () => Throws<JsonException>(() => Json.Write(1.5)));
+            T("json: garbage is rejected", () =>
+            {
+                foreach (string bad in new[] { "", "{", "{\"a\"}", "{\"a\":1,}x", "[1,2", "\"abc", "{\"a\":tru}", "{} {}", "{\"a\":\"\\q\"}", "nul" })
+                    Throws<JsonException>(() => Json.Parse(bad));
+                Throws<JsonException>(() => Json.Parse(new string('[', 100) + new string(']', 100)));
+            });
+            T("json: typed getters accept string or number decimals, reject fractions for ints", () =>
+            {
+                var o = Json.Obj(Json.Parse("{\"s\":\"1.5\",\"n\":2,\"f\":2.5}"));
+                Eq(Json.Dec(o, "s", true), 1.5m); Eq(Json.Int(o, "n", true), 2);
+                Throws<JsonException>(() => Json.Int(o, "f", true));
+                Throws<JsonException>(() => Json.Dec(o, "missing", true));
+                Eq(Json.Dec(o, "missing", false), null);
+            });
+        }
+
+        // ---------------------------------------------------------------- contract mapping
+        static void RegisterContract()
+        {
+            T("contract: MNQZ6 -> MNQ 12-26", () => Eq(ContractMap.ToNinjaTrader("MNQZ6", 2026), "MNQ 12-26"));
+            T("contract: all twelve month codes", () =>
+            {
+                string codes = "FGHJKMNQUVXZ";
+                for (int i = 0; i < 12; i++)
+                    Eq(ContractMap.ToNinjaTrader("MGC" + codes[i] + "7", 2026), $"MGC {i + 1:00}-27", codes[i].ToString());
+            });
+            T("contract: two-digit year, lowercase, spaces", () =>
+            {
+                Eq(ContractMap.ToNinjaTrader("MNQZ26", 2026), "MNQ 12-26");
+                Eq(ContractMap.ToNinjaTrader(" mnqh7 ", 2026), "MNQ 03-27");
+            });
+            T("contract: one-digit year picks the right decade", () =>
+            {
+                Eq(ContractMap.ToNinjaTrader("MNQZ0", 2029), "MNQ 12-30");
+                Eq(ContractMap.ToNinjaTrader("MNQZ5", 2026), "MNQ 12-25"); // last year still allowed
+                Eq(ContractMap.ToNinjaTrader("MNQZ4", 2026), "MNQ 12-34"); // two years back means next decade
+            });
+            T("contract: already NinjaTrader name passes through", () => Eq(ContractMap.ToNinjaTrader("MNQ 12-26", 2026), "MNQ 12-26"));
+            T("contract: refuses continuous / junk symbols", () =>
+            {
+                foreach (string bad in new[] { "MNQ1!", "MNQ", "", "  ", "MNQZ", "MNQ Z6", "MNQ 13-26", "$$$" })
+                    Throws<ArgumentException>(() => ContractMap.ToNinjaTrader(bad, 2026));
+            });
+            T("contract: reverse mapping and root", () =>
+            {
+                Eq(ContractMap.FromNinjaTrader("MNQ 12-26"), "MNQZ6");
+                Eq(ContractMap.FromNinjaTrader("MGC 02-27"), "MGCG7");
+                Eq(ContractMap.FromNinjaTrader("weird"), "weird");
+                Eq(ContractMap.Root("MNQ 12-26"), "MNQ"); Eq(ContractMap.Root("MGCZ6"), "MGC"); Eq(ContractMap.Root("ES 03-27"), "ES");
+            });
+        }
+
+        // ---------------------------------------------------------------- dispatcher
+        static void RegisterDispatcher()
+        {
+            T("dispatch: snapshot shape (decimal strings, ints, contract in Paytience form)", async () =>
+            {
+                var fb = new FakeBroker("LTP100K1");
+                var d = new CommandDispatcher(fb);
+                await Send(d, "place_bracket", Bracket);
+                var r = await Send(d, "snapshot", "{}");
+                Eq(r["ok"], true);
+                var a = Json.Obj(((List<object>)Json.Obj(r["result"])["accounts"])[0]);
+                Eq(a["name"], "LTP100K1"); Eq(a["netLiq"], "25000"); Eq(a["openPnl"], "0");
+                var p = Json.Obj(((List<object>)a["positions"])[0]);
+                Eq(p["netPos"], 2L); Eq(p["netPrice"], "20000"); Eq(p["symbol"], "MNQ"); Eq(p["contract"], "MNQZ6");
+                var orders = ((List<object>)a["workingOrders"]).Select(Json.Obj).ToList();
+                Eq(orders.Count, 2);
+                var stop = orders.First(o => (string)o["orderType"] == "Stop");
+                Eq(stop["stopPrice"], "19900.25"); Eq(stop["action"], "Sell"); Eq(stop["qty"], 2L);
+                Eq(orders.First(o => (string)o["orderType"] == "Limit")["price"], "20150");
+            });
+            T("dispatch: place_bracket converts contract and returns three ids", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb, null, () => 2026);
+                var r = await Send(d, "place_bracket", Bracket);
+                Eq(r["ok"], true);
+                var res = Json.Obj(r["result"]);
+                Eq(res["orderId"], "AR-abc123-E"); Eq(res["stopId"], "AR-abc123-S"); Eq(res["tpId"], "AR-abc123-T");
+                Eq(fb.LastBracket.Contract, "MNQ 12-26"); Eq(fb.LastBracket.StopLoss, 19900.25m); Eq(fb.LastBracket.Qty, 2);
+                Eq(fb.NetPos("LTP100K1"), 2);
+            });
+            T("dispatch: limit entry needs a limit price between stop and target", async () =>
+            {
+                var d = new CommandDispatcher(new FakeBroker());
+                string lim(string px) => Bracket.Replace("\"market\"", "\"limit\"" + (px == null ? "" : ",\"limitPrice\":\"" + px + "\""));
+                Eq((await Send(d, "place_bracket", lim(null)))["ok"], false);
+                Eq((await Send(d, "place_bracket", lim("19800")))["ok"], false);
+                Eq((await Send(d, "place_bracket", lim("20200")))["ok"], false);
+                Eq((await Send(d, "place_bracket", lim("20000")))["ok"], true);
+            });
+            T("dispatch: unknown op is rejected and never reaches the broker", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                foreach (string op in new[] { "rm_rf", "SNAPSHOT", "place_order", "", "close_all" })
+                {
+                    var r = await Send(d, op, "{}");
+                    Eq(r["ok"], false, op); Eq(r["unknown"], false, op);
+                    True(((string)r["error"]).Length > 0);
+                }
+                Eq(fb.PlaceCalls + fb.FlattenCalls + fb.CancelAllCalls + fb.ModifyCalls, 0);
+            });
+            T("dispatch: bad arguments are refused before the broker (known not done)", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                var bad = new[]
+                {
+                    Bracket.Replace("\"buy\"", "\"hold\""),
+                    Bracket.Replace("\"qty\":2", "\"qty\":0"),
+                    Bracket.Replace("\"qty\":2", "\"qty\":99999"),
+                    Bracket.Replace("\"qty\":2", "\"qty\":1.5"),
+                    Bracket.Replace("\"MNQZ6\"", "\"MNQ1!\""),
+                    Bracket.Replace("\"19900.25\"", "\"20300\""),       // buy with stop above target
+                    Bracket.Replace("\"market\"", "\"stop\""),
+                    Bracket.Replace(",\"clOrdId\":\"abc123\"", ""),
+                    Bracket.Replace("\"stopLoss\":\"19900.25\"", "\"stopLoss\":\"abc\""),
+                    Bracket.Replace("\"stopLoss\":\"19900.25\"", "\"stopLoss\":\"-1\""),
+                    Bracket.Replace("\"account\":\"LTP100K1\"", "\"account\":\"\""),
+                };
+                foreach (string b in bad)
+                {
+                    var r = await Send(d, "place_bracket", b);
+                    Eq(r["ok"], false, b); Eq(r["unknown"], false, b);
+                }
+                Eq((await Send(d, "modify_stop", "{\"account\":\"LTP100K1\",\"orderId\":\"x\"}"))["ok"], false);
+                Eq((await Send(d, "flatten", "{}"))["ok"], false);
+                Eq(fb.PlaceCalls + fb.ModifyCalls + fb.FlattenCalls, 0);
+            });
+            T("dispatch: sell bracket geometry is checked the other way round", async () =>
+            {
+                var d = new CommandDispatcher(new FakeBroker());
+                string sell = Bracket.Replace("\"buy\"", "\"sell\"");
+                Eq((await Send(d, "place_bracket", sell))["ok"], false); // stop below target is wrong for a sell
+                string ok = sell.Replace("19900.25", "20150").Replace("\"takeProfit\":\"20150\"", "\"takeProfit\":\"19900\"");
+                Eq((await Send(d, "place_bracket", ok))["ok"], true);
+            });
+            T("dispatch: known broker refusal -> ok:false unknown:false, and no retry", async () =>
+            {
+                var fb = new FakeBroker { FailNext = "order rejected: market closed" };
+                var d = new CommandDispatcher(fb);
+                var r = await Send(d, "place_bracket", Bracket);
+                Eq(r["ok"], false); Eq(r["unknown"], false); True(((string)r["error"]).Contains("market closed"));
+                Eq(fb.PlaceCalls, 1, "must not be retried");
+                await Task.Delay(50);
+                Eq(fb.PlaceCalls, 1, "still no retry");
+            });
+            T("dispatch: exception after submit -> unknown:true, never retried", async () =>
+            {
+                var fb = new FakeBroker { ThrowAfterSubmitNext = true };
+                var d = new CommandDispatcher(fb);
+                var r = await Send(d, "place_bracket", Bracket);
+                Eq(r["ok"], false); Eq(r["unknown"], true);
+                Eq(fb.PlaceCalls, 1);
+                Eq(fb.NetPos("LTP100K1"), 2, "the order really did go through: this is exactly why unknown matters");
+            });
+            T("dispatch: every mutation maps unexpected exceptions to unknown:true", async () =>
+            {
+                foreach (var (op, args) in new[] { ("flatten", "{\"account\":\"LTP100K1\"}"), ("modify_stop", "{\"account\":\"LTP100K1\",\"orderId\":\"AR-abc123-S\",\"stopPrice\":\"19950\"}") })
+                {
+                    var fb = new FakeBroker();
+                    var d = new CommandDispatcher(fb);
+                    await Send(d, "place_bracket", Bracket);
+                    fb.ThrowAfterSubmitNext = true;
+                    var r = await Send(d, op, args);
+                    Eq(r["ok"], false, op); Eq(r["unknown"], true, op);
+                }
+            });
+            T("dispatch: BrokerException(unknown:true) is passed through", async () =>
+            {
+                var d = new CommandDispatcher(new ThrowingBroker(new BrokerException("submit state lost", true)));
+                var r = await Send(d, "flatten", "{\"account\":\"A\"}");
+                Eq(r["ok"], false); Eq(r["unknown"], true);
+            });
+            T("dispatch: a read that fails is unknown:false", async () =>
+            {
+                var d = new CommandDispatcher(new ThrowingBroker(new InvalidOperationException("boom")));
+                var r = await Send(d, "snapshot", "{}");
+                Eq(r["ok"], false); Eq(r["unknown"], false);
+            });
+            T("dispatch: a mutation that hangs times out as unknown:true", async () =>
+            {
+                var fb = new FakeBroker { HangNextMutation = true };
+                var d = new CommandDispatcher(fb, TimeSpan.FromMilliseconds(200));
+                var r = await Send(d, "flatten", "{\"account\":\"LTP100K1\"}");
+                Eq(r["ok"], false); Eq(r["unknown"], true);
+            });
+            T("dispatch: a second mutation while one is stuck is refused as not sent", async () =>
+            {
+                var fb = new FakeBroker { HangNextMutation = true };
+                var d = new CommandDispatcher(fb, TimeSpan.FromMilliseconds(600));
+                var first = Send(d, "flatten", "{\"account\":\"LTP100K1\"}", "c1");
+                await Task.Delay(50);
+                var second = await Send(d, "cancel_all", "{\"account\":\"LTP100K1\"}", "c2");
+                Eq(second["ok"], false); Eq(second["unknown"], false); Eq(fb.CancelAllCalls, 0);
+                Eq((await first)["unknown"], true);
+            });
+            T("dispatch: modify_stop acks, and moves only the stop", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                await Send(d, "place_bracket", Bracket);
+                var r = await Send(d, "modify_stop", "{\"account\":\"LTP100K1\",\"orderId\":\"AR-abc123-S\",\"stopPrice\":\"19950.5\"}");
+                Eq(r["ok"], true);
+                Eq(fb.Orders("LTP100K1").First(o => o.OrderType == "Stop").StopPrice, 19950.5m);
+                var miss = await Send(d, "modify_stop", "{\"account\":\"LTP100K1\",\"orderId\":\"nope\",\"stopPrice\":\"19950\"}");
+                Eq(miss["ok"], false); Eq(miss["unknown"], false);
+            });
+            T("dispatch: cancel_order refuses protective orders, allows an unfilled entry", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                string lim = Bracket.Replace("\"market\"", "\"limit\",\"limitPrice\":\"19990\"");
+                await Send(d, "place_bracket", lim);                                   // limit entry works (stays working)
+                Eq(fb.Orders("LTP100K1").Count, 1);
+                var stopOnly = new FakeBroker();
+                var d2 = new CommandDispatcher(stopOnly);
+                await Send(d2, "place_bracket", Bracket);
+                foreach (string id in new[] { "AR-abc123-S", "AR-abc123-T" })
+                {
+                    var r = await Send(d2, "cancel_order", "{\"account\":\"LTP100K1\",\"orderId\":\"" + id + "\"}");
+                    Eq(r["ok"], false, id); Eq(r["unknown"], false, id); True(((string)r["error"]).Contains("protective"));
+                }
+                Eq(stopOnly.Orders("LTP100K1").Count, 2);
+                var ok = await Send(d, "cancel_order", "{\"account\":\"LTP100K1\",\"orderId\":\"AR-abc123-E\"}");
+                Eq(ok["ok"], true); Eq(fb.Orders("LTP100K1").Count, 0);
+            });
+            T("dispatch: cancel_all, flatten, status", async () =>
+            {
+                var fb = new FakeBroker("A1", "A2");
+                var d = new CommandDispatcher(fb);
+                await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1"));
+                Eq((await Send(d, "cancel_all", "{\"account\":\"A1\"}"))["ok"], true);
+                Eq(fb.Orders("A1").Count, 0); Eq(fb.NetPos("A1"), 2);
+                Eq((await Send(d, "flatten", "{\"account\":\"A1\"}"))["ok"], true);
+                Eq(fb.NetPos("A1"), 0);
+                var st = Json.Obj((await Send(d, "status", "{}"))["result"]);
+                Eq(st["connected"], true); Eq(((List<object>)st["accounts"]).Count, 2);
+                var nf = await Send(d, "flatten", "{\"account\":\"ZZZ\"}");
+                Eq(nf["ok"], false); Eq(nf["unknown"], false);
+            });
+            T("dispatch: duplicate clOrdId is refused (a blind replay cannot double the position)", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                Eq((await Send(d, "place_bracket", Bracket))["ok"], true);
+                var r = await Send(d, "place_bracket", Bracket);
+                Eq(r["ok"], false); Eq(r["unknown"], false); Eq(fb.NetPos("LTP100K1"), 2);
+            });
+            T("dispatch: non-command and unreadable frames get no reply; reply echoes id", async () =>
+            {
+                var d = new CommandDispatcher(new FakeBroker());
+                Eq(await d.HandleAsync("{\"type\":\"ping\"}"), null);
+                Eq(await d.HandleAsync("not json"), null);
+                Eq(await d.HandleAsync("[1]"), null);
+                var r = await Send(d, "status", "{}", "id-42");
+                Eq(r["id"], "id-42"); Eq(r["type"], "reply");
+                var noId = Json.Obj(Json.Parse(await d.HandleAsync("{\"type\":\"cmd\",\"op\":\"status\"}")));
+                Eq(noId["ok"], false);
+            });
+        }
+
+        sealed class ThrowingBroker : IBroker
+        {
+            readonly Exception _e;
+            public ThrowingBroker(Exception e) { _e = e; }
+            public IReadOnlyList<string> AccountNames() => new string[0];
+            public Task<IReadOnlyList<AccountSnapshot>> SnapshotAsync() { throw _e; }
+            public Task<BracketResult> PlaceBracketAsync(PlaceBracketRequest r) { throw _e; }
+            public Task ModifyStopAsync(string a, string o, decimal p) { throw _e; }
+            public Task CancelAllAsync(string a) { throw _e; }
+            public Task CancelOrderAsync(string a, string o) { throw _e; }
+            public Task FlattenAsync(string a) { throw _e; }
+            public BrokerStatus Status() => new BrokerStatus();
+            public IReadOnlyList<FillEvent> SessionFills() => new FillEvent[0];
+            public IReadOnlyList<PnlEvent> PnlSnapshot() => new PnlEvent[0];
+            public event Action<FillEvent> FillReceived { add { } remove { } }
+            public event Action<PnlEvent> PnlUpdated { add { } remove { } }
+        }
+
+        // ---------------------------------------------------------------- relay client against a local WebSocket server
+        sealed class LocalServer : IDisposable
+        {
+            public HttpListener L = new HttpListener();
+            public int Port;
+            public List<string> Hellos = new List<string>(), Histories = new List<string>();
+            public Func<int, WebSocket, Task> OnConnect;   // connection number -> behaviour after hello+history
+            int _n;
+            public LocalServer()
+            {
+                var tmp = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); tmp.Start();
+                Port = ((IPEndPoint)tmp.LocalEndpoint).Port; tmp.Stop();
+                L.Prefixes.Add($"http://127.0.0.1:{Port}/"); L.Start();
+                Task.Run(Loop);
+            }
+            async Task Loop()
+            {
+                while (L.IsListening)
+                {
+                    HttpListenerContext c;
+                    try { c = await L.GetContextAsync(); } catch { return; }
+                    var _ = Task.Run(async () =>
+                    {
+                        var wsc = await c.AcceptWebSocketAsync(null);
+                        int n = Interlocked.Increment(ref _n);
+                        var ws = wsc.WebSocket;
+                        Hellos.Add(await Read(ws));
+                        if (OnConnect == null) return;
+                        await OnConnect(n, ws);
+                    });
+                }
+            }
+            public static async Task<string> Read(WebSocket ws)
+            {
+                var buf = new byte[65536]; var sb = new StringBuilder();
+                while (true)
+                {
+                    var r = await ws.ReceiveAsync(new ArraySegment<byte>(buf), CancellationToken.None);
+                    if (r.MessageType == WebSocketMessageType.Close) return null;
+                    sb.Append(Encoding.UTF8.GetString(buf, 0, r.Count));
+                    if (r.EndOfMessage) return sb.ToString();
+                }
+            }
+            public void Dispose() { try { L.Stop(); } catch { } }
+        }
+
+        static RelayOptions Opt(LocalServer s, string token = "tok-SECRET-0123456789abcdef0123456789") => new RelayOptions
+        {
+            Url = new Uri($"ws://127.0.0.1:{s.Port}/api/ankh/ws"), Token = token, BackoffMin = TimeSpan.FromMilliseconds(50),
+            BackoffMax = TimeSpan.FromMilliseconds(200), PingEvery = TimeSpan.FromMilliseconds(100), PnlEvery = TimeSpan.FromMilliseconds(100),
+        };
+
+        static void RegisterRelay()
+        {
+            T("relay: refuses ws:// to a non-local host, and an empty token", () =>
+            {
+                var fb = new FakeBroker(); var d = new CommandDispatcher(fb);
+                Throws<ArgumentException>(() => new RelayClient(new RelayOptions { Url = new Uri("ws://example.com/x"), Token = "t" }, fb, d, null));
+                Throws<ArgumentException>(() => new RelayClient(new RelayOptions { Url = new Uri("http://example.com/x"), Token = "t" }, fb, d, null));
+                Throws<ArgumentException>(() => new RelayClient(new RelayOptions { Url = new Uri("wss://example.com/x"), Token = "" }, fb, d, null));
+                new RelayClient(new RelayOptions { Url = new Uri("wss://example.com/api/ankh/ws"), Token = "t" }, fb, d, null);
+            });
+            T("relay: hello, history, ping, pnl, command reply; token never logged", async () =>
+            {
+                string secret = "tok-SECRET-0123456789abcdef0123456789";
+                var fb = new FakeBroker("LTP100K1");
+                fb.ExternalFill("LTP100K1", "Buy", 1, 20000m);   // a fill before connect = history
+                var logs = new List<string>();
+                var frames = new List<string>();
+                using var srv = new LocalServer();
+                srv.OnConnect = async (n, ws) =>
+                {
+                    await ws.SendAsync(Encoding.UTF8.GetBytes("{\"type\":\"cmd\",\"id\":\"q1\",\"op\":\"status\",\"args\":{}}"), WebSocketMessageType.Text, true, CancellationToken.None);
+                    while (ws.State == WebSocketState.Open) { var m = await LocalServer.Read(ws); if (m == null) break; lock (frames) frames.Add(m); }
+                };
+                var rc = new RelayClient(Opt(srv, secret), fb, new CommandDispatcher(fb), s => { lock (logs) logs.Add(s); });
+                using var cts = new CancellationTokenSource();
+                var run = rc.RunAsync(cts.Token);
+                await Until(() => { lock (frames) return frames.Any(f => f.Contains("\"reply\"")) && frames.Count(f => f.Contains("\"ping\"")) >= 1 && frames.Count(f => f.Contains("\"pnl\"")) >= 2; });
+                var hello = Json.Obj(Json.Parse(srv.Hellos[0]));
+                Eq(hello["type"], "hello"); Eq(hello["token"], secret); Eq(hello["version"], "0.1.0");
+                Eq(((List<object>)hello["accounts"])[0], "LTP100K1");
+                lock (frames)
+                {
+                    Eq(Json.Obj(Json.Parse(frames[0]))["type"], "history");     // history comes right after hello
+                    Eq(((List<object>)Json.Obj(Json.Parse(frames[0]))["fills"]).Count, 1);
+                    var reply = Json.Obj(Json.Parse(frames.First(f => f.Contains("\"reply\""))));
+                    Eq(reply["id"], "q1"); Eq(reply["ok"], true);
+                }
+                fb.ExternalFill("LTP100K1", "Sell", 1, 20010m);              // live fill push
+                await Until(() => { lock (frames) return frames.Any(f => f.Contains("\"type\":\"fill\"")); });
+                cts.Cancel(); await run;
+                lock (logs) True(!logs.Any(l => l.Contains(secret)), "token leaked into log");
+                True(!rc.StatusText.Contains(secret));
+            });
+            T("relay: stops for good on 4401 / 4403 / 4409 and says why", async () =>
+            {
+                foreach (int code in new[] { 4401, 4403, 4409 })
+                {
+                    var fb = new FakeBroker();
+                    using var srv = new LocalServer();
+                    srv.OnConnect = (n, ws) => ws.CloseAsync((WebSocketCloseStatus)code, "x", CancellationToken.None);
+                    var rc = new RelayClient(Opt(srv), fb, new CommandDispatcher(fb), null);
+                    var run = rc.RunAsync(CancellationToken.None);
+                    await Task.WhenAny(run, Task.Delay(5000));
+                    True(run.IsCompleted, "client must stop on " + code);
+                    Eq(rc.State, RelayState.Stopped); Eq(rc.FatalCode, code);
+                    True(rc.StatusText.Contains(code.ToString()), rc.StatusText);
+                    await Task.Delay(400);
+                    Eq(srv.Hellos.Count, 1, "no reconnect after " + code);
+                }
+            });
+            T("relay: reconnects with backoff after a drop and replays history incl. fills from the gap", async () =>
+            {
+                var fb = new FakeBroker();
+                var histories = new List<int>();
+                using var srv = new LocalServer();
+                srv.OnConnect = async (n, ws) =>
+                {
+                    var h = Json.Obj(Json.Parse(await LocalServer.Read(ws)));
+                    lock (histories) histories.Add(((List<object>)h["fills"]).Count);
+                    if (n == 1) { await ws.CloseAsync((WebSocketCloseStatus)1012, "restart", CancellationToken.None); return; } // server restarts
+                    while (ws.State == WebSocketState.Open) { if (await LocalServer.Read(ws) == null) break; }
+                };
+                fb.ExternalFill("LTP100K1", "Buy", 1, 20000m);
+                var op = Opt(srv); op.BackoffMin = op.BackoffMax = TimeSpan.FromMilliseconds(500);
+                var rc = new RelayClient(op, fb, new CommandDispatcher(fb), null);
+                using var cts = new CancellationTokenSource();
+                var run = rc.RunAsync(cts.Token);
+                await Until(() => { lock (histories) return histories.Count >= 1; });
+                await Until(() => rc.State == RelayState.Waiting, 3000);
+                fb.ExternalFill("LTP100K1", "Sell", 1, 20005m);               // happens while the socket is down
+                await Until(() => { lock (histories) return histories.Count >= 2; });
+                lock (histories) { Eq(histories[0], 1); Eq(histories[1], 2); }
+                Eq(srv.Hellos.Count >= 2, true);
+                cts.Cancel(); await run;
+            });
+        }
+
+        static void RegisterRelay2()
+        {
+            T("relay: 4409 right after our own drop is retried (stale socket on the server), then connects", async () =>
+            {
+                var fb = new FakeBroker();
+                using var srv = new LocalServer();
+                srv.OnConnect = async (n, ws) =>
+                {
+                    await LocalServer.Read(ws); // history
+                    if (n == 1) { await Task.Delay(2300); await ws.CloseAsync((WebSocketCloseStatus)1012, "restart", CancellationToken.None); }
+                    else if (n == 2) await ws.CloseAsync((WebSocketCloseStatus)4409, "busy", CancellationToken.None);
+                    else while (ws.State == WebSocketState.Open) { if (await LocalServer.Read(ws) == null) break; }
+                };
+                var op = Opt(srv); op.StaleDelay = TimeSpan.FromMilliseconds(100);
+                var rc = new RelayClient(op, fb, new CommandDispatcher(fb), null);
+                using var cts = new CancellationTokenSource();
+                var run = rc.RunAsync(cts.Token);
+                await Until(() => rc.Connects >= 3 && rc.State == RelayState.Connected, 5000);
+                Eq(rc.FatalCode, 0);
+                cts.Cancel(); await run;
+            });
+        }
+
+        static async Task Until(Func<bool> c, int ms = 5000)
+        {
+            var end = DateTime.UtcNow.AddMilliseconds(ms);
+            while (DateTime.UtcNow < end) { if (c()) return; await Task.Delay(20); }
+            if (!c()) throw new Exception("timeout waiting for condition");
+        }
+    }
+}

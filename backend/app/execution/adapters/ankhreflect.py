@@ -53,8 +53,9 @@ def _d(x: Any) -> Decimal:
 class AnkhLink:
     """The single add-on connection. `attach` refuses a second add-on while one is connected."""
 
-    def __init__(self, call_timeout_s: float = 10.0) -> None:
-        self.call_timeout_s = call_timeout_s
+    def __init__(self, call_timeout_s: float = 10.0, stale_s: float = 30.0) -> None:
+        self.call_timeout_s, self.stale_s = call_timeout_s, stale_s
+        self._session = 0
         self._send: Callable[[str], Awaitable[None]] | None = None
         self._pending: dict[str, tuple[asyncio.Future[dict[str, Any]], bool]] = {}
         self.fills: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
@@ -69,16 +70,29 @@ class AnkhLink:
     def connected(self) -> bool:
         return self._send is not None
 
-    def attach(self, send: Callable[[str], Awaitable[None]], version: str, accounts: list[str]) -> bool:
+    def attach(self, send: Callable[[str], Awaitable[None]], version: str, accounts: list[str]) -> int:
+        """Returns a session number (0 = refused). A second add-on is refused while the current one is alive; a link
+        silent for `stale_s` (the add-on pings every 10 s) is treated as a dead socket and replaced, so a reconnect
+        after a network drop is not locked out."""
+        now = datetime.now(UTC)
         if self._send is not None:
-            return False
+            silent = (now - self.last_frame_at).total_seconds() if self.last_frame_at else 0.0
+            if silent < self.stale_s:
+                return 0
+            self.detach(self._session)  # dead socket: pending mutations become UnconfirmedError
+        self._session += 1
         self._send = send
-        self.connected_at = self.last_frame_at = datetime.now(UTC)
+        self.connected_at = self.last_frame_at = now
         self.version, self.accounts = version[:40], [str(a)[:64] for a in accounts][:50]
-        return True
+        return self._session
 
-    def detach(self) -> None:
-        """Socket gone: every pending call fails. A pending MUTATION may have happened → UnconfirmedError."""
+    def detach(self, session: int | None = None) -> None:
+        """Socket gone: every pending call fails. A pending MUTATION may have happened → UnconfirmedError.
+        `session` guards against an old socket's late close detaching a newer link."""
+        if session is not None and session != self._session:
+            return
+        if self._send is None:
+            return
         self._send = None
         self.disconnects += 1
         pending, self._pending = self._pending, {}

@@ -445,7 +445,8 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
         await _close(ws, 4401)
         return
     accounts = hello.get("accounts") if isinstance(hello.get("accounts"), list) else []
-    if not link.attach(ws.send_text, str(hello.get("version", "")), accounts):
+    session = link.attach(ws.send_text, str(hello.get("version", "")), accounts)
+    if not session:
         log.warning("ankh.second_addon_refused")
         await _close(ws, 4409)
         return
@@ -464,7 +465,7 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        link.detach()
+        link.detach(session)  # no-op when a newer add-on session already replaced this one
         log.error("ankh.disconnected")  # §1.8: never silent; live calls now fail closed
         app.state.controller.notify(
             "error", "AnkhReflect disconnected", "New live entries are refused until the add-on reconnects.", "broker"

@@ -223,7 +223,7 @@ def test_pnl_stream_and_second_addon_refused_and_bad_frames():
 
     u = asyncio.run(go())
     assert u.balance == D(100000) and u.open_pnl == D(100)
-    assert link.attach(addon.send, "x", []) is False  # one add-on at a time
+    assert link.attach(addon.send, "x", []) == 0  # one add-on at a time
     for bad in ("not json", "[1]", json.dumps({"type": "weird"})):
         with pytest.raises(BrokerError):
             link.on_frame(bad)
@@ -255,3 +255,22 @@ def test_limit_entry_needs_a_price():
     req = BracketRequest("c", "MNQ", "SELL", 1, stop=D(1), take_profit=D(2), entry_type="LIMIT")
     with pytest.raises(BrokerError, match="limit price"):
         asyncio.run(ad.place_bracket(ACCT, req))
+
+
+def test_stale_link_is_replaced_and_old_close_does_not_detach_the_new_one():
+    from datetime import timedelta
+
+    link = AnkhLink(stale_s=30)
+
+    async def send(_t: str) -> None:
+        return None
+
+    first = link.attach(send, "a", [])
+    assert first and link.attach(send, "b", []) == 0
+    link.last_frame_at -= timedelta(seconds=31)  # the old socket went silent (network drop)
+    second = link.attach(send, "b", [])
+    assert second and second != first and link.version == "b" and link.disconnects == 1
+    link.detach(first)  # the dead socket finally closes: must not touch the new link
+    assert link.connected and link.disconnects == 1
+    link.detach(second)
+    assert not link.connected and link.disconnects == 2

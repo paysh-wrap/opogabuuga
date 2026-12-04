@@ -1,0 +1,69 @@
+# AnkhReflect NinjaTrader 8 add-on (D194, phase A3)
+
+Connects OUT from NinjaTrader 8 to Paytience (`wss://<your-domain>/api/ankh/ws`) and carries out Paytience's commands on the
+Tradovate account NinjaTrader is logged into. No port is opened on your PC. Protocol: `docs/ANKHREFLECT_SPEC.md` (binding).
+Clean-room: NinjaTrader's public NinjaScript docs + our spec only. No CrossTrade code.
+
+Accounts stay **PAPER** in Paytience until phase A4 passes. This add-on does not change that.
+
+## Layout
+| Folder | What | Where it runs |
+|---|---|---|
+| `Core/` | Plain C#, no NinjaTrader references: JSON, contract mapping, `IBroker`, `CommandDispatcher`, `RelayClient`. Targets `net48` + `net8.0`, C# 7.3. | inside NT8 and in tests |
+| `NT8/` | `NtBroker.cs` (order layer on the NinjaScript Account API, DPAPI settings) and `AnkhReflectAddOn.cs` (AddOn entry, menu, settings window). | only inside NinjaTrader 8 |
+| `Tests/` | 37 tests with a `FakeBroker` (own tiny runner, no NuGet test packages). | here / CI |
+| `interop/` | The real Paytience backend + the real Python adapter against the C# Core. One command. | here / CI |
+| `NT8check/` | Compiles `NT8/*.cs` against hand-written stubs (syntax and typing only). | here |
+
+## Tests (any machine with the .NET 8 SDK)
+```
+dotnet run --project addon/AnkhReflect/Tests          # unit tests (JSON, contract map, dispatcher, relay client)
+bash addon/AnkhReflect/interop/run.sh                 # interop against the real backend (needs the repo .venv)
+dotnet build addon/AnkhReflect/NT8check               # compile check of the NinjaTrader layer against stubs
+```
+
+## Install in NinjaTrader 8 (Windows)
+1. Close nothing: NinjaTrader can stay open. Find the folder `Documents\NinjaTrader 8\bin\Custom\AddOns\`.
+2. Create `AnkhReflect` inside it and copy **all** files from `Core\*.cs` and `NT8\*.cs` into it (flat, source files).
+   (Tools -> Import -> NinjaScript Add-On needs a packaged zip; build one with Tools -> Export -> NinjaScript Add-On after the first successful compile if you want to move it to another PC.)
+3. Open the NinjaScript Editor (New -> NinjaScript Editor), right-click the editor -> **References...** -> add `System.Security` (needed for Windows DPAPI).
+4. Press **F5** (compile). Fix anything listed in "Verify inside NinjaTrader" below if the compiler complains; the layer was written without access to NinjaTrader.
+5. In the Control Center open **New -> AnkhReflect**.
+
+## Settings
+- **Server URL**: `wss://<your-domain>/api/ankh/ws` (`ws://` is accepted only for localhost).
+- **Pairing secret**: at least 32 random characters, the same one you saved on the Paytience **Connections -> AnkhReflect** card.
+  Stored encrypted with Windows DPAPI (current Windows user) in `Documents\NinjaTrader 8\AnkhReflect\settings.json`; never plain text, never logged. The field is write-only: empty = keep the saved one.
+- **Enabled** toggle: connect while NinjaTrader runs. Off = no connection at all.
+- The status line shows why it is not connected. Close codes **4401** (wrong secret), **4403** (Paytience has no secret saved) and **4409** (another add-on already connected) stop reconnecting on purpose. Everything else reconnects with backoff (1 s up to 30 s).
+- Log: NinjaTrader Output tab 1 and `Documents\NinjaTrader 8\AnkhReflect\ankhreflect.log`.
+
+## Test on NinjaTrader Sim accounts first
+1. Connect NinjaTrader to **Sim101** (or the Playback/Sim connection). Do not log in to the Lucid account yet.
+2. In Paytience save the same secret on the Connections page. Enable the add-on. Status must read "Connected to Paytience" and Paytience shows "AnkhReflect connected".
+3. Wrong-secret check: change one character in the add-on, save: status shows the 4401 message and it stays stopped. Fix it.
+4. Watch NinjaTrader's Orders and Executions tabs while testing each command from Paytience (or the adapter): snapshot, a 1-contract MNQ market bracket, a stop move to break even, cancel of an unfilled limit entry, flatten.
+   Check each of these in NinjaTrader itself: the entry fills, **then** a stop and a target appear sharing one OCO, the stop price really changes, the protective orders cannot be cancelled one by one, flatten leaves no orders.
+5. Pull the network cable (or disable the adapter) for 20 s while trading by hand on Sim: after it reconnects Paytience must show the fills from the gap (history replay).
+6. Only then log in to the Lucid Tradovate account. Stage stays PAPER in Paytience (A4 and A5 come next).
+
+## Behaviour you should know
+- **Bracket approach**: stop and target are created up front but **submitted only after the entry fills**, as an OCO pair (a stop sent before a long entry fills would open a short on a flat account). If either protective order is rejected or cannot be submitted, the account is flattened immediately and Paytience is told `unknown:true` so it reconciles.
+- All orders are sent with `OrderEntry.Automated` (never disguised as manual).
+- Order ids are names `AR-<clOrdId>-E|S|T`. A repeated `clOrdId` is refused, so a replay cannot double a position.
+- A mutation is never retried by the add-on. A command whose reply was lost in a disconnect is not re-run; Paytience treats it as unconfirmed and reconciles.
+- `cancel_order` only cancels an unfilled entry; protective orders (our stop/target, any stop, anything reducing the position) are refused.
+- Contract mapping: `MNQZ6` -> `MNQ 12-26` (month codes F G H J K M N Q U V X Z; one-digit year resolves to the nearest year from last year onward).
+
+## Verify inside NinjaTrader (cannot be proven here)
+Each is marked `VERIFY:` in `NT8/*.cs`:
+- `Account.All` lockable; `Account.Orders` / `Positions` / `Executions` lockable collections; `Account.Connection.Status == ConnectionStatus.Connected`.
+- `Account.CreateOrder(...)` signature incl. the `OrderEntry` argument (older 8.0.x builds lack it) and `NinjaTrader.Core.Globals.MaxDate`.
+- `Account.Submit / Change / Cancel / Flatten(ICollection<Instrument>)` signatures; `Order.StopPriceChanged` + `Change` moves a stop; `Flatten` also cancels working orders.
+- `OrderAction.BuyToCover` / `SellShort` names; `OrderState` members; `OrderEventArgs.Filled` / `.Error`.
+- `ExecutionEventArgs.ExecutionId / Price / Quantity / Time` (else read them from `e.Execution`); NinjaTrader execution times are local time.
+- `Account.Get(AccountItem.NetLiquidation | UnrealizedProfitLoss, Currency.UsDollar)`: NetLiquidation includes unrealized P&L (Paytience computes balance = netLiq - openPnl).
+- `AccountItemUpdate` event; `Instrument.GetInstrument("MNQ 12-26")`; `MasterInstrument.RoundToTickSize`.
+- `NinjaTrader.Core.Globals.UserDataDir`; `NinjaTrader.Code.Output.Process`; menu names `ControlCenterMenuItemNew`, style `MainMenuItem`; `AddOnBase` reaching `State.Active`.
+- The order ids: our orders are found by `Order.Name`; confirm names survive in `Account.Orders` until fully filled.
+- After a NinjaTrader restart the add-on only sees executions of the current session; Paytience's restart recovery does the rest.
