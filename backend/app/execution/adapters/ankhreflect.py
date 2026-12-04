@@ -1,0 +1,369 @@
+"""AnkhReflect (D194): our own order bridge to Lucid Tradovate accounts, replacing CrossTrade Pro.
+
+A NinjaTrader 8 add-on on the user's PC connects OUT to Paytience (`/api/ankh/ws`, docs/ANKHREFLECT_SPEC.md) and
+carries out commands on the Tradovate account NinjaTrader is logged into. This module holds:
+
+- `AnkhLink`: the one live add-on connection (request/reply matching + pushed fill / P&L events);
+- `AnkhReflectAdapter`: the same `BrokerAdapter` contract as CrossTrade, with the same safety rules:
+  * not connected → BrokerError and nothing is sent (known not done);
+  * a mutation that times out, loses the socket before its reply, or comes back `unknown` → UnconfirmedError
+    (never resent blind; the caller pauses and reconciles);
+  * a stop move counts only after a snapshot shows the new stop on that order;
+  * fills deduped by executionId; the first history batch after start is history, not new events.
+Clean-room: built from the app's adapter contract + NinjaTrader's public docs; no CrossTrade code (non-negotiable 6).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from app.execution.adapters.base import (
+    FULL_CAPS,
+    AdapterHealth,
+    BracketAck,
+    BracketRequest,
+    BrokerAccount,
+    BrokerError,
+    Fill,
+    Order,
+    PnlUpdate,
+    Position,
+    Side,
+)
+from app.execution.adapters.crosstrade import UnconfirmedError
+
+MIN_SECRET_LEN = 32
+MAX_FRAME_BYTES = 1_000_000
+OPS = frozenset({"snapshot", "place_bracket", "modify_stop", "cancel_all", "cancel_order", "flatten", "status"})
+
+
+def _d(x: Any) -> Decimal:
+    try:
+        return Decimal(str(x))
+    except (InvalidOperation, ValueError) as e:
+        raise BrokerError(f"ankhreflect: bad number {x!r}") from e
+
+
+class AnkhLink:
+    """The single add-on connection. `attach` refuses a second add-on while one is connected."""
+
+    def __init__(self, call_timeout_s: float = 10.0) -> None:
+        self.call_timeout_s = call_timeout_s
+        self._send: Callable[[str], Awaitable[None]] | None = None
+        self._pending: dict[str, tuple[asyncio.Future[dict[str, Any]], bool]] = {}
+        self.fills: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        self.pnl: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        self.connected_at: datetime | None = None
+        self.last_frame_at: datetime | None = None
+        self.version = ""
+        self.accounts: list[str] = []
+        self.disconnects = 0
+
+    @property
+    def connected(self) -> bool:
+        return self._send is not None
+
+    def attach(self, send: Callable[[str], Awaitable[None]], version: str, accounts: list[str]) -> bool:
+        if self._send is not None:
+            return False
+        self._send = send
+        self.connected_at = self.last_frame_at = datetime.now(UTC)
+        self.version, self.accounts = version[:40], [str(a)[:64] for a in accounts][:50]
+        return True
+
+    def detach(self) -> None:
+        """Socket gone: every pending call fails. A pending MUTATION may have happened → UnconfirmedError."""
+        self._send = None
+        self.disconnects += 1
+        pending, self._pending = self._pending, {}
+        for fut, mutation in pending.values():
+            if not fut.done():
+                err: BrokerError = (
+                    UnconfirmedError("ankhreflect: add-on disconnected before replying; outcome unknown")
+                    if mutation
+                    else BrokerError("ankhreflect: add-on disconnected")
+                )
+                fut.set_exception(err)
+
+    async def call(self, op: str, args: dict[str, Any], mutation: bool) -> dict[str, Any]:
+        if op not in OPS:
+            raise BrokerError(f"ankhreflect: unknown op {op}")
+        send = self._send
+        if send is None:  # nothing sent → known not done, even for a mutation
+            raise BrokerError("ankhreflect: add-on not connected (start NinjaTrader + AnkhReflect)")
+        cid = uuid.uuid4().hex
+        fut: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
+        self._pending[cid] = (fut, mutation)
+        try:
+            try:
+                await send(json.dumps({"type": "cmd", "id": cid, "op": op, "args": args}))
+            except Exception as e:  # socket broke while sending: a mutation may or may not have left
+                if mutation:
+                    raise UnconfirmedError(f"ankhreflect: send failed on {op}; outcome unknown") from e
+                raise BrokerError(f"ankhreflect: send failed on {op}") from e
+            try:
+                reply = await asyncio.wait_for(fut, self.call_timeout_s)
+            except TimeoutError as e:
+                if mutation:
+                    raise UnconfirmedError(f"ankhreflect: timeout on {op}; outcome unknown") from e
+                raise BrokerError(f"ankhreflect: timeout on {op}") from e
+        finally:
+            self._pending.pop(cid, None)
+        if reply.get("ok") is True:
+            result = reply.get("result", {})
+            if not isinstance(result, dict):
+                if mutation:
+                    raise UnconfirmedError(f"ankhreflect: unreadable reply on {op}; outcome unknown")
+                raise BrokerError(f"ankhreflect: unreadable reply on {op}")
+            return result
+        err = str(reply.get("error", "error"))[:300]
+        if mutation and reply.get("unknown") is True:
+            raise UnconfirmedError(f"ankhreflect: {op}: {err}; outcome unknown")
+        raise BrokerError(f"ankhreflect: {op}: {err}")
+
+    def on_frame(self, text: str) -> None:
+        """One frame from the add-on. Garbage frames are dropped (logged by the caller), never crash the link."""
+        self.last_frame_at = datetime.now(UTC)
+        try:
+            msg = json.loads(text)
+        except ValueError as e:
+            raise BrokerError("ankhreflect: unreadable frame") from e
+        if not isinstance(msg, dict):
+            raise BrokerError("ankhreflect: unreadable frame")
+        kind = msg.get("type")
+        if kind == "reply":
+            entry = self._pending.get(str(msg.get("id")))
+            if entry is not None and not entry[0].done():
+                entry[0].set_result(msg)
+        elif kind == "fill":
+            self.fills.put_nowait(msg)
+        elif kind == "history":  # the batch travels inside the queue item, so two quick batches never mix
+            fills = msg.get("fills", [])
+            batch = [f for f in fills if isinstance(f, dict)] if isinstance(fills, list) else []
+            self.fills.put_nowait({"type": "history", "fills": batch})
+        elif kind == "pnl":
+            self.pnl.put_nowait(msg)
+        elif kind == "ping":
+            pass
+        else:
+            raise BrokerError(f"ankhreflect: unknown frame type {kind!r}")
+
+
+class AnkhReflectAdapter:
+    name = "ankhreflect"
+    capabilities = FULL_CAPS
+
+    def __init__(
+        self,
+        link: AnkhLink,
+        tv_symbols: dict[str, str],
+        contract_for: Callable[[str], str] | None = None,
+        verify_delay_s: float = 1.0,
+    ) -> None:
+        self.link, self.tv_symbols, self.contract_for, self.verify_delay_s = (
+            link,
+            tv_symbols,
+            contract_for,
+            verify_delay_s,
+        )
+        self._roles: dict[str, tuple[str, str]] = {}  # order id → (bracket id, role)
+        self._seen: set[str] = set()
+        self._started = False  # first history batch since start = history; later batches = gap recovery
+
+    def _symbol(self, sym: str) -> str:
+        s = sym.upper()
+        for n in (3, 2):
+            if s[:n] in self.tv_symbols:
+                return s[:n]
+        return s
+
+    async def _snapshot(self) -> list[dict[str, Any]]:
+        data = await self.link.call("snapshot", {}, mutation=False)
+        accts = data.get("accounts", [])
+        if not isinstance(accts, list):
+            raise BrokerError("ankhreflect: bad snapshot")
+        return [a for a in accts if isinstance(a, dict)]
+
+    async def _acct(self, acct: str) -> dict[str, Any]:
+        for a in await self._snapshot():
+            if str(a.get("name", "")).upper() == acct.upper():
+                if a.get("error"):
+                    raise BrokerError(f"{acct}: {str(a['error'])[:200]}")
+                return a
+        raise BrokerError(f"account {acct} not visible in NinjaTrader (AnkhReflect)")
+
+    # ---------- reads ----------
+    async def list_accounts(self) -> list[BrokerAccount]:
+        out = []
+        for a in await self._snapshot():
+            nl, op = a.get("netLiq"), a.get("openPnl")
+            bal = _d(nl) - _d(op) if nl is not None and op is not None else Decimal(0)
+            out.append(BrokerAccount(str(a["name"]), str(a["name"]), bal))
+        return out
+
+    async def get_positions(self, acct: str) -> list[Position]:
+        a = await self._acct(acct)
+        return [
+            Position(
+                acct, self._symbol(str(p.get("symbol") or p.get("contract", ""))), int(p["netPos"]), _d(p["netPrice"])
+            )
+            for p in a.get("positions", [])
+            if int(p.get("netPos", 0)) != 0
+        ]
+
+    async def get_orders(self, acct: str) -> list[Order]:
+        a = await self._acct(acct)
+        out = []
+        for o in a.get("workingOrders", []):
+            kind = {"limit": "LIMIT", "stop": "STOP", "stopmarket": "STOP", "market": "MARKET"}.get(
+                str(o.get("orderType", "")).lower(), "LIMIT"
+            )
+            px = o.get("stopPrice") if kind == "STOP" else o.get("price")
+            out.append(
+                Order(
+                    str(o["orderId"]),
+                    acct,
+                    self._symbol(str(o.get("symbol") or o.get("contract", ""))),
+                    "BUY" if str(o.get("action", "")).lower() == "buy" else "SELL",
+                    int(o["qty"]),
+                    kind,  # type: ignore[arg-type]
+                    _d(px) if px is not None else None,
+                    "WORKING",
+                    role="STOP" if kind == "STOP" else "TP" if kind == "LIMIT" else "ENTRY",
+                )
+            )
+        return out
+
+    async def get_balance(self, acct: str) -> Decimal:
+        a = await self._acct(acct)
+        if a.get("netLiq") is None or a.get("openPnl") is None:
+            raise BrokerError(f"{acct}: no fresh pricing for open positions (P&L null)")
+        return _d(a["netLiq"]) - _d(a["openPnl"])
+
+    async def open_pnl(self, acct: str) -> Decimal:
+        a = await self._acct(acct)
+        if a.get("openPnl") is None:
+            raise BrokerError(f"{acct}: open P&L unavailable")
+        return _d(a["openPnl"])
+
+    # ---------- writes ----------
+    async def place_bracket(self, acct: str, req: BracketRequest) -> BracketAck:
+        args: dict[str, Any] = {
+            "account": acct,
+            "contract": self.contract_for(req.symbol)
+            if self.contract_for
+            else self.tv_symbols.get(req.symbol, req.symbol),
+            "action": "buy" if req.side == "BUY" else "sell",
+            "qty": req.qty,
+            "orderType": req.entry_type.lower(),
+            "stopLoss": str(req.stop),
+            "takeProfit": str(req.take_profit),
+            "clOrdId": req.client_id[:64],
+        }
+        if req.entry_type == "LIMIT":
+            if req.limit_price is None:
+                raise BrokerError("limit entry without a limit price")
+            args["limitPrice"] = str(req.limit_price)
+        r = await self.link.call("place_bracket", args, mutation=True)
+        if not all(r.get(k) for k in ("orderId", "stopId", "tpId")):
+            raise UnconfirmedError(f"bracket ack incomplete: {sorted(r)}")
+        b, sl, tp = str(r["orderId"]), str(r["stopId"]), str(r["tpId"])
+        self._roles.update({b: (b, "ENTRY"), sl: (b, "STOP"), tp: (b, "TP")})
+        return BracketAck(b, b, sl, tp)
+
+    def register_bracket(self, bracket_id: str, stop_order_id: str, tp_order_id: str) -> None:
+        """Restart recovery: re-map recovered order ids so their fills are booked on the right trade."""
+        if bracket_id:
+            self._roles[bracket_id] = (bracket_id, "ENTRY")
+            if stop_order_id:
+                self._roles[stop_order_id] = (bracket_id, "STOP")
+            if tp_order_id:
+                self._roles[tp_order_id] = (bracket_id, "TP")
+
+    async def modify_stop(self, acct: str, order_id: str, price: Decimal) -> bool:
+        try:
+            await self.link.call("modify_stop", {"account": acct, "orderId": order_id, "stopPrice": str(price)}, True)
+        except BrokerError:
+            return False
+        await asyncio.sleep(self.verify_delay_s)  # a broker can reject shortly after accepting
+        try:
+            orders = await self.get_orders(acct)
+        except BrokerError:
+            return False
+        return any(o.order_id == order_id and o.price is not None and o.price == price for o in orders)
+
+    async def cancel_all(self, acct: str) -> None:
+        await self.link.call("cancel_all", {"account": acct}, mutation=True)
+
+    async def cancel_entry(self, acct: str, bracket_id: str) -> None:
+        """Cancels only the unfilled ENTRY order of a bracket (the add-on refuses protective orders)."""
+        await self.link.call("cancel_order", {"account": acct, "orderId": bracket_id}, mutation=True)
+
+    async def flatten(self, acct: str) -> None:
+        await self.link.call("flatten", {"account": acct}, mutation=True)
+
+    # ---------- streams ----------
+    def _fill(self, f: dict[str, Any]) -> Fill | None:
+        key = str(f.get("executionId") or "")
+        if not key or key in self._seen or str(f.get("action", "")).lower() not in ("buy", "sell"):
+            return None
+        self._seen.add(key)
+        oid = str(f.get("orderId", ""))
+        bracket, role = self._roles.get(oid, (None, "EXTERNAL"))
+        try:
+            at = datetime.fromisoformat(str(f["timestamp"]).replace("Z", "+00:00"))
+            if at.tzinfo is None:
+                at = at.replace(tzinfo=UTC)
+            side: Side = "BUY" if str(f["action"]).lower() == "buy" else "SELL"
+            return Fill(
+                str(f["account"]),
+                oid,
+                bracket,
+                role,
+                self._symbol(str(f.get("symbol", ""))),
+                side,
+                int(f["qty"]),
+                _d(f["price"]),
+                at,
+            )
+        except (KeyError, ValueError, TypeError) as e:
+            raise BrokerError(f"ankhreflect: unreadable fill {key}") from e
+
+    async def stream_fills(self) -> AsyncIterator[Fill]:
+        while True:
+            msg = await self.link.fills.get()
+            if msg.get("type") == "history":
+                batch = list(msg.get("fills", []))
+                if not self._started:  # executions already on the books at start are history, not new events
+                    self._seen.update(str(f.get("executionId")) for f in batch if f.get("executionId"))
+                    self._started = True
+                    continue
+                for f in batch:  # reconnect: anything missed during the gap is applied now (dedup keeps it once)
+                    if (x := self._fill(f)) is not None:
+                        yield x
+                continue
+            if (x := self._fill(msg)) is not None:
+                yield x
+
+    async def stream_pnl(self) -> AsyncIterator[PnlUpdate]:
+        while True:
+            m = await self.link.pnl.get()
+            if m.get("netLiq") is None or m.get("openPnl") is None or not m.get("account"):
+                continue
+            nl, op = _d(m["netLiq"]), _d(m["openPnl"])
+            yield PnlUpdate(str(m["account"]), nl - op, op, datetime.now(UTC))  # receive time: PC clock may drift
+
+    async def health(self) -> AdapterHealth:
+        if not self.link.connected:
+            return AdapterHealth(False, "AnkhReflect add-on not connected")
+        try:
+            await self.link.call("status", {}, mutation=False)
+        except BrokerError as e:
+            return AdapterHealth(False, str(e))
+        return AdapterHealth(True, f"ankhreflect {self.link.version}".strip())

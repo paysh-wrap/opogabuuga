@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 import structlog
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
@@ -403,6 +405,77 @@ async def watchdog_once(app: FastAPI) -> None:
         st.controller.notify("error", "Lost-signal check failed", type(e).__name__)
 
 
+def _ankh_secret(app: FastAPI) -> str | None:
+    from sqlalchemy import select
+
+    from app.crypto import Vault
+    from app.models import ApiCredential
+
+    with app.state.sessionmaker() as s:
+        cred = s.execute(select(ApiCredential).where(ApiCredential.provider == "ankhreflect")).scalar_one_or_none()
+    if cred is None:
+        return None
+    return Vault(app.state.settings.master_key.get_secret_value()).open(cred.ciphertext).get("token") or None
+
+
+async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
+    import hmac
+    import json
+
+    from app.execution.adapters.ankhreflect import MAX_FRAME_BYTES
+    from app.execution.adapters.base import BrokerError
+
+    link = app.state.ankh_link
+    await ws.accept()
+    try:
+        first = await asyncio.wait_for(ws.receive_text(), 10)
+        hello = json.loads(first) if len(first) <= MAX_FRAME_BYTES else {}
+    except (TimeoutError, ValueError, WebSocketDisconnect):
+        await _close(ws, 4400)
+        return
+    if not isinstance(hello, dict) or hello.get("type") != "hello":
+        await _close(ws, 4400)
+        return
+    secret = _ankh_secret(app)
+    if secret is None:
+        await _close(ws, 4403)
+        return
+    if not hmac.compare_digest(str(hello.get("token", "")).encode(), secret.encode()):
+        log.warning("ankh.bad_token")
+        await _close(ws, 4401)
+        return
+    accounts = hello.get("accounts") if isinstance(hello.get("accounts"), list) else []
+    if not link.attach(ws.send_text, str(hello.get("version", "")), accounts):
+        log.warning("ankh.second_addon_refused")
+        await _close(ws, 4409)
+        return
+    log.info("ankh.connected", version=link.version, accounts=len(link.accounts))
+    app.state.controller.notify("info", "AnkhReflect connected", f"add-on {link.version}", "broker")
+    try:
+        while True:
+            text = await ws.receive_text()
+            if len(text) > MAX_FRAME_BYTES:
+                log.error("ankh.frame_too_large")
+                continue
+            try:
+                link.on_frame(text)
+            except BrokerError as e:
+                log.error("ankh.bad_frame", error=str(e)[:200])
+    except WebSocketDisconnect:
+        pass
+    finally:
+        link.detach()
+        log.error("ankh.disconnected")  # §1.8: never silent; live calls now fail closed
+        app.state.controller.notify(
+            "error", "AnkhReflect disconnected", "New live entries are refused until the add-on reconnects.", "broker"
+        )
+
+
+async def _close(ws: WebSocket, code: int) -> None:
+    with contextlib.suppress(RuntimeError):
+        await ws.close(code=code)
+
+
 async def _watchdog(app: FastAPI) -> None:
     interval = app.state.settings.watchdog_interval_s
     while True:
@@ -414,27 +487,46 @@ async def _watchdog(app: FastAPI) -> None:
         await asyncio.sleep(interval)
 
 
+BROKER_BRIDGES = ("crosstrade", "ankhreflect")  # D194: exactly one may be saved for live orders
+
+
 def _start_live(app: FastAPI) -> list[asyncio.Task[None]]:
-    """Attach CrossTrade for non-paper accounts when its key is saved (D186: no server flag any more). Orders still
-    need the full Live-Readiness Checklist (re-checked every 30 s; any failure → live orders refused)."""
+    """Attach the saved broker bridge (CrossTrade or AnkhReflect, D194) for non-paper accounts (D186: no server flag
+    any more). Orders still need the full Live-Readiness Checklist (re-checked every 30 s; any failure → live orders refused)."""
     import types
 
     from sqlalchemy import select
 
     from app.api.live import live_inputs
     from app.crypto import Vault
+    from app.execution.adapters.ankhreflect import AnkhReflectAdapter
     from app.execution.adapters.crosstrade import CrossTradeAdapter
     from app.models import Account, ApiCredential
     from app.risk.live_gate import live_allowed
 
     st = app.state
     with st.sessionmaker() as s:
-        cred = s.execute(select(ApiCredential).where(ApiCredential.provider == "crosstrade")).scalar_one_or_none()
+        creds = {
+            c.provider: c
+            for c in s.execute(
+                select(ApiCredential).where(ApiCredential.provider.in_(BROKER_BRIDGES))
+            ).scalars()
+        }
         accts = {a.broker_account_id for a in s.execute(select(Account).where(Account.is_sim.is_(False))).scalars()}
-    if cred is None:
-        log.warning("live.no_crosstrade")
+    if len(creds) > 1:  # D194: never ambiguous which bridge sends orders → attach none, banner + log
+        log.error("live.two_bridges", bridges=sorted(creds))
+        st.controller.notify(
+            "error",
+            "Two broker bridges saved",
+            "CrossTrade and AnkhReflect are both saved. Remove one on the Connections page; "
+            "no live broker is attached.",
+            "broker",
+        )
         return []
-    token = Vault(st.settings.master_key.get_secret_value()).open(cred.ciphertext).get("token", "")
+    cred = next(iter(creds.values()), None)
+    if cred is None:
+        log.warning("live.no_broker_bridge")
+        return []
     tv = {k: v.tv_symbol for k, v in st.rules.rules.instruments.items()}
     from app.clock import session_date
     from app.contracts import order_contract
@@ -449,7 +541,11 @@ def _start_live(app: FastAPI) -> list[asyncio.Task[None]]:
             raise BrokerError(f"{sym}: no futures contract configured; refusing to send a continuous symbol")
         return c
 
-    ct = CrossTradeAdapter(token, st.http, tv, contract_for=contract_for)
+    if cred.provider == "ankhreflect":
+        ct: Any = AnkhReflectAdapter(st.ankh_link, tv, contract_for=contract_for)
+    else:
+        token = Vault(st.settings.master_key.get_secret_value()).open(cred.ciphertext).get("token", "")
+        ct = CrossTradeAdapter(token, st.http, tv, contract_for=contract_for)
     flag = st.live_flag  # D186: shared with /api/health and the Lab (PAPER until the checklist passes)
     st.controller.adapter.set_live(ct, accts, lambda: flag["ok"])
     st.controller.adapter.start()
@@ -570,6 +666,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app = FastAPI(title="Paytience", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
     app.state.live_flag = {"ok": False}  # D186: True only while the Live-Readiness Checklist passes
+    from app.execution.adapters.ankhreflect import AnkhLink
+
+    app.state.ankh_link = AnkhLink()  # D194: the one AnkhReflect add-on connection (docs/ANKHREFLECT_SPEC.md)
     app.state.clock = clock or SystemClock()
     app.state.rules = RulesHolder(rules, plan=settings.rules_path.stem)
     app.state.engine = engine
@@ -666,6 +765,12 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             pass
         finally:
             await app.state.hub.remove(ws)
+
+    @app.websocket("/api/ankh/ws")
+    async def ankh_ws(ws: WebSocket) -> None:
+        """D194 AnkhReflect relay: the NinjaTrader add-on connects OUT to here. First frame = hello with the pairing
+        secret (constant-time compare). One add-on at a time. Secrets are never logged."""
+        await ankh_session(app, ws)
 
     dist = settings.web_dist
     if dist.exists():

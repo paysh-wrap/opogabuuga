@@ -19,7 +19,7 @@
 import type { ConnectionsResponse, WebhookStatus } from "./api";
 
 /** Connection ids (from /api/connections) that get the mandatory highlight. Broker and URL are either/or pairs. */
-export const MANDATORY_CONNECTION_IDS = ["tradingview", "crosstrade", "tradovate", "forexfactory"] as const;
+export const MANDATORY_CONNECTION_IDS = ["tradingview", "crosstrade", "ankhreflect", "tradovate", "forexfactory"] as const;
 /** D178 (user 2026-11-24): the public HTTPS URL connections (ngrok / Cloudflare tunnel / own domain) are OPTIONAL. */
 export const OPTIONAL_URL_CONNECTION_IDS = ["ngrok", "tunnel"] as const;
 export const PUBLIC_URL_NOTE = "TradingView alerts cannot reach the app without a public HTTPS URL; set it if you use TradingView webhooks.";
@@ -51,15 +51,21 @@ export type Readiness = "yes" | "no" | "unconfirmed";
 const NO_DATA = "unknown — not available from the API right now";
 
 function broker(conns?: ConnectionsResponse): CheckItem {
-  const label = "Broker order route (Tradovate via CrossTrade)";
+  const label = "Broker order route (Tradovate via CrossTrade or AnkhReflect)";
   if (!conns) return { id: "broker", label, state: "unknown", detail: NO_DATA };
   const ct = conns.connections.find((c) => c.id === "crosstrade");
+  const ar = conns.connections.find((c) => c.id === "ankhreflect");
   const tv = conns.connections.find((c) => c.id === "tradovate");
+  const arSaved = ar?.status === "saved" || ar?.status === "connected";
+  const ctSaved = ct?.status === "saved" || ct?.status === "connected" || ct?.status === "failed";
+  // D194: exactly one bridge may be saved; AnkhReflect's live link state is shown on the Live page
+  if (arSaved && ctSaved) return { id: "broker", label, state: "fail", detail: "Both CrossTrade and AnkhReflect are saved — remove one" };
+  if (arSaved) return { id: "broker", label, state: "unknown", detail: "unknown — AnkhReflect secret saved; add-on connection shows on the Live page" };
   if (ct?.status === "connected") return { id: "broker", label, state: "ok", detail: ct.detail || "CrossTrade key tested OK" };
   if (ct?.status === "failed") return { id: "broker", label, state: "fail", detail: ct.detail || "CrossTrade test failed" };
   if (tv && (tv.status === "saved" || tv.status === "connected"))
     return { id: "broker", label, state: "unknown", detail: "unknown — Tradovate credentials saved but the API cannot test them here" };
-  return { id: "broker", label, state: "fail", detail: "No broker route set up (CrossTrade or Tradovate)" };
+  return { id: "broker", label, state: "fail", detail: "No broker route set up (CrossTrade, AnkhReflect or Tradovate)" };
 }
 
 function heartbeat(conns?: ConnectionsResponse): CheckItem {

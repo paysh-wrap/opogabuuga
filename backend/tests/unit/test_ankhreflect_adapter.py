@@ -1,0 +1,257 @@
+"""D194 AnkhReflect adapter against a fake NinjaTrader add-on (docs/ANKHREFLECT_SPEC.md)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Callable
+from decimal import Decimal as D
+from typing import Any
+
+import pytest
+
+from app.execution.adapters.ankhreflect import AnkhLink, AnkhReflectAdapter
+from app.execution.adapters.base import BracketRequest, BrokerError
+from app.execution.adapters.crosstrade import UnconfirmedError
+
+TV = {"MNQ": "MNQ1!", "MGC": "MGC1!"}
+ACCT = "LTP100K1"
+
+
+def _snap(stop: str = "19900", pos: int = 0) -> dict[str, Any]:
+    return {
+        "accounts": [
+            {
+                "name": ACCT,
+                "netLiq": "100050",
+                "openPnl": "50",
+                "positions": [{"symbol": "MNQ", "contract": "MNQZ6", "netPos": pos, "netPrice": "20000"}],
+                "workingOrders": [
+                    {
+                        "orderId": "S1",
+                        "symbol": "MNQ",
+                        "action": "Sell",
+                        "qty": 1,
+                        "orderType": "Stop",
+                        "stopPrice": stop,
+                    },
+                    {
+                        "orderId": "T1",
+                        "symbol": "MNQ",
+                        "action": "Sell",
+                        "qty": 1,
+                        "orderType": "Limit",
+                        "price": "20100",
+                    },
+                ],
+            }
+        ]
+    }
+
+
+class FakeAddon:
+    """Plays the add-on: answers each command via `handler(op, args)` → reply dict (or None = never answer)."""
+
+    def __init__(self, link: AnkhLink, handler: Callable[[str, dict[str, Any]], dict[str, Any] | None]) -> None:
+        self.link, self.handler, self.sent = link, handler, []
+
+    async def send(self, text: str) -> None:
+        msg = json.loads(text)
+        self.sent.append(msg)
+        reply = self.handler(msg["op"], msg["args"])
+        if reply is not None:
+            frame = json.dumps({"type": "reply", "id": msg["id"], **reply})
+            asyncio.get_running_loop().call_soon(self.link.on_frame, frame)
+
+
+def _ok(result: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {"ok": True, "result": result or {}}
+
+
+def _setup(handler, timeout: float = 0.2) -> tuple[AnkhLink, AnkhReflectAdapter, FakeAddon]:
+    link = AnkhLink(call_timeout_s=timeout)
+    addon = FakeAddon(link, handler)
+    assert link.attach(addon.send, "0.1", [ACCT])
+    return link, AnkhReflectAdapter(link, TV, contract_for=lambda s: f"{s}Z6", verify_delay_s=0), addon
+
+
+REQ = BracketRequest("cid-1", "MNQ", "BUY", 2, stop=D("19900"), take_profit=D("20100"))
+
+
+def test_not_connected_reads_and_mutations_fail_closed_and_nothing_is_sent():
+    link = AnkhLink()
+    ad = AnkhReflectAdapter(link, TV)
+
+    async def go():
+        with pytest.raises(BrokerError) as e1:
+            await ad.get_positions(ACCT)
+        with pytest.raises(BrokerError) as e2:
+            await ad.place_bracket(ACCT, REQ)
+        return e1.value, e2.value
+
+    e1, e2 = asyncio.run(go())
+    assert "not connected" in str(e1)
+    assert not isinstance(e2, UnconfirmedError)  # nothing left the app → known not done
+
+
+def test_place_bracket_sends_contract_and_maps_fill_roles():
+    def h(op, args):
+        return _ok({"orderId": "E1", "stopId": "S1", "tpId": "T1"}) if op == "place_bracket" else _ok()
+
+    link, ad, addon = _setup(h)
+
+    async def go():
+        ack = await ad.place_bracket(ACCT, REQ)
+        link.on_frame(json.dumps({"type": "history", "fills": []}))
+        link.on_frame(json.dumps({"type": "fill", "account": ACCT, "executionId": "X1", "orderId": "S1",
+                                  "symbol": "MNQ", "action": "Sell", "qty": 2, "price": "19900",
+                                  "timestamp": "2026-12-04T15:00:00Z"}))  # fmt: skip
+        gen = ad.stream_fills()
+        f = await asyncio.wait_for(anext(gen), 1)
+        return ack, f
+
+    ack, f = asyncio.run(go())
+    args = addon.sent[0]["args"]
+    assert args["contract"] == "MNQZ6" and args["action"] == "buy" and args["stopLoss"] == "19900"
+    assert (ack.bracket_id, ack.stop_order_id, ack.tp_order_id) == ("E1", "S1", "T1")
+    assert (f.bracket_id, f.role, f.side, f.qty, f.price) == ("E1", "STOP", "SELL", 2, D("19900"))
+
+
+def test_incomplete_bracket_ack_is_unconfirmed():
+    _, ad, _ = _setup(lambda op, a: _ok({"orderId": "E1"}))
+    with pytest.raises(UnconfirmedError):
+        asyncio.run(ad.place_bracket(ACCT, REQ))
+
+
+def test_mutation_timeout_is_unconfirmed_but_read_timeout_is_plain_error():
+    _, ad, _ = _setup(lambda op, a: None, timeout=0.05)
+    with pytest.raises(UnconfirmedError):
+        asyncio.run(ad.flatten(ACCT))
+    with pytest.raises(BrokerError) as e:
+        asyncio.run(ad.get_balance(ACCT))
+    assert not isinstance(e.value, UnconfirmedError)
+
+
+def test_disconnect_while_a_mutation_waits_is_unconfirmed():
+    link, ad, _ = _setup(lambda op, a: None, timeout=5)
+
+    async def go():
+        task = asyncio.create_task(ad.cancel_all(ACCT))
+        await asyncio.sleep(0.01)
+        link.detach()
+        with pytest.raises(UnconfirmedError):
+            await task
+
+    asyncio.run(go())
+    assert not link.connected
+
+
+def test_unknown_outcome_reply_vs_plain_refusal():
+    _, ad, _ = _setup(lambda op, a: {"ok": False, "error": "lost", "unknown": True})
+    with pytest.raises(UnconfirmedError):
+        asyncio.run(ad.flatten(ACCT))
+    _, ad2, _ = _setup(lambda op, a: {"ok": False, "error": "protective order"})
+    with pytest.raises(BrokerError) as e:
+        asyncio.run(ad2.cancel_entry(ACCT, "E1"))
+    assert not isinstance(e.value, UnconfirmedError) and "protective order" in str(e.value)
+
+
+@pytest.mark.parametrize(("shown", "expected"), [("19950", True), ("19900", False)])
+def test_modify_stop_counts_only_when_the_snapshot_shows_the_new_stop(shown, expected):
+    _, ad, _ = _setup(lambda op, a: _ok(_snap(stop=shown)) if op == "snapshot" else _ok())
+    assert asyncio.run(ad.modify_stop(ACCT, "S1", D("19950"))) is expected
+
+
+def test_modify_stop_refused_returns_false():
+    _, ad, _ = _setup(lambda op, a: {"ok": False, "error": "rejected"})
+    assert asyncio.run(ad.modify_stop(ACCT, "S1", D("19950"))) is False
+
+
+def test_snapshot_reads_balance_positions_orders():
+    _, ad, _ = _setup(lambda op, a: _ok(_snap(pos=-2)))
+
+    async def go():
+        return (await ad.get_balance(ACCT), await ad.get_positions(ACCT), await ad.get_orders(ACCT),
+                await ad.list_accounts(), await ad.open_pnl(ACCT))  # fmt: skip
+
+    bal, pos, orders, accts, op = asyncio.run(go())
+    assert bal == D(100000) and op == D(50) and accts[0].balance == D(100000)
+    assert pos[0].symbol == "MNQ" and pos[0].qty == -2
+    assert [(o.order_id, o.kind, o.price, o.role) for o in orders] == [
+        ("S1", "STOP", D("19900"), "STOP"),
+        ("T1", "LIMIT", D("20100"), "TP"),
+    ]
+
+
+def test_unknown_account_and_null_pnl_are_errors():
+    snap = _snap()
+    snap["accounts"][0]["openPnl"] = None
+    _, ad, _ = _setup(lambda op, a: _ok(snap))
+    with pytest.raises(BrokerError, match="P&L null"):
+        asyncio.run(ad.get_balance(ACCT))
+    with pytest.raises(BrokerError, match="not visible"):
+        asyncio.run(ad.get_positions("OTHER"))
+
+
+def test_startup_history_is_not_booked_but_reconnect_gap_fills_are_and_dedup_holds():
+    link, ad, _ = _setup(lambda op, a: _ok())
+
+    def fill(x: str) -> dict[str, Any]:
+        return {"account": ACCT, "executionId": x, "orderId": "S9", "symbol": "MNQ", "action": "Buy", "qty": 1,
+                "price": "20000", "timestamp": "2026-12-04T15:00:00"}  # fmt: skip
+
+    async def go():
+        gen = ad.stream_fills()
+        link.on_frame(json.dumps({"type": "history", "fills": [fill("H1")]}))  # at start: history
+        link.on_frame(json.dumps({"type": "history", "fills": [fill("H1"), fill("G1")]}))  # reconnect: G1 missed
+        link.on_frame(json.dumps({"type": "fill", **fill("G1")}))  # duplicate of the recovered fill
+        link.on_frame(json.dumps({"type": "fill", **fill("N1")}))
+        got = [await asyncio.wait_for(anext(gen), 1), await asyncio.wait_for(anext(gen), 1)]
+        return [f.order_id + ":" + f.role for f in got], [g.at.tzinfo is not None for g in got]
+
+    ids, tz = asyncio.run(go())
+    assert ids == ["S9:EXTERNAL", "S9:EXTERNAL"] and all(tz)  # G1 then N1; H1 and the G1 duplicate never booked
+
+
+def test_pnl_stream_and_second_addon_refused_and_bad_frames():
+    link, ad, addon = _setup(lambda op, a: _ok())
+
+    async def go():
+        link.on_frame(json.dumps({"type": "pnl", "account": ACCT, "netLiq": None, "openPnl": "1"}))  # skipped
+        link.on_frame(json.dumps({"type": "pnl", "account": ACCT, "netLiq": "100100", "openPnl": "100"}))
+        return await asyncio.wait_for(anext(ad.stream_pnl()), 1)
+
+    u = asyncio.run(go())
+    assert u.balance == D(100000) and u.open_pnl == D(100)
+    assert link.attach(addon.send, "x", []) is False  # one add-on at a time
+    for bad in ("not json", "[1]", json.dumps({"type": "weird"})):
+        with pytest.raises(BrokerError):
+            link.on_frame(bad)
+    link.on_frame(json.dumps({"type": "ping"}))
+
+
+def test_unknown_op_and_unreadable_reply():
+    link, ad, _ = _setup(lambda op, a: {"ok": True, "result": [1]})
+    with pytest.raises(BrokerError, match="unknown op"):
+        asyncio.run(link.call("drop_table", {}, mutation=False))
+    with pytest.raises(UnconfirmedError):
+        asyncio.run(ad.flatten(ACCT))
+    with pytest.raises(BrokerError):
+        asyncio.run(ad.get_orders(ACCT))
+
+
+def test_health_and_register_bracket():
+    link, ad, _ = _setup(lambda op, a: _ok({"connected": True}))
+    h = asyncio.run(ad.health())
+    assert h.ok and "0.1" in h.detail
+    ad.register_bracket("E7", "S7", "T7")
+    assert ad._roles["S7"] == ("E7", "STOP") and ad._roles["T7"] == ("E7", "TP")
+    link.detach()
+    assert asyncio.run(ad.health()).ok is False
+
+
+def test_limit_entry_needs_a_price():
+    _, ad, _ = _setup(lambda op, a: _ok({"orderId": "E", "stopId": "S", "tpId": "T"}))
+    req = BracketRequest("c", "MNQ", "SELL", 1, stop=D(1), take_profit=D(2), entry_type="LIMIT")
+    with pytest.raises(BrokerError, match="limit price"):
+        asyncio.run(ad.place_bracket(ACCT, req))

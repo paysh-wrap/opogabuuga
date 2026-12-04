@@ -37,6 +37,8 @@ def validate_values(p: Provider, values: dict[str, str]) -> dict[str, str]:
             raise ValueError(f"{f.label}: choose one of {', '.join(f.options)}")
         if v:
             clean[name] = v
+    if p.id == "ankhreflect" and len(clean.get("token", "")) < 32:  # D194: pairing secret must be hard to guess
+        raise ValueError("Pairing secret must be at least 32 characters")
     if p.id == "ngrok" and "domain" in clean:
         from app.tunnel import clean_domain
 

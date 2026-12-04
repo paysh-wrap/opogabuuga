@@ -711,3 +711,18 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - Intraday momentum (NOISE logic): replication 37% win rate.
 - Prop-firm pass rate: Topstep 16.8% (2025, via aggregators).
 - No verified high-win-rate strategy is usable in a Lucid eval.
+
+## 2026-12-04 AnkhReflect A1 + A2 (D194): our own CrossTrade replacement, app side built
+- Spec: docs/ANKHREFLECT_SPEC.md.
+- Code: backend/app/execution/adapters/ankhreflect.py, plus the relay `/api/ankh/ws` in main.py, the Connections card
+  "ankhreflect", live checklist wiring, and frontend lib/mandatory.ts.
+- Tests: tests/unit/test_ankhreflect_adapter.py (16), tests/integration/test_ankhreflect.py (5). Full suite green:
+  1815 passed, coverage 100%; frontend 184 passed.
+- Next:
+  - A3: NinjaTrader 8 C# add-on.
+  - A4: Sim and lost-connection tests on the user's Windows PC.
+  - All accounts stay PAPER.
+- Side notes:
+  - `make install` stops at the TradingAgents pin: the upstream tag moved and the commit check refused it. This is
+    correct behaviour and was not overridden.
+  - `ruff check app` shows 84 pre-existing lint findings and mypy 9 pre-existing errors, none in the D194 files.

@@ -81,17 +81,33 @@ def readiness_mode(db: Session) -> str:
     return m if m in READINESS_MODES else "paper_sessions"
 
 
+def _bridge_connected(bridges: dict[str, ApiCredential], st: Any) -> bool:
+    """D194: exactly one bridge saved. CrossTrade counts once its key tested OK; AnkhReflect only while its add-on is
+    connected right now. Both saved = ambiguous = not connected (no live broker is attached either)."""
+    if len(bridges) != 1:
+        return False
+    if "ankhreflect" in bridges:
+        link = getattr(st, "ankh_link", None)
+        return bool(link is not None and link.connected)
+    return bridges["crosstrade"].status == "connected"
+
+
 async def live_inputs(request: Request, db: Session) -> LiveInputs:
     st = request.app.state
     c = st.controller
-    ct = db.execute(select(ApiCredential).where(ApiCredential.provider == "crosstrade")).scalar_one_or_none()
+    bridges = {
+        c.provider: c
+        for c in db.execute(
+            select(ApiCredential).where(ApiCredential.provider.in_(("crosstrade", "ankhreflect")))
+        ).scalars()
+    }
     pf = await _preflight(request, db)
     now = st.clock.now()
     return LiveInputs(
         toggle_on=bool(stt.get_setting(db, "live_toggle", False)),
         broker_name=c.adapter.name,
         broker_reads_back=not conservative_mode(c.adapter),
-        broker_connected=ct is not None and ct.status == "connected",
+        broker_connected=_bridge_connected(bridges, st),
         paper_sessions=clean_paper_sessions(paper_days(db, st.rules.rules, now), session_date(now)),
         readiness_mode=readiness_mode(db),
         unconfirmed_verify=len(st.rules.verify_paths),

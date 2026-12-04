@@ -256,6 +256,25 @@ PROVIDERS: tuple[Provider, ...] = (
         ),
     ),
     Provider(
+        id="ankhreflect",
+        name="AnkhReflect (our own Tradovate bridge via NinjaTrader)",
+        category="broker",
+        testable=False,
+        purpose="D194: Paytience's own replacement for CrossTrade. A NinjaTrader 8 add-on on your Windows PC (or a "
+        "Windows cloud server) places the app's orders on your Lucid Tradovate account and reports positions, fills "
+        "and P&L back. TradingView stays your signal source and manual trading panel.",
+        links=(Link("Spec", "https://github.com/paysh-wrap/opogabuuga/blob/main/docs/ANKHREFLECT_SPEC.md"),),
+        fields=(FieldSpec("token", "Pairing secret (32+ random characters — paste the same into the add-on)"),),
+        note="Your Tradovate login is typed into NinjaTrader only; it never reaches Paytience. Save only ONE broker "
+        "bridge (CrossTrade or AnkhReflect). Connection status shows on the Live page while the add-on is running.",
+        steps=(
+            "Install NinjaTrader 8 (free) and log in with the Tradovate username/password Lucid gave you.",
+            "Install the AnkhReflect add-on (phase A3) and paste the same pairing secret into its settings.",
+            "Make up a random secret of 32+ characters, paste it here and Save.",
+            "Keep accounts on PAPER until AnkhReflect has passed the Sim tests (A4) and the Live-Readiness Checklist.",
+        ),
+    ),
+    Provider(
         id="lucid",
         name="Lucid Trading (dashboard link only)",
         category="firm",

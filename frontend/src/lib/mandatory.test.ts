@@ -54,6 +54,12 @@ test("broker and feed edge cases", () => {
   expect(state(tvSaved, "broker")).toBe("unknown");
   const ctFail = buildChecklist({ conns: conns([c("crosstrade", "failed", { detail: "401" })]) });
   expect(state(ctFail, "broker")).toBe("fail");
+  // D194 AnkhReflect: saved → unknown (live link shown on the Live page); saved together with CrossTrade → fail
+  const ar = buildChecklist({ conns: conns([c("ankhreflect", "saved")]) });
+  expect(state(ar, "broker")).toBe("unknown");
+  const both = buildChecklist({ conns: conns([c("ankhreflect", "saved"), c("crosstrade", "connected")]) });
+  expect(state(both, "broker")).toBe("fail");
+  expect(isMandatoryConnection("ankhreflect")).toBe(true);
   const closed = buildChecklist({ conns: conns([c("tradingview", "waiting", { detail: "Market closed · MNQ TIGHT: closed (900 s ago)" })]) });
   expect(state(closed, "heartbeat")).toBe("unknown");
   const never = buildChecklist({ conns: conns([c("tradingview", "waiting", { detail: "Waiting for the first TradingView heartbeat" })]) });

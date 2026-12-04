@@ -1199,3 +1199,25 @@ strategy.ai_duo_cfg.windows = MGC 09:36–11:30, MNQ 09:36–11:30 (still editab
 - D191 (user 2026-12-03: "Remove mym"): MYM (Micro Dow) is removed as a tradable instrument from every plan file (config/rules/*.yaml); it was OFF everywhere and its fee was the last open VERIFY on the Pro plans (Pro plans now have 0 VERIFY values). MYM STAYS in the YM correlation group (`YM: [YM, MYM]`, EQUITY_INDEX) so a position held outside the app still counts for the never-hedge lock and cannot error the hedge check. An old stored market toggle for MYM is ignored. Tests updated (test_config, test_feed_parity, test_plans, test_rule_matrix, test_intraday_windows).
 - D192 (user 2026-12-03: "just MNQ & MGC"): the only tradable instruments in every plan are MNQ and MGC. MES removed from lucid_daily_25k.yaml (the only plan that still listed it; OFF). Like MYM (D191), MES stays in its correlation group (`ES: [ES, MES]`) for the never-hedge lock; the dormant SMT filter pair (OFF) still names MES for reading bars only.
 - D193 (user 2026-12-03, Dashboard screenshot "This doesn't look accurate": $25,000 balance and $24,000 MLL beside a $6,000 target, $1,800 DLL and $2,400/$2,280 consistency): BUG — the Automation page's add-account form sent no size, so every account was created at the API default $25,000 (25K MLL) whatever its plan; switching the plan to Pro 100K later changed the targets but never the balance/MLL. Fix: (1) POST /api/accounts without a balance uses the account's plan `account_size`; (2) the add-account form has a Plan (account size) picker; (3) changing a PAPER account's plan to a different size restarts it at that size (balance = plan size, fresh MLL, stage start now; audit `account.resized_to_plan` + notice), blocked while a trade is open (existing 409); (4) at startup, every paper account without an open trade whose size differs from its plan is repaired the same way. REAL accounts are never resized (their balance is the broker's). Tests: test_account_plans.py D193 tests (fail on the old code).
+
+## D194 — 2026-12-04 — AnkhReflect: our own broker bridge (user)
+- The user asked for a homemade replacement for CrossTrade Pro, named "AnkhReflect", that covers everything the app
+  needs to trade EVAL and LIVE. TradingView stays the signal source and the manual trading panel.
+- It is a clean-room rebuild, written only from the app's own adapter contract and NinjaTrader's public docs. No
+  CrossTrade code is decompiled or copied (non-negotiable 6). The user's request to reverse-engineer CrossTrade was
+  declined for that reason.
+- Route: NinjaTrader 8 add-on (C#) on the user's Windows PC or a VPS, logged into the Lucid Tradovate account.
+  - Tradovate gives prop accounts no API key (D19), so there is no route without NinjaTrader.
+  - The add-on connects OUT to `wss://<app>/api/ankh/ws` with a pairing secret of 32+ characters (encrypted,
+    write-only).
+  - The Tradovate login is typed only into NinjaTrader and never reaches the app.
+- A2 (built): `execution/adapters/ankhreflect.py` (AnkhLink + AnkhReflectAdapter, the same BrokerAdapter contract
+  and error rules as CrossTrade), the relay endpoint, the Connections card, startup wiring, live checklist and UI
+  checklist.
+  - Exactly ONE bridge may be saved. If both are saved, no live broker is attached and a banner + log are raised.
+  - AnkhReflect counts as `broker_connected` only while the add-on is connected.
+- Accounts stay PAPER (non-negotiable 5). Still open:
+  - A3: the C# add-on.
+  - A4: Sim and lost-connection tests on the user's PC.
+  - A5: AnkhReflect counts toward LIVE only after A4.
+- Spec: docs/ANKHREFLECT_SPEC.md.

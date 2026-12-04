@@ -31,7 +31,7 @@ def clean_paper_sessions(days: Iterable[PaperDay], today: date) -> int:
 class LiveInputs:
     toggle_on: bool  # Settings toggle (stored, typed phrase required to turn on)
     broker_name: str
-    broker_reads_back: bool  # positions/fills read-back (CrossTrade yes)
+    broker_reads_back: bool  # positions/fills read-back (CrossTrade / AnkhReflect yes)
     broker_connected: bool
     paper_sessions: int  # clean completed paper sessions of the active strategies (clean_paper_sessions)
     unconfirmed_verify: int  # rule values still marked VERIFY
@@ -47,8 +47,8 @@ def readiness_skipped(i: LiveInputs) -> bool:
 def checklist(i: LiveInputs) -> list[dict[str, object]]:
     items = [
         ("live_toggle", i.toggle_on, f"turn on the live toggle and type {LIVE_PHRASE!r}"),
-        ("broker_reads_back", i.broker_reads_back, f"{i.broker_name} cannot report positions — use CrossTrade"),
-        ("broker_connected", i.broker_connected, "connect CrossTrade on the Connections page"),
+        ("broker_reads_back", i.broker_reads_back, f"{i.broker_name} cannot report positions — use a bridge"),
+        ("broker_connected", i.broker_connected, "connect ONE bridge (CrossTrade, or AnkhReflect add-on running)"),
         (
             "paper_sessions",
             readiness_skipped(i) or i.paper_sessions >= MIN_PAPER_SESSIONS,
