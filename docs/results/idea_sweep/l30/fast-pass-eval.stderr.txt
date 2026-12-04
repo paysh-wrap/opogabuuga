@@ -1,0 +1,36 @@
+/last30days · researching: pass futures prop firm evaluation fast
+⏳ [95mProcessing[0m Scoring and ranking...
+[Planner] Plan: intent=how_to, freshness=evergreen_ok, cluster_mode=workflow, subqueries=2, source=external
+[Planner]   sq1 label=primary search="pass futures prop firm evaluation fast" sources=[reddit,youtube,hackernews,tiktok,instagram]
+[Planner]   sq2 label=alt search="how I passed prop firm evaluation in days futures strategy" sources=[reddit,youtube,hackernews]
+[RedditKeyless] site search skipped (skipped-cached)
+[RedditHealth] skipping startpage this run (blocked within the last 6 h)
+[YouTube] Searching YouTube for 'pass futures prop firm evaluation fast' (since 2026-11-04, count=8)
+[HN] Searching for 'pass futures prop firm evaluation fast' (raw: 'pass futures prop firm evaluation fast', since 2026-11-04, count=30)
+[TikTok] OSS discovery via none: 0 urls (depth=default)
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'i passed prop firm evaluation days futures strategy' (raw: 'how I passed prop firm evaluation in days futures strategy', since 2026-11-04, count=30)
+[Instagram] OSS discovery via none: 0 urls (depth=default)
+[HN] Filtered 27/60 low-engagement stories
+[HN] Found 30 stories
+[HN] Prefix filter removed 21/30 false-positive hits for 'pass futures prop firm evaluation fast'
+[HN] Enriching top 5 stories with comments
+[HN] Filtered 25/60 low-engagement stories
+[HN] Found 30 stories
+[HN] Prefix filter removed 19/30 false-positive hits for 'how I passed prop firm evaluation in days futures strategy'
+[HN] Enriching top 5 stories with comments
+[RedditWeb] 0 threads from 1 web queries (brave empty, ddg throttled, startpage skipped; 0 non-thread links skipped)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[YouTube] Found 8 videos (0 within date range, keeping all)
+[YouTube] Searching YouTube for 'pass futures prop firm evaluation fast review reaction breakdown' (since 2026-11-04, count=8)
+[YouTube] Found 1 videos (0 within date range, keeping all)
+[YouTube] Fetching transcripts for up to 6 videos (target: 2): ['dbSRB2I8-kM', 'tQfmwGtphc4', 'ChnNi-yRngE', 'gPNCXA4sIds', 'IopIDB4-hbM', 'ZpvVASys-ZM']
+[YouTube] Fetching transcripts for 6 videos
+[YouTube] yt-dlp transcript transient failure for tQfmwGtphc4 (attempt 1/3): ERROR: [youtube] tQfmwGtphc4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for dbSRB2I8-kM (attempt 1/3): ERROR: [youtube] dbSRB2I8-kM: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for ChnNi-yRngE (attempt 1/3): ERROR: [youtube] ChnNi-yRngE: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for gPNCXA4sIds (attempt 1/3): ERROR: [youtube] gPNCXA4sIds: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for IopIDB4-hbM (attempt 1/3): ERROR: [youtube] IopIDB4-hbM: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for ZpvVASys-ZM (attempt 1/3): ERROR: [youtube] ZpvVASys-ZM: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-

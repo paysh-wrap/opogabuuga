@@ -1,0 +1,35 @@
+/last30days · researching: Lucid Trading evaluation tips
+⏳ [95mProcessing[0m Finding patterns...
+[Company] Wikidata lookup failed for 'Lucid Trading evaluation tips': HTTPError: HTTP 429: Too Many Requests
+[Planner] Plan: intent=how_to, freshness=evergreen_ok, cluster_mode=workflow, subqueries=2, source=external
+[Planner]   sq1 label=primary search="Lucid Trading evaluation tips" sources=[reddit,youtube,hackernews,tiktok,instagram]
+[Planner]   sq2 label=alt search="Lucid Trading LucidPro eval passed MNQ MGC" sources=[reddit,youtube,hackernews]
+[RedditKeyless] site search skipped (skipped-cached)
+[RedditHealth] skipping startpage this run (blocked within the last 6 h)
+[HN] Searching for 'lucid trading evaluation' (raw: 'Lucid Trading evaluation tips', since 2026-11-04, count=30)
+[YouTube] Searching YouTube for 'lucid trading evaluation tips' (since 2026-11-04, count=8)
+[TikTok] OSS discovery via none: 0 urls (depth=default)
+[Instagram] OSS discovery via none: 0 urls (depth=default)
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'lucid trading lucidpro eval passed mnq mgc' (raw: 'Lucid Trading LucidPro eval passed MNQ MGC', since 2026-11-04, count=30)
+[HN] Filtered 2/6 low-engagement stories
+[HN] Found 4 stories
+[HN] Prefix filter removed 3/4 false-positive hits for 'Lucid Trading LucidPro eval passed MNQ MGC'
+[HN] Enriching top 1 stories with comments
+[RedditWeb] 0 threads from 1 web queries (brave empty, ddg throttled, startpage skipped; 0 non-thread links skipped)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[HN] Filtered 2/6 low-engagement stories
+[HN] Found 4 stories
+[HN] Prefix filter removed 3/4 false-positive hits for 'Lucid Trading evaluation tips'
+[HN] Enriching top 1 stories with comments
+[YouTube] Found 8 videos (0 within date range, keeping all)
+[YouTube] Searching YouTube for 'lucid trading evaluation tips review reaction breakdown' (since 2026-11-04, count=8)
+[YouTube] Found 8 videos (0 within date range, keeping all)
+[YouTube] Fetching transcripts for up to 6 videos (target: 2): ['MHMhuh8r-QE', 'BbXQiJOgbGk', 'ydufpt2BwGE', '_LrXO0_tUSY', 'wzMKyPgyYjA', '0ALyveuP5i8']
+[YouTube] Fetching transcripts for 6 videos
+[YouTube] yt-dlp transcript transient failure for MHMhuh8r-QE (attempt 1/3): ERROR: [youtube] MHMhuh8r-QE: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for ydufpt2BwGE (attempt 1/3): ERROR: [youtube] ydufpt2BwGE: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for _LrXO0_tUSY (attempt 1/3): ERROR: [youtube] _LrXO0_tUSY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 0ALyveuP5i8 (attempt 1/3): ERROR: [youtube] 0ALyveuP5i8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-

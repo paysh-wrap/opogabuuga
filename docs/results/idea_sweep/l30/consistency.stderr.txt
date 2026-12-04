@@ -1,0 +1,33 @@
+/last30days · researching: prop firm consistency rule strategy
+⏳ [95mProcessing[0m Crunching the data...
+[Planner] Plan: intent=how_to, freshness=evergreen_ok, cluster_mode=workflow, subqueries=2, source=external
+[Planner]   sq1 label=primary search="prop firm consistency rule strategy" sources=[reddit,youtube,hackernews,tiktok,instagram]
+[Planner]   sq2 label=alt search="consistency rule 40 percent prop firm how to trade around" sources=[reddit,youtube,hackernews]
+[YouTube] Searching YouTube for 'prop firm consistency rule strategy' (since 2026-11-04, count=8)
+[RedditKeyless] site search skipped (skipped-cached)
+[RedditHealth] skipping startpage this run (blocked within the last 6 h)
+[HN] Searching for 'prop firm consistency rule strategy' (raw: 'prop firm consistency rule strategy', since 2026-11-04, count=30)
+[TikTok] OSS discovery via none: 0 urls (depth=default)
+[Instagram] OSS discovery via none: 0 urls (depth=default)
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'consistency rule 40 percent prop firm trade around' (raw: 'consistency rule 40 percent prop firm how to trade around', since 2026-11-04, count=30)
+[HN] Filtered 9/22 low-engagement stories
+[HN] Found 13 stories
+[HN] Prefix filter removed 12/13 false-positive hits for 'consistency rule 40 percent prop firm how to trade around'
+[HN] Enriching top 1 stories with comments
+[HN] Filtered 24/60 low-engagement stories
+[HN] Found 30 stories
+[HN] Prefix filter removed 29/30 false-positive hits for 'prop firm consistency rule strategy'
+[HN] Enriching top 1 stories with comments
+[RedditWeb] 0 threads from 1 web queries (brave empty, ddg throttled, startpage skipped; 0 non-thread links skipped)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[YouTube] Found 6 videos (0 within date range, keeping all)
+[YouTube] Searching YouTube for 'prop firm consistency rule strategy review reaction breakdown' (since 2026-11-04, count=8)
+[YouTube] Found 1 videos (0 within date range, keeping all)
+[YouTube] Fetching transcripts for up to 6 videos (target: 2): ['9yk9S2q8jAg', '6hp5jRSOF2E', 'oXCUgAmapr8', '4F-T1oyrq_A', 'vPLPNBvzCTo', '9QdfcY_JLss']
+[YouTube] Fetching transcripts for 6 videos
+[YouTube] yt-dlp transcript transient failure for 9yk9S2q8jAg (attempt 1/3): ERROR: [youtube] 9yk9S2q8jAg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for oXCUgAmapr8 (attempt 1/3): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 9QdfcY_JLss (attempt 1/3): ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-

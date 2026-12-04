@@ -1,0 +1,35 @@
+/last30days · researching: MGC gold futures intraday strategy
+⏳ [95mProcessing[0m Crunching the data...
+[Planner] Plan: intent=how_to, freshness=evergreen_ok, cluster_mode=workflow, subqueries=2, source=external
+[Planner]   sq1 label=primary search="MGC gold futures intraday strategy" sources=[reddit,youtube,hackernews,tiktok,instagram]
+[Planner]   sq2 label=alt search="micro gold futures MGC day trading strategy backtest" sources=[reddit,youtube,hackernews]
+[RedditKeyless] site search skipped (skipped-cached)
+[YouTube] Searching YouTube for 'mgc gold futures intraday strategy' (since 2026-11-04, count=8)
+[RedditHealth] skipping startpage this run (blocked within the last 6 h)
+[HN] Searching for 'mgc gold futures intraday strategy' (raw: 'MGC gold futures intraday strategy', since 2026-11-04, count=30)
+[TikTok] OSS discovery via none: 0 urls (depth=default)
+[Instagram] OSS discovery via none: 0 urls (depth=default)
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'micro gold futures mgc day trading strategy backtest' (raw: 'micro gold futures MGC day trading strategy backtest', since 2026-11-04, count=30)
+[HN] Filtered 17/33 low-engagement stories
+[HN] Found 16 stories
+[HN] Prefix filter removed 7/16 false-positive hits for 'micro gold futures MGC day trading strategy backtest'
+[HN] Enriching top 5 stories with comments
+[HN] Filtered 21/44 low-engagement stories
+[HN] Found 23 stories
+[HN] Prefix filter removed 23/23 false-positive hits for 'MGC gold futures intraday strategy'
+[RedditWeb] 0 threads from 1 web queries (brave empty, ddg throttled, startpage skipped; 0 non-thread links skipped)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[YouTube] Found 8 videos (2 within date range, keeping all)
+[YouTube] Searching YouTube for 'mgc gold futures intraday strategy review reaction breakdown' (since 2026-11-04, count=8)
+[YouTube] Found 8 videos (0 within date range, keeping all)
+[YouTube] Fetching transcripts for up to 6 videos (target: 2): ['h-Z7CEqBO3s', '1JiU2KJG3J8', 'jlShztsY3oA', 'oc2zqnvsqi0', 'seH8Y0RLyjA', 'ig6Z2Gbk_LE']
+[YouTube] Fetching transcripts for 6 videos
+[YouTube] yt-dlp transcript transient failure for h-Z7CEqBO3s (attempt 1/3): ERROR: [youtube] h-Z7CEqBO3s: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 1JiU2KJG3J8 (attempt 1/3): ERROR: [youtube] 1JiU2KJG3J8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for jlShztsY3oA (attempt 1/3): ERROR: [youtube] jlShztsY3oA: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for oc2zqnvsqi0 (attempt 1/3): ERROR: [youtube] oc2zqnvsqi0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for seH8Y0RLyjA (attempt 1/3): ERROR: [youtube] seH8Y0RLyjA: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for h-Z7CEqBO3s (attempt 2/3): ERROR: [youtube] h-Z7CEqBO3s: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
