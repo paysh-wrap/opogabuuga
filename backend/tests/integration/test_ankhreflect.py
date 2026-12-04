@@ -116,14 +116,18 @@ def test_live_checklist_counts_ankhreflect_only_while_the_addon_is_connected(aut
         return {c["check"]: c["ok"] for c in authed.get("/api/live").json()["checklist"]}["broker_connected"]
 
     assert broker_ok() is False
+    assert authed.get("/api/live").json()["ankhreflect"] is None
     _save(st, "ankhreflect", SECRET)
     assert broker_ok() is False  # secret saved, add-on not running
+    assert authed.get("/api/live").json()["ankhreflect"]["connected"] is False
 
     async def noop(_t: str) -> None:
         return None
 
     assert st.ankh_link.attach(noop, "0.1", [])
     assert broker_ok() is True
+    view = authed.get("/api/live").json()["ankhreflect"]
+    assert view["connected"] is True and view["version"] == "0.1" and SECRET not in str(view)
     _save(st, "crosstrade", "t", status="connected")
     assert broker_ok() is False  # two bridges = ambiguous = not connected
     st.ankh_link.detach()

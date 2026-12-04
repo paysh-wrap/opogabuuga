@@ -124,6 +124,23 @@ async def _view(request: Request, db: Session) -> dict[str, Any]:
         "phrase": LIVE_PHRASE,
         "checklist": checklist(i),
         "readiness": {"mode": i.readiness_mode, "sessions": i.paper_sessions, "needed": MIN_PAPER_SESSIONS},
+        "ankhreflect": ankh_status(request.app.state, db),
+    }
+
+
+def ankh_status(st: Any, db: Session) -> dict[str, Any] | None:
+    """D194: AnkhReflect add-on state for the Live panel (None when no pairing secret is saved). No secrets."""
+    if db.execute(select(ApiCredential).where(ApiCredential.provider == "ankhreflect")).scalar_one_or_none() is None:
+        return None
+    link = getattr(st, "ankh_link", None)
+    if link is None:
+        return None
+    return {
+        "connected": link.connected,
+        "version": link.version,
+        "accounts": list(link.accounts),
+        "last_frame_at": link.last_frame_at.isoformat() if link.last_frame_at else None,
+        "disconnects": link.disconnects,
     }
 
 

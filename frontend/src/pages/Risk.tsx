@@ -19,6 +19,7 @@ interface Live {
   live: boolean; toggle_on: boolean; phrase: string;
   checklist: { check: string; ok: boolean; detail: string; skipped?: boolean }[];
   readiness?: { mode: "paper_sessions" | "off"; sessions: number; needed: number };
+  ankhreflect?: { connected: boolean; version: string; accounts: string[]; last_frame_at: string | null; disconnects: number } | null;
 }
 
 const btn = "rounded-md border px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
@@ -131,6 +132,14 @@ export default function Risk() {
             </li>
           ))}
         </ul>
+        {lv.data?.ankhreflect && (
+          <p className="mt-2 text-sm" data-testid="live-ankhreflect">
+            <span aria-hidden style={{ color: lv.data.ankhreflect.connected ? "#22C55E" : "#EF4444" }}>●</span>{" "}
+            AnkhReflect add-on {lv.data.ankhreflect.connected
+              ? `connected (v${lv.data.ankhreflect.version}) · ${lv.data.ankhreflect.accounts.length} account(s)`
+              : "not connected — start NinjaTrader + AnkhReflect"}
+          </p>
+        )}
         {lv.data?.readiness && (
           <div className="mt-2 text-sm" data-testid="live-readiness">
             <label className="flex flex-wrap items-center gap-2">
