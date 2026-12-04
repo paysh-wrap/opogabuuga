@@ -1,0 +1,63 @@
+/last30days · researching: gold futures prop firm strategy
+⏳ [95mProcessing[0m Crunching the data...
+[Planner] Plan: intent=how_to, freshness=evergreen_ok, cluster_mode=workflow, subqueries=2, source=external
+[Planner]   sq1 label=primary search="gold futures prop firm strategy" sources=[reddit,youtube,hackernews,github,tiktok,instagram,grounding]
+[Planner]   sq2 label=rules search="MGC micro gold futures strategy funded account" sources=[reddit,youtube,hackernews,grounding]
+[HN] Searching for 'gold futures prop firm strategy' (raw: 'gold futures prop firm strategy', since 2026-11-04, count=30)
+[GitHub] Searching for 'gold futures prop firm strategy' (raw: 'gold futures prop firm strategy', since 2026-11-04, count=30)
+[YouTube] Searching YouTube for 'gold futures prop firm strategy' (since 2026-11-04, count=8)
+[HN] Searching for 'mgc micro gold futures strategy funded account' (raw: 'MGC micro gold futures strategy funded account', since 2026-11-04, count=30)
+[TikTok] OSS dropped 7 discovered posts dated outside 2026-11-04..2026-12-04 before extraction
+[HN] Filtered 13/60 low-engagement stories
+[RedditSearch] global page 1 failed: HTTP 403: Blocked
+[HN] Found 30 stories
+[HN] Prefix filter removed 27/30 false-positive hits for 'gold futures prop firm strategy'
+[HN] Enriching top 3 stories with comments
+[Instagram] OSS dropped 1 discovered posts dated outside 2026-11-04..2026-12-04 before extraction
+[Instagram] OSS discovery via ddg: 1 urls (depth=default)
+[RedditSearch] site search is blocked for this network (HTTP 403: Blocked); skipping the remaining searches
+[RedditSearch] 0 posts (t=month, 0 targeted subs)
+[RedditHealth] search refused this network (HTTP 403: Blocked); skipping it for 6 h
+[RedditHealth] search refused this network (HTTP 403: Blocked); skipping it for 6 h
+[HN] Filtered 3/9 low-engagement stories
+[HN] Found 6 stories
+[HN] Prefix filter removed 6/6 false-positive hits for 'MGC micro gold futures strategy funded account'
+[GitHub] Searching for 'gold futures prop firm strategy' (raw: 'gold futures prop firm strategy', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (brave empty, ddg throttled, startpage blocked; 0 non-thread links skipped)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[RedditHealth] startpage refused this network (web search blocked); skipping it for 6 h
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[GitHub] Found 7 issues/PRs
+[GitHub] Dropped 7 of 7 results not about 'gold futures prop firm strategy'
+[Instagram] yt-dlp enriched 1/1 posts
+[YouTube] YouTube search failed (rc=1): ERROR: [youtube] fw9HYrSBVo0: Requested format is not available. Use --list-formats for a list of available formats
+[YouTube] Found 0 videos (0 within date range, keeping all)
+[YouTube] Searching YouTube for 'gold futures prop firm strategy review reaction breakdown' (since 2026-11-04, count=8)
+[TikTok] OSS discovery via ddg: 3 urls (depth=default)
+[TikTok] yt-dlp enriched 3/3 posts
+[TikTok] Enriching comments for 3 TikTok posts
+[TikTok] Enriched 3/3 posts with comments
+[TikTok] relevance prune dropped 2 of 3 items below the relevance/engagement floor
+[YouTube] YouTube search failed (rc=1): ERROR: [youtube] AY7fWmE1CBk: Requested format is not available. Use --list-formats for a list of available formats
+[YouTube] Found 0 videos (0 within date range, keeping all)
+[RedditKeyless] site search skipped (blocked)
+[GitHub] Searching for 'gold futures prop' (raw: 'gold futures prop', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[TikTok] relevance prune dropped 2 of 3 items below the relevance/engagement floor
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[GitHub] 403 rate limited or forbidden: https://api.github.com/search/issues?q=is%3Apublic+gold+futures+prop+created%3A2026-11-04..2026-12-04+in%3Atitle+is%3Aissue&sort=reactions&order=desc&per_page=30
+[GitHub] 403 rate limited or forbidden: https://api.github.com/search/issues?q=is%3Apublic+gold+futures+prop+created%3A2026-11-04..2026-12-04+in%3Atitle+is%3Apull-request&sort=reactions&order=desc&per_page=30
+✓ Research complete (25.1s) - Reddit: 0 threads, YouTube: 0 videos, TikTok: 1 video, Instagram: 1 reel, HN: 3 stories, Web: 10 results, Github: 0 results
+[last30days] Follow-up cache ID: ccb3ce49a3a04ae8b5c1f63b8468908d
+
+Research quality: 3/4 core sources.
+Missing: YouTube (errored this run).
+
+Free fixes:
+  - YouTube errored - update yt-dlp: brew upgrade yt-dlp
+
+Bonus: TikTok and Instagram are available with a free ScrapeCreators key at scrapecreators.com (no affiliation).
+[last30days] Saved output to /home/user/opogabuuga/docs/results/propfirm_best/l30/raw_gold-prop/gold-futures-prop-firm-strategy-raw-v3.md
+
+Optional source omitted: X/Twitter was not enabled; research continued with the available sources.
