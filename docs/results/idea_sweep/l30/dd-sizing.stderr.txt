@@ -38,3 +38,34 @@
 [YouTube] Transcript fetch failed for It_cjSnmJdg: ERROR: [youtube] It_cjSnmJdg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] No transcript available for It_cjSnmJdg
 [YouTube] yt-dlp transcript transient failure for hfXn0LruzYY (attempt 2/3): ERROR: [youtube] hfXn0LruzYY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for hfXn0LruzYY (exit 1): ERROR: [youtube] hfXn0LruzYY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for hfXn0LruzYY: ERROR: [youtube] hfXn0LruzYY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for hfXn0LruzYY
+[YouTube] yt-dlp transcript transient failure for iEp7i48R_O0 (attempt 2/3): ERROR: [youtube] iEp7i48R_O0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for iEp7i48R_O0 (exit 1): ERROR: [youtube] iEp7i48R_O0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for iEp7i48R_O0: ERROR: [youtube] iEp7i48R_O0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for iEp7i48R_O0
+[YouTube] yt-dlp transcript transient failure for NXuBhLbDEW0 (attempt 2/3): ERROR: [youtube] NXuBhLbDEW0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for K6usShJDjao (attempt 2/3): ERROR: [youtube] K6usShJDjao: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for NXuBhLbDEW0 (exit 1): ERROR: [youtube] NXuBhLbDEW0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for NXuBhLbDEW0: ERROR: [youtube] NXuBhLbDEW0: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for NXuBhLbDEW0
+[YouTube] yt-dlp transcript failed for K6usShJDjao (exit 1): ERROR: [youtube] K6usShJDjao: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for K6usShJDjao: ERROR: [youtube] K6usShJDjao: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for K6usShJDjao
+[YouTube] Got transcripts for 1/6 videos (5 failed)
+[YouTube] Enriching comments for 3 YouTube videos
+[YouTube] yt-dlp comment fetch failed for 9yk9S2q8jAg (exit 1)
+[YouTube] yt-dlp comment fetch failed for iEp7i48R_O0 (exit 1)
+[YouTube] Enriched 1/3 videos with comments
+[YouTube] relevance prune dropped 1 of 5 items below the relevance/engagement floor
+[YouTube] relevance prune dropped 1 of 5 items below the relevance/engagement floor
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'trailing drawdown position' (raw: 'trailing drawdown position', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[HN] Filtered 21/60 low-engagement stories
+[HN] Found 30 stories
+[HN] Prefix filter removed 30/30 false-positive hits for 'trailing drawdown position'
+[YouTube] Backfilling transcripts for 4 finalized videos (target: 2)
+[YouTube] Fetching transcripts for 4 videos

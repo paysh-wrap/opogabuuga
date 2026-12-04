@@ -35,3 +35,24 @@
 [YouTube] yt-dlp transcript failed for 6Lk0o4XpsWg (exit 1): ERROR: [youtube] 6Lk0o4XpsWg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] Transcript fetch failed for 6Lk0o4XpsWg: ERROR: [youtube] 6Lk0o4XpsWg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] No transcript available for 6Lk0o4XpsWg
+[YouTube] yt-dlp transcript transient failure for k1dvB5ZE46E (attempt 2/3): ERROR: [youtube] k1dvB5ZE46E: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for twM5AWH6J4w (attempt 2/3): ERROR: [youtube] twM5AWH6J4w: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for twM5AWH6J4w (exit 1): ERROR: [youtube] twM5AWH6J4w: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for twM5AWH6J4w: ERROR: [youtube] twM5AWH6J4w: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for twM5AWH6J4w
+[YouTube] Got transcripts for 3/6 videos (3 failed)
+[YouTube] Enriching comments for 3 YouTube videos
+[YouTube] yt-dlp comment fetch failed for 6Lk0o4XpsWg (exit 1)
+[YouTube] yt-dlp comment fetch failed for cQUd3EFtVeI (exit 1)
+[YouTube] yt-dlp comment fetch failed for k1dvB5ZE46E (exit 1)
+[YouTube] Enriched 0/3 videos with comments
+[RedditKeyless] site search skipped (skipped-cached)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[HN] Searching for 'topstep apex eval' (raw: 'topstep apex eval', since 2026-11-04, count=30)
+[HN] Found 0 stories
+✓ Research complete (45.6s) - Reddit: 0 threads, YouTube: 3 videos, TikTok: 0 videos, Instagram: 0 reels, HN: 0 stories
+[last30days] Follow-up cache ID: 12685b88edba4942b25b7dcc6de3a919
+[last30days] Saved output to /home/user/opogabuuga/docs/results/idea_sweep/l30/topstep-apex-eval-passing-statistics-raw-pass-stats.md
+
+Optional source omitted: X/Twitter was not enabled; research continued with the available sources.

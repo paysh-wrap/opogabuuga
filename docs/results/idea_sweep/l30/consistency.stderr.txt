@@ -31,3 +31,25 @@
 [YouTube] yt-dlp transcript transient failure for 9yk9S2q8jAg (attempt 1/3): ERROR: [youtube] 9yk9S2q8jAg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] yt-dlp transcript transient failure for oXCUgAmapr8 (attempt 1/3): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] yt-dlp transcript transient failure for 9QdfcY_JLss (attempt 1/3): ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 9yk9S2q8jAg (attempt 2/3): ERROR: [youtube] 9yk9S2q8jAg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 9QdfcY_JLss (attempt 2/3): ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for 9QdfcY_JLss (exit 1): ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for 9QdfcY_JLss: ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for 9QdfcY_JLss
+[YouTube] Got transcripts for 5/6 videos (1 failed)
+[YouTube] Enriching comments for 3 YouTube videos
+[YouTube] yt-dlp comment fetch failed for oXCUgAmapr8 (exit 1)
+[YouTube] Enriched 2/3 videos with comments
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'prop firm consistency' (raw: 'prop firm consistency', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[HN] Filtered 24/60 low-engagement stories
+[HN] Found 30 stories
+[HN] Prefix filter removed 29/30 false-positive hits for 'prop firm consistency'
+[HN] Enriching top 1 stories with comments
+✓ Research complete (48.4s) - Reddit: 0 threads, YouTube: 5 videos, TikTok: 0 videos, Instagram: 0 reels, HN: 2 stories
+[last30days] Follow-up cache ID: 1413bf6e04a04ceca0a570eb6ce0f131
+[last30days] Saved output to /home/user/opogabuuga/docs/results/idea_sweep/l30/prop-firm-consistency-rule-strategy-raw-consistency.md
+
+Optional source omitted: X/Twitter was not enabled; research continued with the available sources.

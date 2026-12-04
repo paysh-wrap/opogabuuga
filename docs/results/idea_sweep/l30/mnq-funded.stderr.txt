@@ -32,3 +32,29 @@
 [YouTube] yt-dlp transcript transient failure for jsUTbjwpFVk (attempt 1/3): ERROR: [youtube] jsUTbjwpFVk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] yt-dlp transcript transient failure for n8FqECMb-9o (attempt 1/3): ERROR: [youtube] n8FqECMb-9o: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] yt-dlp transcript transient failure for seH8Y0RLyjA (attempt 2/3): ERROR: [youtube] seH8Y0RLyjA: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for HNuRp9Z1bMs (attempt 2/3): ERROR: Unable to download video subtitles for 'en-orig': HTTP Error 429: Too Many Requests
+[YouTube] yt-dlp transcript transient failure for jsUTbjwpFVk (attempt 2/3): ERROR: [youtube] jsUTbjwpFVk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for HNuRp9Z1bMs (exit 1): ERROR: [youtube] HNuRp9Z1bMs: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for HNuRp9Z1bMs: ERROR: [youtube] HNuRp9Z1bMs: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for HNuRp9Z1bMs
+[YouTube] yt-dlp transcript failed for jsUTbjwpFVk (exit 1): ERROR: [youtube] jsUTbjwpFVk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for jsUTbjwpFVk: ERROR: [youtube] jsUTbjwpFVk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for jsUTbjwpFVk
+[YouTube] Got transcripts for 4/6 videos (2 failed)
+[YouTube] Enriching comments for 3 YouTube videos
+[YouTube] yt-dlp comment fetch failed for h-Z7CEqBO3s (exit 1)
+[YouTube] yt-dlp comment fetch failed for HNuRp9Z1bMs (exit 1)
+[YouTube] yt-dlp comment fetch failed for jlShztsY3oA (exit 1)
+[YouTube] Enriched 0/3 videos with comments
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'mnq strategy funded' (raw: 'mnq strategy funded', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[HN] Filtered 9/14 low-engagement stories
+[HN] Found 5 stories
+[HN] Prefix filter removed 5/5 false-positive hits for 'mnq strategy funded'
+✓ Research complete (45.5s) - Reddit: 0 threads, YouTube: 4 videos, TikTok: 0 videos, Instagram: 0 reels, HN: 0 stories
+[last30days] Follow-up cache ID: 17247ab685b8460e933d1be4bfeecf41
+[last30days] Saved output to /home/user/opogabuuga/docs/results/idea_sweep/l30/mnq-strategy-funded-account-raw-mnq-funded.md
+
+Optional source omitted: X/Twitter was not enabled; research continued with the available sources.

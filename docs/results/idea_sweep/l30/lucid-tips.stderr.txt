@@ -33,3 +33,23 @@
 [YouTube] yt-dlp transcript transient failure for ydufpt2BwGE (attempt 1/3): ERROR: [youtube] ydufpt2BwGE: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] yt-dlp transcript transient failure for _LrXO0_tUSY (attempt 1/3): ERROR: [youtube] _LrXO0_tUSY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
 [YouTube] yt-dlp transcript transient failure for 0ALyveuP5i8 (attempt 1/3): ERROR: [youtube] 0ALyveuP5i8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for MHMhuh8r-QE (attempt 2/3): ERROR: [youtube] MHMhuh8r-QE: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for _LrXO0_tUSY (attempt 2/3): ERROR: [youtube] _LrXO0_tUSY: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Got transcripts for 6/6 videos (0 failed)
+[YouTube] Enriching comments for 3 YouTube videos
+[YouTube] yt-dlp comment fetch failed for BbXQiJOgbGk (exit 1)
+[YouTube] yt-dlp comment fetch failed for ydufpt2BwGE (exit 1)
+[YouTube] Enriched 1/3 videos with comments
+[RedditKeyless] site search skipped (skipped-cached)
+[HN] Searching for 'lucid trading evaluation' (raw: 'lucid trading evaluation', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[HN] Filtered 2/6 low-engagement stories
+[HN] Found 4 stories
+[HN] Prefix filter removed 3/4 false-positive hits for 'lucid trading evaluation'
+[HN] Enriching top 1 stories with comments
+✓ Research complete (48.0s) - Reddit: 0 threads, YouTube: 6 videos, TikTok: 0 videos, Instagram: 0 reels, HN: 1 story
+[last30days] Follow-up cache ID: b62931c36d754edaaf8a08e8834f95b3
+[last30days] Saved output to /home/user/opogabuuga/docs/results/idea_sweep/l30/lucid-trading-evaluation-tips-raw-lucid-tips.md
+
+Optional source omitted: X/Twitter was not enabled; research continued with the available sources.
