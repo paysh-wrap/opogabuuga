@@ -704,3 +704,10 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
   - PROVISIONAL, not built. Re-test on fresh data first.
 - Open ideas: MGC noise-band on Yahoo 60m; last-session momentum.
 - Files: docs/results/{pass_faster_filters,new_strategies_v3,idea_sweep}/
+
+## 2026-12-04 World's highest verified win rate (docs/results/win_rate_world/RESULTS.md, statistician fact-checked)
+- Virtu: 1 losing day in 1,238 (SEC S-1), CONFIRMED.
+- Medallion ~50.75% per trade: quote only.
+- Intraday momentum (NOISE logic): replication 37% win rate.
+- Prop-firm pass rate: Topstep 16.8% (2025, via aggregators).
+- No verified high-win-rate strategy is usable in a Lucid eval.
