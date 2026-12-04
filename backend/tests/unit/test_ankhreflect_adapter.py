@@ -274,3 +274,65 @@ def test_stale_link_is_replaced_and_old_close_does_not_detach_the_new_one():
     assert link.connected and link.disconnects == 1
     link.detach(second)
     assert not link.connected and link.disconnects == 2
+
+
+def test_silent_link_is_not_connected_and_calls_fail_closed_without_sending():
+    from datetime import timedelta
+
+    link, ad, addon = _setup(lambda op, a: _ok())
+    link.last_frame_at -= timedelta(seconds=31)
+    assert link.connected is False
+    with pytest.raises(BrokerError) as e:
+        asyncio.run(ad.flatten(ACCT))
+    assert not isinstance(e.value, UnconfirmedError) and addon.sent == []  # nothing left the app
+
+
+def test_frames_from_a_replaced_session_are_ignored():
+    link = AnkhLink()
+
+    async def send(_t: str) -> None:
+        return None
+
+    s1 = link.attach(send, "a", [])
+    link.on_frame(json.dumps({"type": "pnl", "account": ACCT, "netLiq": "1", "openPnl": "0"}), s1 + 1)
+    assert link.pnl.empty()
+    link.on_frame(json.dumps({"type": "pnl", "account": ACCT, "netLiq": "1", "openPnl": "0"}), s1)
+    assert not link.pnl.empty()
+
+
+def _fillmsg(x: str, oid: str = "S9", **kw: Any) -> dict[str, Any]:
+    m = {"account": ACCT, "executionId": x, "orderId": oid, "symbol": "MNQ", "action": "Sell", "qty": 1,
+         "price": "19900", "timestamp": "2026-12-04T15:00:00Z"}  # fmt: skip
+    m.update(kw)
+    return m
+
+
+def test_unreadable_fill_is_not_lost_a_replay_books_it():
+    link, ad, _ = _setup(lambda op, a: _ok())
+
+    async def go():
+        gen = ad.stream_fills()
+        link.on_frame(json.dumps({"type": "history", "fills": []}))
+        link.on_frame(json.dumps({"type": "fill", **_fillmsg("B1", price="oops")}))
+        with pytest.raises(BrokerError):
+            await asyncio.wait_for(anext(gen), 1)
+        gen2 = ad.stream_fills()  # the router restarts the stream
+        link.on_frame(json.dumps({"type": "history", "fills": [_fillmsg("B1")]}))  # reconnect replay
+        return await asyncio.wait_for(anext(gen2), 1)
+
+    f = asyncio.run(go())
+    assert f.price == D("19900")
+
+
+def test_startup_history_books_fills_of_brackets_restored_from_the_db():
+    link, ad, _ = _setup(lambda op, a: _ok())
+    ad.register_bracket("E5", "S5", "T5")  # restart recovery re-mapped this open trade
+
+    async def go():
+        gen = ad.stream_fills()
+        link.on_frame(json.dumps({"type": "history", "fills": [_fillmsg("OLD", "Z1"), _fillmsg("STOP", "S5")]}))
+        return await asyncio.wait_for(anext(gen), 1)
+
+    f = asyncio.run(go())
+    assert (f.bracket_id, f.role) == ("E5", "STOP")  # the stop that closed it while Paytience was down
+    assert "OLD" in ad._seen  # unrelated history stays history

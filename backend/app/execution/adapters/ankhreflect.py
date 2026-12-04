@@ -68,7 +68,11 @@ class AnkhLink:
 
     @property
     def connected(self) -> bool:
-        return self._send is not None
+        """Attached AND heard from within `stale_s` (the add-on pings every 10 s). A silent link (PC asleep,
+        half-open TCP) is not connected: calls fail closed at once instead of timing out as unknown outcomes."""
+        if self._send is None or self.last_frame_at is None:
+            return False
+        return (datetime.now(UTC) - self.last_frame_at).total_seconds() < self.stale_s
 
     def attach(self, send: Callable[[str], Awaitable[None]], version: str, accounts: list[str]) -> int:
         """Returns a session number (0 = refused). A second add-on is refused while the current one is alive; a link
@@ -86,13 +90,13 @@ class AnkhLink:
         self.version, self.accounts = version[:40], [str(a)[:64] for a in accounts][:50]
         return self._session
 
-    def detach(self, session: int | None = None) -> None:
+    def detach(self, session: int | None = None) -> bool:
         """Socket gone: every pending call fails. A pending MUTATION may have happened → UnconfirmedError.
         `session` guards against an old socket's late close detaching a newer link."""
         if session is not None and session != self._session:
-            return
+            return False
         if self._send is None:
-            return
+            return False
         self._send = None
         self.disconnects += 1
         pending, self._pending = self._pending, {}
@@ -104,11 +108,12 @@ class AnkhLink:
                     else BrokerError("ankhreflect: add-on disconnected")
                 )
                 fut.set_exception(err)
+        return True
 
     async def call(self, op: str, args: dict[str, Any], mutation: bool) -> dict[str, Any]:
         if op not in OPS:
             raise BrokerError(f"ankhreflect: unknown op {op}")
-        send = self._send
+        send = self._send if self.connected else None
         if send is None:  # nothing sent → known not done, even for a mutation
             raise BrokerError("ankhreflect: add-on not connected (start NinjaTrader + AnkhReflect)")
         cid = uuid.uuid4().hex
@@ -141,8 +146,11 @@ class AnkhLink:
             raise UnconfirmedError(f"ankhreflect: {op}: {err}; outcome unknown")
         raise BrokerError(f"ankhreflect: {op}: {err}")
 
-    def on_frame(self, text: str) -> None:
-        """One frame from the add-on. Garbage frames are dropped (logged by the caller), never crash the link."""
+    def on_frame(self, text: str, session: int | None = None) -> None:
+        """One frame from the add-on. Garbage frames are dropped (logged by the caller), never crash the link.
+        Frames from a replaced (stale) socket session are ignored."""
+        if session is not None and session != self._session:
+            return
         self.last_frame_at = datetime.now(UTC)
         try:
             msg = json.loads(text)
@@ -327,7 +335,6 @@ class AnkhReflectAdapter:
         key = str(f.get("executionId") or "")
         if not key or key in self._seen or str(f.get("action", "")).lower() not in ("buy", "sell"):
             return None
-        self._seen.add(key)
         oid = str(f.get("orderId", ""))
         bracket, role = self._roles.get(oid, (None, "EXTERNAL"))
         try:
@@ -335,28 +342,29 @@ class AnkhReflectAdapter:
             if at.tzinfo is None:
                 at = at.replace(tzinfo=UTC)
             side: Side = "BUY" if str(f["action"]).lower() == "buy" else "SELL"
-            return Fill(
-                str(f["account"]),
-                oid,
-                bracket,
-                role,
-                self._symbol(str(f.get("symbol", ""))),
-                side,
-                int(f["qty"]),
-                _d(f["price"]),
-                at,
-            )
-        except (KeyError, ValueError, TypeError) as e:
+            fill = Fill(
+                str(f["account"]), oid, bracket, role, self._symbol(str(f.get("symbol", ""))), side, int(f["qty"]),
+                _d(f["price"]), at,
+            )  # fmt: skip
+        except (KeyError, ValueError, TypeError, BrokerError) as e:
+            # not marked seen: a later history replay can still book it; the router surfaces the error
             raise BrokerError(f"ankhreflect: unreadable fill {key}") from e
+        self._seen.add(key)  # only after it parsed, so a bad frame is never lost for good
+        return fill
 
     async def stream_fills(self) -> AsyncIterator[Fill]:
         while True:
             msg = await self.link.fills.get()
             if msg.get("type") == "history":
                 batch = list(msg.get("fills", []))
-                if not self._started:  # executions already on the books at start are history, not new events
-                    self._seen.update(str(f.get("executionId")) for f in batch if f.get("executionId"))
-                    self._started = True
+                if not self._started:  # executions on the books at start are history, EXCEPT fills of brackets
+                    self._started = True  # restored from the DB (register_bracket): those may have closed a trade
+                    for f in batch:  # while Paytience was down, so they are applied (dedup keeps them once)
+                        if str(f.get("orderId", "")) in self._roles:
+                            if (x := self._fill(f)) is not None:
+                                yield x
+                        elif f.get("executionId"):
+                            self._seen.add(str(f["executionId"]))
                     continue
                 for f in batch:  # reconnect: anything missed during the gap is applied now (dedup keeps it once)
                     if (x := self._fill(f)) is not None:

@@ -459,17 +459,19 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
                 log.error("ankh.frame_too_large")
                 continue
             try:
-                link.on_frame(text)
+                link.on_frame(text, session)
             except BrokerError as e:
                 log.error("ankh.bad_frame", error=str(e)[:200])
     except WebSocketDisconnect:
         pass
     finally:
-        link.detach(session)  # no-op when a newer add-on session already replaced this one
-        log.error("ankh.disconnected")  # §1.8: never silent; live calls now fail closed
-        app.state.controller.notify(
-            "error", "AnkhReflect disconnected", "New live entries are refused until the add-on reconnects.", "broker"
-        )
+        if link.detach(session):  # False when a newer add-on session already replaced this one
+            log.error("ankh.disconnected")  # §1.8: never silent; live calls now fail closed
+            app.state.controller.notify(
+                "error", "AnkhReflect disconnected", "New live entries are refused until the add-on reconnects.", "broker"
+            )
+        else:
+            log.info("ankh.old_session_closed")
 
 
 async def _close(ws: WebSocket, code: int) -> None:
