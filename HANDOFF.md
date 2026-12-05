@@ -759,3 +759,5 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - `addon/AnkhReflect/Core/SelfTest.cs`: Sim-only self-test (refuses non-"Sim" accounts, needs a flat account, MNQ front month, 1 micro, any FAIL → flatten). Button in the NT8 window; report → `Documents\NinjaTrader 8\AnkhReflect-selftest-<date>.txt`; Paytience link switched off during the test.
 - `addon/AnkhReflect/install.ps1`: copies Core+NT8 .cs into `bin\Custom\AddOns\AnkhReflect\` (old copy moved outside Custom). README "A4 one-click test".
 - Verified here: C# 47/47, interop 27/27, NT8check builds, make test 1824 passed (100% cov), frontend 187. NOT yet run in real NinjaTrader (needs Windows). TradingView webhook code untouched (36 webhook tests pass).
+
+- 2026-12-05 save: restore from GitHub paysh-wrap/opogabuuga branch ccr-da1df75f-kd32k3 @ d557767 (full history). paytience_snapshot.tgz.b64.part00 = code-only snapshot of that commit (no docs/results, data, csv/json). The bundle parts here are older.
