@@ -154,13 +154,16 @@ namespace NinjaTrader.NinjaScript.AddOns
         readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         readonly TextBlock _secretHint = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
         readonly TextBlock _msg = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        readonly TextBox _refPrice = new TextBox { Width = 90 };
+        readonly Button _selfTest = new Button { Content = "Self-test (Sim101 only)", Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+        readonly TextBox _selfLog = new TextBox { IsReadOnly = true, Height = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         AnkhSettings _s;
         Action _hook;
 
         public AnkhSettingsWindow()
         {
             Title = "AnkhReflect settings";
-            Width = 520; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
+            Width = 620; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             var p = new StackPanel { Margin = new Thickness(14) };
             p.Children.Add(new TextBlock { Text = "Paytience server URL (wss://your-domain/api/ankh/ws)" });
@@ -174,6 +177,13 @@ namespace NinjaTrader.NinjaScript.AddOns
             save.Click += OnSave;
             p.Children.Add(save);
             p.Children.Add(_msg);
+            _selfTest.Click += OnSelfTest;
+            p.Children.Add(_selfTest);
+            var rp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            rp.Children.Add(new TextBlock { Text = "Reference price (only if there is no market data): ", VerticalAlignment = VerticalAlignment.Center });
+            rp.Children.Add(_refPrice);
+            p.Children.Add(rp);
+            p.Children.Add(_selfLog);
             p.Children.Add(new TextBlock { Text = "Status", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 12, 0, 0) });
             p.Children.Add(_status);
             Content = p;
@@ -186,6 +196,51 @@ namespace NinjaTrader.NinjaScript.AddOns
             AnkhController.Instance.StatusChanged += _hook;
             Closed += (s, e) => AnkhController.Instance.StatusChanged -= _hook;
             ShowStatus();
+        }
+
+        /// <summary>A4 one-click test on a NinjaTrader SIM account. Stops the Paytience link first so Paytience never sees the test fills.</summary>
+        async void OnSelfTest(object sender, RoutedEventArgs e)
+        {
+            decimal? refPx = null;
+            if (_refPrice.Text.Trim().Length > 0)
+            {
+                decimal v;
+                if (!decimal.TryParse(_refPrice.Text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) || v <= 0)
+                { _msg.Text = "Reference price is not a number."; return; }
+                refPx = v;
+            }
+            _selfTest.IsEnabled = false;
+            _selfLog.Text = "";
+            AnkhController.Instance.Stop(); // the self-test uses its own broker object; keep the Paytience link off meanwhile
+            var lines = new System.Collections.Generic.List<string>();
+            Action<string> report = line =>
+            {
+                lock (lines) lines.Add(line);
+                Dispatcher.BeginInvoke(new Action(() => { _selfLog.AppendText(line + Environment.NewLine); _selfLog.ScrollToEnd(); }));
+            };
+            string file = Path.Combine(NinjaTrader.Core.Globals.UserDataDir, "AnkhReflect-selftest-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".txt");
+            bool ok = false;
+            try
+            {
+                ok = await Task.Run(async () =>
+                {
+                    var broker = new NtBroker(AnkhController.Instance.Log);
+                    // Only Sim accounts: Sim101 first, else the first account starting with "Sim". Anything else is refused by the runner too.
+                    string acct = null;
+                    foreach (string n in broker.AccountNames()) if (string.Equals(n, "Sim101", StringComparison.OrdinalIgnoreCase)) acct = n;
+                    if (acct == null) foreach (string n in broker.AccountNames()) if (SelfTestRunner.AccountAllowed(n)) { acct = n; break; }
+                    if (acct == null) { report("REFUSED  no Sim account found in NinjaTrader (connect Simulated Data Feed / Playback first)."); return false; }
+                    var runner = new SelfTestRunner(broker, broker.LastPrice, broker.OcoOf, report);
+                    return await runner.RunAsync(acct, refPx);
+                });
+            }
+            catch (Exception ex) { report("STOPPED  " + ex.GetType().Name + ": " + ex.Message); }
+            string summary = ok ? "RESULT: PASS" : "RESULT: FAIL (see above)";
+            report(summary);
+            try { lock (lines) File.WriteAllLines(file, lines.ToArray(), Encoding.UTF8); report("Report written to " + file); }
+            catch (Exception ex) { report("Could not write the report file: " + ex.Message); }
+            _msg.Text = summary + ". The Paytience link is off: click Save and apply to reconnect.";
+            _selfTest.IsEnabled = true;
         }
 
         void ShowStatus() { _status.Text = AnkhController.Instance.Status; }

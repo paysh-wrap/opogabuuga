@@ -11,7 +11,7 @@ Accounts stay **PAPER** in Paytience until phase A4 passes. This add-on does not
 |---|---|---|
 | `Core/` | Plain C#, no NinjaTrader references: JSON, contract mapping, `IBroker`, `CommandDispatcher`, `RelayClient`. Targets `net48` + `net8.0`, C# 7.3. | inside NT8 and in tests |
 | `NT8/` | `NtBroker.cs` (order layer on the NinjaScript Account API, DPAPI settings) and `AnkhReflectAddOn.cs` (AddOn entry, menu, settings window). | only inside NinjaTrader 8 |
-| `Tests/` | 41 tests with a `FakeBroker` (own tiny runner, no NuGet test packages). | here / CI |
+| `Tests/` | 47 tests with a `FakeBroker` (own tiny runner, no NuGet test packages). | here / CI |
 | `interop/` | The real Paytience backend + the real Python adapter against the C# Core. One command. | here / CI |
 | `NT8check/` | Compiles `NT8/*.cs` against hand-written stubs (syntax and typing only). | here |
 
@@ -29,6 +29,15 @@ dotnet build addon/AnkhReflect/NT8check               # compile check of the Nin
 3. Open the NinjaScript Editor (New -> NinjaScript Editor), right-click the editor -> **References...** -> add `System.Security` (needed for Windows DPAPI).
 4. Press **F5** (compile). Fix anything listed in "Verify inside NinjaTrader" below if the compiler complains; the layer was written without access to NinjaTrader.
 5. In the Control Center open **New -> AnkhReflect**.
+
+## A4 one-click test (Windows, Sim only)
+1. Run `powershell -ExecutionPolicy Bypass -File install.ps1` in this folder (copies `Core\*.cs` + `NT8\*.cs` into `Documents\NinjaTrader 8\bin\Custom\AddOns\AnkhReflect\`, backs up an older copy outside the compiled folder, safe to re-run).
+2. NinjaTrader: New -> NinjaScript Editor -> right-click -> References -> add `System.Security` (once) -> **F5**. Send any compile error text back.
+3. Connections: connect **Simulated Data Feed** or Playback (Sim101 and MNQ prices must exist).
+4. New -> **AnkhReflect** -> **Self-test (Sim101 only)**. It runs on Sim101 (or another `Sim*` account) and refuses any other name.
+5. Steps (MNQ front month, 1 micro): snapshot, market bracket (stop 40 / target 80 pts) with OCO check, stop moved to 30 pts, cancel_all keeps both protectives, flatten, far limit bracket + cancel entry, second bracket refused while a position exists, SellShort bracket, flatten.
+6. Each step shows PASS/FAIL in the window and in `Documents\NinjaTrader 8\AnkhReflect-selftest-<date>.txt`. Any FAIL stops the test and flattens the Sim account. Send that file back.
+7. The test switches the Paytience link off (so Paytience never sees test fills); click **Save and apply** afterwards to reconnect. No market data? Type a reference price in the window.
 
 ## Settings
 - **Server URL**: `wss://<your-domain>/api/ankh/ws` (`ws://` is accepted only for localhost).

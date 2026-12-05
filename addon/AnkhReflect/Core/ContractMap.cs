@@ -55,6 +55,23 @@ namespace AnkhReflect.Core
             return m.Groups[1].Value + Months[month - 1] + m.Groups[3].Value.Substring(1);
         }
 
+        /// <summary>Front quarterly contract (H M U Z) as a NinjaTrader name, e.g. "MNQ 12-26". Rolls 8 days before the third
+        /// Friday of the expiry month (approximation of the usual roll; the self-test only needs a liquid contract).</summary>
+        public static string FrontQuarterly(string root, DateTime utcNow)
+        {
+            int[] qm = { 3, 6, 9, 12 };
+            for (int y = utcNow.Year; y <= utcNow.Year + 1; y++)
+                foreach (int m in qm)
+                {
+                    var first = new DateTime(y, m, 1);
+                    int toFri = ((int)DayOfWeek.Friday - (int)first.DayOfWeek + 7) % 7;
+                    DateTime third = first.AddDays(toFri + 14);
+                    if (utcNow.Date < third.AddDays(-8))
+                        return string.Format(CultureInfo.InvariantCulture, "{0} {1:00}-{2:00}", root, m, y % 100);
+                }
+            throw new InvalidOperationException("unreachable");
+        }
+
         /// <summary>Root symbol: "MNQ 12-26" / "MNQZ6" -> "MNQ". Used for the snapshot's "symbol" field.</summary>
         public static string Root(string name)
         {

@@ -36,7 +36,7 @@ namespace AnkhReflect.Tests
 
         static async Task<int> Main(string[] args)
         {
-            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2(); RegisterSafety();
+            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2(); RegisterSafety(); RegisterSelfTest();
             foreach (var (name, fn) in Tests)
             {
                 try { await fn(); _pass++; Console.WriteLine("  ok    " + name); }
@@ -588,6 +588,62 @@ namespace AnkhReflect.Tests
                 await Until(() => rc.Connects >= 3 && rc.State == RelayState.Connected, 5000);
                 Eq(rc.FatalCode, 0);
                 cts.Cancel(); await run;
+            });
+        }
+
+        static void RegisterSelfTest()
+        {
+            T("selftest: only Sim accounts are allowed", () =>
+            {
+                True(SelfTestRunner.AccountAllowed("Sim101") && SelfTestRunner.AccountAllowed("sim102"));
+                foreach (string n in new[] { "LTP100K1", "LucidSim", "", null, "Live1", "1Sim101" }) True(!SelfTestRunner.AccountAllowed(n), n);
+            });
+            T("selftest: refuses a Lucid account and sends nothing", async () =>
+            {
+                var fb = new FakeBroker("LTP100K1");
+                var lines = new List<string>();
+                var r = new SelfTestRunner(fb, c => 20000m, null, lines.Add);
+                True(!await r.RunAsync("LTP100K1", null));
+                Eq(fb.PlaceCalls + fb.FlattenCalls + fb.CancelAllCalls + fb.ModifyCalls, 0);
+                True(lines.Any(l => l.StartsWith("REFUSED")));
+            });
+            T("selftest: passes every step against the FakeBroker", async () =>
+            {
+                var fb = new FakeBroker("Sim101");
+                var lines = new List<string>();
+                var r = new SelfTestRunner(fb, c => fb.LastPrice, (a, id) => "OCO-1", lines.Add, null, 0.25m, 2000);
+                bool ok = await r.RunAsync("Sim101", null);
+                True(ok, string.Join("\n", lines));
+                True(lines.Count(l => l.StartsWith("PASS")) >= 15 && lines.Last().StartsWith("ALL"), string.Join("\n", lines));
+                Eq(fb.NetPos("Sim101"), 0); Eq(fb.Orders("Sim101").Count, 0);
+                True(lines.Any(l => l.Contains("KEPT both protective")) && lines.Any(l => l.Contains("refused while a position")));
+            });
+            T("selftest: a failing step stops the run and flattens", async () =>
+            {
+                var fb = new FakeBroker("Sim101");
+                var lines = new List<string>();
+                var r = new SelfTestRunner(fb, c => fb.LastPrice, null, lines.Add, null, 0.25m, 500);
+                fb.FailNext = "boom"; // the first order command is rejected
+                bool ok = await r.RunAsync("Sim101", null);
+                True(!ok && lines.Any(l => l.StartsWith("STOPPED")) && lines.Any(l => l.StartsWith("Flattened")), string.Join("\n", lines));
+                Eq(fb.NetPos("Sim101"), 0); Eq(fb.Orders("Sim101").Count, 0);
+            });
+            T("selftest: no price and no reference price fails cleanly", async () =>
+            {
+                var fb = new FakeBroker("Sim101");
+                var lines = new List<string>();
+                True(!await new SelfTestRunner(fb, c => null, null, lines.Add).RunAsync("Sim101", null));
+                True(lines.Any(l => l.Contains("no market price")));
+                Eq(fb.PlaceCalls, 0);
+            });
+            T("contract: front quarterly roll", () =>
+            {
+                Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 12, 4)), "MNQ 12-26");  // third Friday is the 18th, roll on the 10th
+                Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 12, 12)), "MNQ 03-27");
+                Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 11, 20)), "MNQ 12-26");
+                Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 1, 5)), "MNQ 03-26");
+                Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 6, 10)), "MNQ 06-26");
+                Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 6, 12)), "MNQ 09-26");
             });
         }
 

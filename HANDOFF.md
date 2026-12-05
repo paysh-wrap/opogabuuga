@@ -754,3 +754,8 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - D195: the AnkhReflect option is locked behind the developer password (Connections → Developer options).
   - Only the argon2 hash is in the repo.
   - Full suite: 1824 backend and 187 frontend tests pass.
+
+### 2026-12-05 — AnkhReflect A4 one-click test (D194)
+- `addon/AnkhReflect/Core/SelfTest.cs`: Sim-only self-test (refuses non-"Sim" accounts, needs a flat account, MNQ front month, 1 micro, any FAIL → flatten). Button in the NT8 window; report → `Documents\NinjaTrader 8\AnkhReflect-selftest-<date>.txt`; Paytience link switched off during the test.
+- `addon/AnkhReflect/install.ps1`: copies Core+NT8 .cs into `bin\Custom\AddOns\AnkhReflect\` (old copy moved outside Custom). README "A4 one-click test".
+- Verified here: C# 47/47, interop 27/27, NT8check builds, make test 1824 passed (100% cov), frontend 187. NOT yet run in real NinjaTrader (needs Windows). TradingView webhook code untouched (36 webhook tests pass).

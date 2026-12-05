@@ -305,6 +305,28 @@ namespace NinjaTrader.NinjaScript.AddOns
             return l;
         }
 
+        // ---------- helpers for the self-test ----------
+        /// <summary>OCO id of a working order (null if unknown). VERIFY: Order.Oco</summary>
+        public string OcoOf(string account, string orderId)
+        {
+            Order o = FindLive(Find(account), orderId);
+            return o == null ? null : o.Oco;
+        }
+
+        /// <summary>Last traded price of an instrument, or null without market data. VERIFY: Instrument.MarketData.Last.Price
+        /// (needs a connected data feed; the self-test window also accepts a typed reference price).</summary>
+        public decimal? LastPrice(string contract)
+        {
+            try
+            {
+                Instrument inst = Instrument.GetInstrument(contract);
+                if (inst == null || inst.MarketData == null || inst.MarketData.Last == null) return null;
+                double p = inst.MarketData.Last.Price;
+                return p > 0 ? (decimal?)Math.Round((decimal)p, 4) : null;
+            }
+            catch (Exception) { return null; }
+        }
+
         public IReadOnlyList<FillEvent> SessionFills() { lock (_gate) return _fills.ToList(); }
 
         // ---------- writes ----------
