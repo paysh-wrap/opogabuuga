@@ -27,6 +27,7 @@ function mock(calls: string[]) {
     const m = init?.method ?? "GET";
     calls.push(`${m} ${u}${init?.body ? " " + String(init.body) : ""}`);
     const j = (o: unknown) => new Response(JSON.stringify(o));
+    if (u === "/api/dev/ankhreflect") return j({ unlocked: true }); // this suite drives the developer-only settings editor + version rollback
     if (u === "/api/dashboard") return j({ session: "2026-11-06", mode: "OFF", bias: {}, accounts: [
       { id: 1, label: "E1", stage: "EVAL", paper: true, armed: false, paused: null, balance: "25200", today_pnl: "0", open_pnl: "0", trades_today: 0,
         mll: "24000", to_mll: "1200", max_loss: "1500", kill_at: "100", idle_days: 3, idle_alert_days: 21, guard_on: false, eval_mode_on: true, day_lockin: true, day_net_r: "2.1", day_lockin_r: "2" }] });

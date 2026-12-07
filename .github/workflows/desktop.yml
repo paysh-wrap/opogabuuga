@@ -35,6 +35,9 @@ jobs:
         env:
           SERVER_URL: ${{ github.event.inputs.server_url }}
         run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -z "${SERVER_URL}" ]; then
+            echo "::error::server_url input is required to publish a client build — a blank URL bricks the app on launch."; exit 1
+          fi
           echo "{\"commit\": \"${GITHUB_SHA}\", \"built_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\", \"channel\": \"client\"}" > desktop/version.json
           echo "{\"server_url\": \"${SERVER_URL}\"}" > desktop/client.json
       - name: Package (engine-free client build)
@@ -49,6 +52,7 @@ jobs:
         with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}.zip" }
   release:
     needs: build
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

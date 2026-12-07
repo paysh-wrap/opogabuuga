@@ -6,6 +6,7 @@ import RuleMeters from "../components/RuleMeters";
 import FeedGuardSettings from "../components/FeedGuardSettings";
 import type { MeterAcct } from "../lib/insights";
 import { FastEvalPanel } from "../components/FastEvalPanel";
+import { useDeveloperQuery } from "../lib/developer";
 import { EvalModePanel, FirmAndSafety, ImpactTable, type PreviewResp, Versions, WhatIf } from "../components/RiskPanels";
 
 interface Settings {
@@ -32,6 +33,7 @@ const show = (v: unknown) => (typeof v === "object" ? JSON.stringify(v) : String
 
 export default function Risk() {
   usePageTitle("Risk");
+  const developer = useDeveloperQuery().data?.unlocked === true;  // fail closed: hide editor + version history in the client view
   const qc = useQueryClient();
   const [err, setErr] = useState("");
   const [livePhrase, setLivePhrase] = useState("");
@@ -168,6 +170,7 @@ export default function Risk() {
         )}
       </section>
 
+      {developer && (
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold text-gold">My settings · v{s.version}</h2>
         {!s.validation.ok && <p className="text-sm text-goldLight">{s.validation.errors.join(" · ")}</p>}
@@ -190,7 +193,8 @@ export default function Risk() {
         {impact?.preview && <><p className="mt-2 text-sm font-semibold text-gold">Impact Preview (not saved yet)</p><ImpactTable p={impact.preview} testid="risk-impact" /></>}
         {impact?.warnings.map((w) => <p key={w} className="text-xs text-goldLight">{w}</p>)}
       </section>
-      <Versions />
+      )}
+      {developer && <Versions />}
       <WhatIf settings={s.settings} />
       <FirmAndSafety />
     </div>
