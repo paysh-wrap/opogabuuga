@@ -37,3 +37,6 @@ docs/results/session18/**/*.pkl
 backups/
 .env.tmp
 backend/.coverage.*
+
+# superpowers SDD scratch (ledger, briefs, review packages)
+.superpowers/
