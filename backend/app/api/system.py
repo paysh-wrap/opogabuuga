@@ -35,3 +35,12 @@ def shutdown(request: Request, x_paytience_shutdown: str = Header(default="")) -
         )
     hook()
     return {"ok": True}
+
+
+@router.get("/mode")
+def mode(request: Request) -> dict[str, object]:
+    """Which tier this build runs as (design 2026-12-07). Read-only, unauthenticated, exposes no secret:
+    "full" = engine runs locally (owner master build); "client" = thin build that calls the owner's server.
+    `licensed` is True once a license public key is configured (activation enforcement lands in Plan 2)."""
+    st = request.app.state
+    return {"mode": st.mode, "licensed": bool(st.settings.license_public_key)}

@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     # server. Shown as the TradingView webhook base and is the (optional, D178) "public HTTPS URL" when no tunnel runs.
     public_url: str = ""
     tunnel_autostart: bool = False  # desktop app sets true: run ngrok (or the Cloudflare fallback) at start
+    # Code-protection tier (design 2026-12-07): "full" = engine runs locally (owner master build);
+    # "client" = thin build that gets decisions from the owner's server (customers). Enforcement lands in Plan 2.
+    mode: str = "full"
+    # Ed25519 public key (base64) the CLIENT build uses to verify license tokens. The matching PRIVATE key
+    # lives ONLY on the owner's server as PAYTIENCE_LICENSE_PRIVATE_KEY and is never shipped.
+    license_public_key: str = ""
 
 
 @lru_cache

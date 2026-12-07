@@ -672,6 +672,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
     app = FastAPI(title="Paytience", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
+    app.state.mode = settings.mode  # "full" (local engine) | "client" (decisions from owner server); design 2026-12-07
     app.state.live_flag = {"ok": False}  # D186: True only while the Live-Readiness Checklist passes
     from app.execution.adapters.ankhreflect import AnkhLink
 
