@@ -80,6 +80,47 @@ function RestartNotice() {
   );
 }
 
+/**
+ * A5 (forced update at login, owner request 2026-12-07): after a user authenticates, if the desktop build has a newer
+ * desktop-latest available, show a full-screen wall and let nothing else load until they install it. Reused by every
+ * authed route (App.tsx), so the wall is the first thing seen after login — "no using the app on an old version".
+ * Exemptions fall out for free: the owner's master build and dev builds never report `available`; a browser (non-desktop)
+ * build can't install, so it is not walled; and when an update is BLOCKED (open positions / armed / automation on) we let
+ * the user in to resolve it rather than trapping them — the normal UpdateBanner keeps nagging.
+ */
+export function UpdateGate({ children }: { children: JSX.Element }) {
+  const { q, check, install } = useUpdates();
+  const started = useRef(false);
+  const d = q.data;
+  useEffect(() => {
+    if (d && d.desktop && d.token_set && !d.last_check && !started.current) {
+      started.current = true;
+      check.mutate();
+    }
+  }, [d, check]);
+  const mustUpdate = !!d && d.desktop && d.last_check?.available === true && !d.blocked;
+  if (!mustUpdate) return children;
+  return (
+    <div data-testid="update-gate" role="alertdialog" aria-label="Update required"
+      className="mission flex min-h-screen items-center justify-center p-6">
+      <div className={`${box} max-w-xl`}>
+        <h1 className="text-xl font-bold text-gold">Update required</h1>
+        <p className="mt-2">A newer version of Paytience is required before you can continue
+          {d!.last_check?.commit ? <> (version <b className="font-mono text-gold">{d!.last_check.commit.slice(0, 7)}</b>)</> : null}.
+          Install it to use the app.</p>
+        <div className="mt-3">
+          <button className={btn} data-testid="update-gate-install" disabled={install.isPending || install.isSuccess}
+            onClick={() => install.mutate()}>
+            {install.isPending ? "Downloading…" : install.isSuccess ? "Restarting…" : "Install update"}
+          </button>
+          {install.error && <span className="ml-2">⚠ {(install.error as Error).message} — old version kept.</span>}
+        </div>
+        {install.isSuccess && <RestartNotice />}
+      </div>
+    </div>
+  );
+}
+
 /** D88: "Update available — Install now?" banner. Checks once on start (desktop app + token only). Never auto-installs. */
 export function UpdateBanner() {
   const { q, check, install, dismiss } = useUpdates();

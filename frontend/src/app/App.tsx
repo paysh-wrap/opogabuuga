@@ -6,6 +6,7 @@ import Layout from "../components/Layout";
 import Login from "../pages/Login";
 import { LiveProvider } from "./live";
 import { useDeveloperQuery } from "../lib/developer";
+import { UpdateGate } from "../components/UpdatePanel";
 
 // Pages load on demand (one small file each) instead of one 650 kB bundle; Login stays in the main bundle so the
 // first screen appears at once. The Suspense fallback lives in Layout, around the page area only.
@@ -48,7 +49,7 @@ function RequireAuth({ children }: { children: JSX.Element }) {
   if (me.isLoading) return <p className="p-6" role="status">Loading…</p>;
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
   if (me.error) return <p className="p-6" role="alert">Cannot reach the Paytience server: {String(me.error.message)}</p>;
-  return <LiveProvider>{children}</LiveProvider>;
+  return <LiveProvider><UpdateGate>{children}</UpdateGate></LiveProvider>;
 }
 
 export default function App() {
