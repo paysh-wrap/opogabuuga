@@ -74,6 +74,16 @@
 - [ ] Step 4: run → PASS.
 - [ ] Step 5: commit.
 
+### Task A5: Force update at login (no login unless on the required version)
+
+**Files:** Modify the login flow (`backend/app/api/routes.py` login route + `frontend/src/pages/Login.tsx`); Test `backend/tests/test_force_update.py`
+**Interfaces:** The server exposes a `min_client_version` (owner-set; from the `desktop-latest` build stamp or a config value). On login/activate, if the caller's build is older than `min_client_version`, the server refuses with a distinct `426 UPGRADE_REQUIRED` + message, and the Login screen shows "Update required" with the Update action instead of letting them in. The owner's master build (channel master) is exempt.
+
+- [ ] Step 1: failing tests — an out-of-date client build is refused at login with UPGRADE_REQUIRED; an up-to-date build logs in; a master build is exempt.
+- [ ] Step 2–5: implement, test, commit.
+
+**Note (dev password):** the developer password is the SAME as the AnkhReflect lock (Plan 1 already reuses `app/api/dev.py` `check_password`/`DEV_PASSWORD_HASH`). No separate dev password.
+
 ---
 
 ## Part B — Server license gate (secures Part A)
