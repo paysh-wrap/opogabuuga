@@ -95,7 +95,7 @@ def _license_issue(subject: str, tier: str, days: int | None) -> int:
         return 2
     now = SystemClock().now()
     key_id = secrets.token_hex(8)
-    expires = now + timedelta(days=days) if days else None
+    expires = now + timedelta(days=days) if days is not None else None
     token = sign_license(priv, LicensePayload(key_id, subject, tier, now, expires))
     with _engine() as engine, make_sessionmaker(engine)() as s:
         s.add(License(key_id=key_id, subject=subject, tier=tier, issued_at=now, expires_at=expires))
@@ -133,6 +133,8 @@ def _parse_issue_flags(rest: list[str]) -> tuple[str, int | None] | None:
         if rest[i] == "--tier" and i + 1 < len(rest):
             tier, i = rest[i + 1], i + 2
         elif rest[i] == "--days" and i + 1 < len(rest):
+            if not rest[i + 1].isdigit() or int(rest[i + 1]) < 1:
+                return None  # --days must be a positive integer
             days, i = int(rest[i + 1]), i + 2
         else:
             return None

@@ -78,3 +78,10 @@ def test_dev_hash_prints_argon2(capsys: pytest.CaptureFixture[str], monkeypatch:
     monkeypatch.setenv("PAYTIENCE_ADMIN_PASSWORD", "a-developer-password-123")
     assert main(["dev-hash"]) == 0
     assert _last_line(capsys).startswith("$argon2id$")
+
+
+def test_issue_rejects_bad_days(tmp_db: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    priv, _ = generate_keypair()
+    monkeypatch.setenv("PAYTIENCE_LICENSE_PRIVATE_KEY", priv)
+    assert main(["license-issue", "alice", "--days", "0"]) == 2
+    assert main(["license-issue", "alice", "--days", "notanumber"]) == 2
