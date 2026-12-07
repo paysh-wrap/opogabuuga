@@ -36,3 +36,14 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> Principal:
     if request.method not in ("GET", "HEAD", "OPTIONS") and not csrf_ok(sess, request.headers.get(CSRF_HEADER)):
         raise HTTPException(403, "CSRF token missing or invalid")
     return Principal(user, sess)
+
+
+def require_dev(request: Request) -> None:
+    """Gate a route behind the developer password (design 2026-12-07; reuses the AnkhReflect lock in app.api.dev).
+
+    The client sends the password in the X-Dev-Password header. Lazy import avoids a deps<->api.dev import cycle.
+    """
+    from app.api.dev import check_password  # lazy import avoids the deps<->api.dev cycle
+
+    if not check_password(request.headers.get("x-dev-password", "")):
+        raise HTTPException(403, "developer password required")
