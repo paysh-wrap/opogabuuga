@@ -84,6 +84,17 @@
 
 **Note (dev password):** the developer password is the SAME as the AnkhReflect lock (Plan 1 already reuses `app/api/dev.py` `check_password`/`DEV_PASSWORD_HASH`). No separate dev password.
 
+### Task A6: Client UI hides developer-only tabs (owner request 2026-12-07)
+
+**Files:** Modify `frontend/src/components/Layout.tsx` (+ route guards in the router); Test `frontend/src/components/Layout.test.tsx`
+**Interfaces:** In the **client** view, hide these nav tabs and block their routes: **Order Flow** (`/orderflow`), **Lab / self-learning** (`/lab`), **Journal & Logs** (`/journal`). In **developer mode** they are shown and work. "Developer mode" = the existing dev lock (`GET /api/dev/ankhreflect` → `unlocked`, same password as AnkhReflect; no separate flag). The engine keeps running server-side regardless — this is UI visibility only.
+
+- [ ] Step 1: failing test — when `/api/dev/ankhreflect` returns `{unlocked:false}`, the rendered nav has no Order Flow / Lab / Journal & Logs links; when `{unlocked:true}`, all appear.
+- [ ] Step 2: implement — Layout fetches the dev-unlock state and filters `NAV`; add route guards that redirect the three paths to `/dashboard` when locked.
+- [ ] Step 3: run vitest + tsc → green. Commit.
+
+**Note:** Hiding tabs is the visible layer only. A customer could still hit `/api/orderflow`, `/api/journal`, `/api/lab` directly — real restriction is **server-side authorization by tier**, which belongs in Part B (gate those routers for lesser-tier principals).
+
 ---
 
 ## Part B — Server license gate (secures Part A)

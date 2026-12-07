@@ -5,6 +5,7 @@ import SafetyBanners from "./SafetyBanners";
 import { UpdateBanner } from "./UpdatePanel";
 import MobileDock from "./MobileDock";
 import { BuildFooter, StaleUiBanner } from "./BuildGuard";
+import { useDeveloperQuery, visibleNav } from "../lib/developer";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard" },
@@ -26,6 +27,8 @@ const NAV = [
 ];
 
 export default function Layout() {
+  const developer = useDeveloperQuery().data?.unlocked === true;  // fail closed: client view until proven developer
+  const nav = visibleNav(NAV, developer);
   return (
     <div className="mission min-h-screen">
       <StaleUiBanner />
@@ -33,7 +36,7 @@ export default function Layout() {
       <Header />
       <nav aria-label="Main" className="border-b border-border bg-card/40 px-4">
         <ul className="nav-strip mx-auto flex max-w-6xl py-2 text-sm">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <li key={n.to} className="shrink-0 whitespace-nowrap">
               <NavLink to={n.to} className={({ isActive }) => (isActive ? "font-semibold text-gold" : "text-blue")}>
                 {n.label}

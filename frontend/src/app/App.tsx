@@ -5,6 +5,7 @@ import { api, ApiError } from "../lib/api";
 import Layout from "../components/Layout";
 import Login from "../pages/Login";
 import { LiveProvider } from "./live";
+import { useDeveloperQuery } from "../lib/developer";
 
 // Pages load on demand (one small file each) instead of one 650 kB bundle; Login stays in the main bundle so the
 // first screen appears at once. The Suspense fallback lives in Layout, around the page area only.
@@ -34,6 +35,13 @@ export function useMe() {
   });
 }
 
+/** Developer-only pages (Order Flow, Lab/self-learning, Journal & Logs): hidden in the client view (Plan 2 A6). */
+function RequireDev({ children }: { children: JSX.Element }) {
+  const q = useDeveloperQuery();
+  if (q.isLoading) return <p className="p-6" role="status">Loading…</p>;
+  return q.data?.unlocked === true ? children : <Navigate to="/dashboard" replace />;
+}
+
 function RequireAuth({ children }: { children: JSX.Element }) {
   const me = useMe();
   const loc = useLocation();
@@ -52,13 +60,13 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/today" element={<Today />} />
         <Route path="/signals" element={<Signals />} />
-        <Route path="/journal" element={<Journal />} />
+        <Route path="/journal" element={<RequireDev><Journal /></RequireDev>} />
         <Route path="/payouts" element={<Payouts />} />
         <Route path="/strategy" element={<Strategy />} />
         <Route path="/backtest" element={<Backtest />} />
         <Route path="/replay" element={<Replay />} />
-        <Route path="/orderflow" element={<OrderFlow />} />
-        <Route path="/lab" element={<LabPage />} />
+        <Route path="/orderflow" element={<RequireDev><OrderFlow /></RequireDev>} />
+        <Route path="/lab" element={<RequireDev><LabPage /></RequireDev>} />
         <Route path="/connections" element={<Connections />} />
         <Route path="/automation" element={<Automation />} />
         <Route path="/risk" element={<Risk />} />
