@@ -1,12 +1,17 @@
 name: Desktop app (Windows)
 on:
   push:
-    branches: [ccr-42644967-7tvu35, ccr-2354b05d-0csdc0, main]
+    branches: [ccr-42644967-7tvu35, ccr-2354b05d-0csdc0, ccr-b8332166-7u3hki, main]
     paths: [backend/**, frontend/**, desktop/**, config/**, .github/workflows/desktop.yml]
   workflow_dispatch:
     inputs:
+      build_type:
+        description: "full = owner/legacy app with the engine (default); client = engine-free thin client (needs server_url)"
+        type: choice
+        options: [full, client]
+        default: full
       server_url:
-        description: "Hosted Paytience server URL baked into the engine-free client build (client.json)"
+        description: "Hosted Paytience server URL baked into the engine-free client build (client.json). Required only for build_type=client."
         required: false
         default: ""
 permissions:
@@ -30,18 +35,27 @@ jobs:
         run: cd frontend && npm ci --no-audit --no-fund && npm run build
       - name: Install backend + PyInstaller
         run: python -m pip install --upgrade pip && python -m pip install ./backend pyinstaller
-      - name: Write version + client config (D88; Plan 2 engine-free client)
+      - name: Write version + config, choose spec (D88; Plan 2 build_type)
         shell: bash
         env:
+          BUILD_TYPE: ${{ github.event.inputs.build_type || 'full' }}
           SERVER_URL: ${{ github.event.inputs.server_url }}
         run: |
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -z "${SERVER_URL}" ]; then
-            echo "::error::server_url input is required to publish a client build — a blank URL bricks the app on launch."; exit 1
+          if [ "${BUILD_TYPE}" = "client" ]; then
+            if [ -z "${SERVER_URL}" ]; then
+              echo "::error::server_url is required for a client build — a blank URL bricks the app on launch."; exit 1
+            fi
+            echo "{\"commit\": \"${GITHUB_SHA}\", \"built_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\", \"channel\": \"client\"}" > desktop/version.json
+            echo "{\"server_url\": \"${SERVER_URL}\"}" > desktop/client.json
+            echo "SPEC=desktop/paytience_client.spec" >> "$GITHUB_ENV"
+          else
+            echo "{\"commit\": \"${GITHUB_SHA}\", \"built_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > desktop/version.json
+            echo "{\"server_url\": \"${SERVER_URL}\"}" > desktop/client.json
+            echo "SPEC=desktop/paytience.spec" >> "$GITHUB_ENV"
           fi
-          echo "{\"commit\": \"${GITHUB_SHA}\", \"built_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\", \"channel\": \"client\"}" > desktop/version.json
-          echo "{\"server_url\": \"${SERVER_URL}\"}" > desktop/client.json
-      - name: Package (engine-free client build)
-        run: pyinstaller --noconfirm --distpath dist --workpath work desktop/paytience_client.spec
+      - name: Package (${{ github.event.inputs.build_type || 'full' }} build)
+        run: pyinstaller --noconfirm --distpath dist --workpath work "$SPEC"
+        shell: bash
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         run: Compress-Archive -Path dist/Paytience -DestinationPath ${{ matrix.name }}.zip
@@ -52,7 +66,6 @@ jobs:
         with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}.zip" }
   release:
     needs: build
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
