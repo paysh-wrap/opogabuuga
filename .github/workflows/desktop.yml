@@ -4,6 +4,11 @@ on:
     branches: [ccr-42644967-7tvu35, ccr-2354b05d-0csdc0, main]
     paths: [backend/**, frontend/**, desktop/**, config/**, .github/workflows/desktop.yml]
   workflow_dispatch:
+    inputs:
+      server_url:
+        description: "Hosted Paytience server URL baked into the engine-free client build (client.json)"
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -25,12 +30,15 @@ jobs:
         run: cd frontend && npm ci --no-audit --no-fund && npm run build
       - name: Install backend + PyInstaller
         run: python -m pip install --upgrade pip && python -m pip install ./backend pyinstaller
-      - name: Write version file (D88)
+      - name: Write version + client config (D88; Plan 2 engine-free client)
         shell: bash
+        env:
+          SERVER_URL: ${{ github.event.inputs.server_url }}
         run: |
-          echo "{\"commit\": \"${GITHUB_SHA}\", \"built_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > desktop/version.json
-      - name: Package
-        run: pyinstaller --noconfirm --distpath dist --workpath work desktop/paytience.spec
+          echo "{\"commit\": \"${GITHUB_SHA}\", \"built_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\", \"channel\": \"client\"}" > desktop/version.json
+          echo "{\"server_url\": \"${SERVER_URL}\"}" > desktop/client.json
+      - name: Package (engine-free client build)
+        run: pyinstaller --noconfirm --distpath dist --workpath work desktop/paytience_client.spec
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         run: Compress-Archive -Path dist/Paytience -DestinationPath ${{ matrix.name }}.zip

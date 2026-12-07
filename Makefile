@@ -4,7 +4,7 @@ PY := .venv/bin/python
 TA_TAG := v0.7.1
 TA_COMMIT := 3e44faafa042daf953f6ec2422ae36bb1fd4f50f
 
-.PHONY: server-setup server-up server-update server-logs server-backup server-down help start install tradingagents vibetrading tradingr1 keys create-admin license-keypair license-list dev-hash migrate dev web test test-backend test-frontend lint typecheck e2e e2e-live build up down check
+.PHONY: server-setup server-up server-update server-logs server-backup server-down help start install tradingagents vibetrading tradingr1 keys create-admin desktop-master license-keypair license-list dev-hash migrate dev web test test-backend test-frontend lint typecheck e2e e2e-live build up down check
 
 help:
 	@grep -E '^[a-z-]+:.*?##' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -37,6 +37,11 @@ keys: ## Print a new master key + webhook secret (paste into .env)
 
 create-admin: ## Create the dashboard login (prompts for password; stored as Argon2 hash only)
 	cd backend && ../$(PY) -m app.cli create-admin PayDay
+
+desktop-master: ## Build the OWNER full build locally (engine inside; channel=master = never auto-updates). NEVER upload to desktop-latest.
+	cd frontend && npm run build
+	printf '{"commit": "%s", "built_at": "%s", "channel": "master"}\n' "$$(git rev-parse HEAD)" "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" > desktop/version.json
+	$(PY) -m PyInstaller --noconfirm --distpath dist --workpath work desktop/paytience.spec
 
 license-keypair: ## Generate a license signing keypair (store the PRIVATE key in the server env ONLY; never ship it)
 	cd backend && ../$(PY) -m app.cli license-keypair
