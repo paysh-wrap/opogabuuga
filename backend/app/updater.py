@@ -41,16 +41,20 @@ class UpdateError(Exception):
 class Version:
     commit: str
     built_at: str
+    channel: str = ""  # "master" = owner's full build; it must NEVER auto-update to the client (design §10b)
 
     def as_dict(self) -> dict[str, str]:
-        return asdict(self)
+        d = asdict(self)
+        if not self.channel:  # keep the public build/version payload unchanged for normal builds
+            d.pop("channel")
+        return d
 
 
 def load_version(path: str | Path | None = None) -> Version:
     p = Path(path or os.environ.get("PAYTIENCE_VERSION_FILE", "") or "/nonexistent")
     try:
         d = json.loads(p.read_text(encoding="utf-8"))
-        return Version(str(d.get("commit") or "dev"), str(d.get("built_at") or ""))
+        return Version(str(d.get("commit") or "dev"), str(d.get("built_at") or ""), str(d.get("channel") or ""))
     except (OSError, ValueError):
         return Version("dev", "")
 
@@ -71,7 +75,13 @@ def _ts(s: str) -> datetime | None:
 
 
 def is_newer(current: Version, commit: str | None, published: str) -> bool:
-    """Commits can't be ordered, so: different commit AND release built after this build. Dev builds never update."""
+    """Commits can't be ordered, so: different commit AND release built after this build. Dev builds never update.
+
+    The owner's master build (channel "master") never auto-updates: desktop-latest is the engine-free client, and
+    pulling it would strip the owner's own engine (design §10b). Master updates are done by hand off-channel.
+    """
+    if current.channel == "master":
+        return False
     if not commit or current.commit in ("", "dev"):
         return False
     a, b = current.commit.lower(), commit.lower()
