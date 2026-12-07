@@ -14,3 +14,5 @@ Baseline: 17 auth tests pass; 1829 tests total; venv at .venv (core deps only, n
 
 ## Tasks
 Task 1: complete (commit d69b5ec, tests 4/4, ruff+mypy clean)
+Task 2: complete (commit f9a8c2f, tests 6/6, ruff+mypy clean)
+CAVEAT: installed ruff is newer than the repo was linted with (pyproject pins only ruff>=0.6); `ruff check app tests` shows ~145 pre-existing findings and `ruff format --check` wants 28 pre-existing files reformatted — version drift, NOT this work. There is no lint/test CI (only .github/workflows/desktop.yml). Gate used here: each CHANGED file passes `ruff check`, `ruff format --check`, and `mypy` individually. Do not reformat untouched files.

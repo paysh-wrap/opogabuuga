@@ -37,6 +37,23 @@ class AuthSession(_Row, Base):
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class License(_Row, Base):
+    """Per-user license issued by the owner (design 2026-12-07, §8.2). The token itself is Ed25519-signed and
+    lives only with the customer; this row is the server's record of it, so it can be revoked and (Plan 2) bound
+    to one active session. tier: "master" | "lesser"."""
+
+    __tablename__ = "licenses"
+    key_id: Mapped[str] = mapped_column(String(32), unique=True)
+    subject: Mapped[str] = mapped_column(String(64))
+    tier: Mapped[str] = mapped_column(String(8))
+    issued_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    active_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # Plan 2: single-session binding
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
 # ---------- accounts / profiles ----------
 class Account(_Row, Base):
     __tablename__ = "accounts"
