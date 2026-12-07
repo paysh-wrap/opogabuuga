@@ -4,7 +4,7 @@ PY := .venv/bin/python
 TA_TAG := v0.7.1
 TA_COMMIT := 3e44faafa042daf953f6ec2422ae36bb1fd4f50f
 
-.PHONY: server-setup server-up server-update server-logs server-backup server-down help start install tradingagents vibetrading tradingr1 keys create-admin migrate dev web test test-backend test-frontend lint typecheck e2e e2e-live build up down check
+.PHONY: server-setup server-up server-update server-logs server-backup server-down help start install tradingagents vibetrading tradingr1 keys create-admin license-keypair license-list dev-hash migrate dev web test test-backend test-frontend lint typecheck e2e e2e-live build up down check
 
 help:
 	@grep -E '^[a-z-]+:.*?##' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -37,6 +37,15 @@ keys: ## Print a new master key + webhook secret (paste into .env)
 
 create-admin: ## Create the dashboard login (prompts for password; stored as Argon2 hash only)
 	cd backend && ../$(PY) -m app.cli create-admin PayDay
+
+license-keypair: ## Generate a license signing keypair (store the PRIVATE key in the server env ONLY; never ship it)
+	cd backend && ../$(PY) -m app.cli license-keypair
+
+license-list: ## List issued licenses (key_id, subject, tier, expiry, revoked)
+	cd backend && ../$(PY) -m app.cli license-list
+
+dev-hash: ## Print an argon2 hash of a developer password to paste into app/api/dev.py DEV_PASSWORD_HASH
+	cd backend && ../$(PY) -m app.cli dev-hash
 
 migrate: ## Apply database migrations
 	mkdir -p data && cd backend && ../$(PY) -m alembic upgrade head
