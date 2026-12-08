@@ -56,7 +56,8 @@ test("broker and feed edge cases", () => {
   expect(state(ctFail, "broker")).toBe("fail");
   // D194 AnkhReflect: saved → unknown (live link shown on the Live page); saved together with CrossTrade → fail
   const ar = buildChecklist({ conns: conns([c("ankhreflect", "saved")]) });
-  expect(state(ar, "broker")).toBe("unknown");
+  expect(state(ar, "broker")).toBe("fail"); // D203: saved but add-on not connected
+  expect(state(buildChecklist({ conns: conns([c("ankhreflect", "connected")]) }), "broker")).toBe("ok");
   const both = buildChecklist({ conns: conns([c("ankhreflect", "saved"), c("crosstrade", "connected")]) });
   expect(state(both, "broker")).toBe("fail");
   expect(isMandatoryConnection("ankhreflect")).toBe(true);

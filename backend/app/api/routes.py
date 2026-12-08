@@ -162,13 +162,16 @@ async def list_connections(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     st = request.app.state
-    views = conn.list_views(db, st.clock, await _extras(request))
+    views = [_ankh_live(v, st) for v in conn.list_views(db, st.clock, await _extras(request))]
+    # D203: the broker-route status stays visible on the checklist even while the bridge cards are hidden (no secrets)
+    bridges = {v["id"]: {"status": v["status"], "detail": v.get("detail", "")} for v in views
+               if v["id"] in ("ankhreflect", "crosstrade")}
     if not ankh_unlocked(db):  # D195/D198: broker bridge options hidden until the developer password is entered
         views = [v for v in views if v["id"] not in DEV_ONLY]
-    views = [_ankh_live(v, st) for v in views]
     required = [v for v in views if v["required"]]
     return {
         "connections": views,
+        "bridges": bridges,
         "indicators": conn.indicator_views(db, st.clock) if ankh_unlocked(db) else [],  # D199: Pine sources = dev only
         "summary": {
             "connected": sum(v["status"] in ("connected", "saved") for v in views),

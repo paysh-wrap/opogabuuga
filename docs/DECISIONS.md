@@ -1268,3 +1268,6 @@ Unlock gives the tab a random token (sessionStorage, X-Dev-Token header); the se
 
 ## D202 (user 2026-12-08): edit a real account's Tradovate account + delete an account (Automation page)
 Edit: real accounts only, disarmed, no open trade, id unique. Delete: disarmed, no open trade, refused when the account has trade/order/payout history (records never lost).
+
+## D203 (user 2026-12-08): checklist broker route reads the live AnkhReflect add-on state
+Connected add-on = OK; saved but not connected = FAIL with the reason. /api/connections returns bridges{} status even while dev cards are hidden.

@@ -99,6 +99,7 @@ export interface Indicator {
 
 export interface ConnectionsResponse {
   connections: Connection[];
+  bridges?: Record<string, { status: string; detail: string }>; // D203
   indicators: Indicator[];
   summary: { connected: number; total: number; required_ready: boolean };
   webhook_path: string;

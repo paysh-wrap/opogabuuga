@@ -53,14 +53,15 @@ const NO_DATA = "unknown — not available from the API right now";
 function broker(conns?: ConnectionsResponse): CheckItem {
   const label = "Broker order route (Tradovate via CrossTrade or AnkhReflect)";
   if (!conns) return { id: "broker", label, state: "unknown", detail: NO_DATA };
-  const ct = conns.connections.find((c) => c.id === "crosstrade");
-  const ar = conns.connections.find((c) => c.id === "ankhreflect");
+  const ct = conns.bridges?.crosstrade ?? conns.connections.find((c) => c.id === "crosstrade");
+  const ar = conns.bridges?.ankhreflect ?? conns.connections.find((c) => c.id === "ankhreflect");
   const tv = conns.connections.find((c) => c.id === "tradovate");
   const arSaved = ar?.status === "saved" || ar?.status === "connected";
   const ctSaved = ct?.status === "saved" || ct?.status === "connected" || ct?.status === "failed";
   // D194: exactly one bridge may be saved; AnkhReflect's live link state is shown on the Live page
   if (arSaved && ctSaved) return { id: "broker", label, state: "fail", detail: "Both CrossTrade and AnkhReflect are saved — remove one" };
-  if (arSaved) return { id: "broker", label, state: "unknown", detail: "unknown — AnkhReflect secret saved; add-on connection shows on the Live page" };
+  if (ar?.status === "connected") return { id: "broker", label, state: "ok", detail: ar.detail || "AnkhReflect add-on connected" };
+  if (arSaved) return { id: "broker", label, state: "fail", detail: ar?.detail || "AnkhReflect saved · add-on NOT connected — open NinjaTrader with the add-on running" };
   if (ct?.status === "connected") return { id: "broker", label, state: "ok", detail: ct.detail || "CrossTrade key tested OK" };
   if (ct?.status === "failed") return { id: "broker", label, state: "fail", detail: ct.detail || "CrossTrade test failed" };
   if (tv && (tv.status === "saved" || tv.status === "connected"))
