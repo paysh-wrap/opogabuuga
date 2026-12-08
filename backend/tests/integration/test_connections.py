@@ -24,12 +24,12 @@ def test_lists_every_service_with_links(authed, mock_http):
         "fincept",
         "openbb",
         "forexfactory",
-        "crosstrade",
         "discord",
         "tunnel",
         "alpha_vantage",
         "fred",
     } <= ids
+    assert "crosstrade" not in ids and "ankhreflect" not in ids  # D198: developer mode only
     assert all(c["links"] and c["links"][0]["url"].startswith("https://") for c in body["connections"])
     ta = _get(authed, "tradingagents")
     assert any("github.com/TauricResearch/TradingAgents" in lk["url"] for lk in ta["links"])
@@ -185,8 +185,27 @@ def test_master_key_missing_is_loud(authed, mock_http):
     assert r.status_code == 503 and "make keys" in r.json()["detail"]
 
 
+def _dev_unlock(authed) -> None:
+    from app.api.dev import UNLOCK_KEY
+    from app.automation import state as stt
+
+    st = authed.app.state
+    with st.sessionmaker() as s:
+        stt.set_setting(s, UNLOCK_KEY, True, st.clock.now())
+        s.commit()
+
+
+def test_crosstrade_is_developer_mode_only(authed, mock_http):
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
+    r = authed.put("/api/connections/crosstrade", json={"values": {"token": "good-key-12345"}})
+    assert r.status_code == 403  # locked: cannot save
+    _dev_unlock(authed)
+    assert any(c["id"] == "crosstrade" for c in authed.get("/api/connections").json()["connections"])
+
+
 def test_crosstrade_key_test(authed, mock_http):
     mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
+    _dev_unlock(authed)
     mock_http["https://app.crosstrade.io/v1/api/tv/status"] = lambda r: (
         httpx.Response(200, json={"success": True})
         if r.headers["authorization"] == "Bearer good-key-12345"

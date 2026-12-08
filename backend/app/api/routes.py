@@ -19,6 +19,7 @@ from app.connections.registry import LLM_PROVIDERS, get_provider
 from app.crypto import MasterKeyMissing, Vault
 
 router = APIRouter(prefix="/api")
+DEV_ONLY = frozenset({"ankhreflect", "crosstrade"})  # D198: broker bridge cards = developer mode only
 
 
 @router.get("/health")
@@ -157,8 +158,8 @@ async def list_connections(
 ) -> dict[str, Any]:
     st = request.app.state
     views = conn.list_views(db, st.clock, await _extras(request))
-    if not ankh_unlocked(db):  # D195: AnkhReflect option hidden until the developer password is entered
-        views = [v for v in views if v["id"] != "ankhreflect"]
+    if not ankh_unlocked(db):  # D195/D198: broker bridge options hidden until the developer password is entered
+        views = [v for v in views if v["id"] not in DEV_ONLY]
     views = [_ankh_live(v, st) for v in views]
     required = [v for v in views if v["required"]]
     return {
@@ -211,8 +212,8 @@ async def save_connection(
         get_provider(pid)
     except KeyError as e:
         raise HTTPException(404, "unknown connection") from e
-    if pid == "ankhreflect" and not ankh_unlocked(db):
-        raise HTTPException(403, "AnkhReflect is locked — enter the developer password first")
+    if pid in DEV_ONLY and not ankh_unlocked(db):
+        raise HTTPException(403, "this connection is locked — enter the developer password first")
     try:
         await conn.save_and_test(db, _vault(request), st.clock, st.http, st.ta, pid, body.values, p.user.username)
     except ValueError as e:

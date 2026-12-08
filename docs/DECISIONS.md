@@ -1247,3 +1247,6 @@ refused (an accepted hedge FAILS the test), cancel_all keeps stops, flatten, sho
 Only NinjaTrader Sim*/Playback101 accounts (refused before anything is sent); one run at a time; audited.
 The Connections AnkhReflect card now shows the add-on's live state (connected + accounts / NOT connected) instead of "Saved".
 
+
+## D198 (user 2026-12-07): CrossTrade card = developer mode only
+The CrossTrade connection card is hidden and saving it is refused (403) until the developer password unlocks developer options, same as AnkhReflect (routes.DEV_ONLY). An already saved bridge keeps working (never cut a live safety path by a UI lock).
