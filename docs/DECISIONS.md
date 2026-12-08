@@ -1275,3 +1275,21 @@ Connected add-on = OK; saved but not connected = FAIL with the reason. /api/conn
 ## D209 (user 2026-12-08): direct Tradovate API card hidden (developer-only); AnkhReflect is the route. Held for the next release with the client-mode work.
 
 ## D210 (user 2026-12-08): paper accounts deletable with history (rows copied into the audit log first; real accounts with history still refused); dashboard totals count armed accounts only.
+
+## D211 (final mission 2026-12-08, code review #1/#8): AnkhReflect entry fills that arrive BEFORE the bracket reply are booked as the bracket's ENTRY
+The add-on replies to a market place_bracket only after the fill + protective submit, so the execution frame came first and was classified EXTERNAL (no BE/trail/profit lock, P&L 0, strategy exits saw an unfilled entry). The adapter now maps the deterministic order names AR-<clOrdId>-E|S|T before sending, and the controller drains live fills inside its lock. Tests: test_ankhreflect_adapter (race), full suite. Needs a desktop release to reach the owner's PC.
+
+## D212 (code review #2, #12): stale live P&L fails closed; live pumps never die silently
+Live P&L older than 30 s (server monotonic clock; add-on pushes every 5 s) = no P&L → existing NO_LIVE_PNL pause (entries blocked, never auto-resumes). The fill / P&L pumps catch any exception, log it and reopen the stream.
+
+## D213 (code review #3, #4): partial fills accumulate; an unverified close keeps the loss streak
+Entry/exit prices are quantity-weighted averages; a leg closes only when every contract is out; OPENED once; the flatten path counts contracts already taken by a partial TP/stop; snapshots carry the counters. A close without an exit fill (P&L unknown) is neither a win nor a loss (it used to reset the 2-loss day stop).
+
+## D214 (security audit #5, #8, #11): add-on MaxQty 100 (largest Lucid cap); pre-auth force-install needs the app header + same-host Origin; desktop setup asks 12+ char passwords
+Refuted: audit #7 (uvicorn 0.54 already trusts X-Forwarded-For from 127.0.0.1 by default). Not changed (owner decision): 0.0.0.0 bind (kept for the phone app on Wi-Fi/Tailscale), update signing + separate release repo/token, master key in the OS keychain.
+
+## D215 (noise + speed audit): identical unread alerts collapse into one row per UTC day (re-sent at most every 10 min); bell counts warn + error only; "No live P&L" once per outage; invalid level "warning" → "warn"; YAML parse cached on the exact text (deep copy per caller): /api/strategies 443 → 19 ms
+Kept (safety-required): modify_stop 1 s verify wait, add-on 6 s flatten budget, 3 s market-bracket cap, 8 s command timeout.
+
+## D216 (research 2026-12-08): no win-rate / pass-rate change ships
+W4 regime skips reverse between pick and judge or cut profit (permutation p 0.56). W2/W3/W5 need the 1-minute MNQ.v.0 / MGC.v.0 cache (gone; Databento locked) — the pre-registered study is in docs/results/final_mission/winrate/RESULTS.md.

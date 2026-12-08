@@ -11,11 +11,11 @@ Owner go-ahead 2026-12-08 ("1-9 start with all your might"). Live trading untouc
 Clones (read-only, untrusted): scratchpad/tools/{hyperframes,gstack,scroll-craft,playwright-mcp}.
 
 ## Agents launched
-- Step 5 security + copy-protection audit (general-purpose) → security/RESULTS.md — running
-- Step 5 money-path code review, gstack review method (general-purpose) → code_review/RESULTS.md — running
+- Step 5 security + copy-protection audit (general-purpose) → security/RESULTS.md — DONE
+- Step 5 money-path code review, gstack review method (general-purpose) → code_review/RESULTS.md — DONE
 - Step 2 win/pass research W2–W5 (statistician) → winrate/RESULTS.md — DONE
-- Steps 6–7 speed + notification noise (general-purpose) → speed_noise/RESULTS.md — running
-- Step 8 UI audit with Playwright screenshots (general-purpose) → ui/RESULTS.md — running
+- Steps 6–7 speed + notification noise (general-purpose) → speed_noise/RESULTS.md — DONE
+- Step 8 UI audit with Playwright screenshots (general-purpose) → ui/RESULTS.md + ui/shots — DONE
 - Step 9 business model + pitch list + compliance (investment-researcher) → business/RESULTS.md — DONE
 
 ## Step 2 result — nothing qualifies to SHIP
@@ -31,3 +31,26 @@ Clones (read-only, untrusted): scratchpad/tools/{hyperframes,gstack,scroll-craft
 - Pricing proposal: Starter 1 acct $79/mo · Pro 3 accts $149/mo · Team 5 accts $219/mo; setup $149; annual = 10 months.
 - Blocking before any sale: lawyer on CFTC/NFA CTA status (Rule 4.14(a)(9) may not cover central signal fan-out),
   hypothetical-performance disclaimers (CFTC 4.41 / NFA 2-29), Lucid written OK, ToS + risk disclosure.
+
+## Steps 5–7 fixes built (branch only, NOT released) — D211–D215
+| Finding | Fix | Commit |
+|---|---|---|
+| Review #1 HIGH: Ankh entry fill before reply → EXTERNAL | pre-map AR-<cl>-E/S/T + drain inside lock | 89fb1a2 |
+| Review #2 HIGH: frozen live P&L | > 30 s old = no P&L → NO_LIVE_PNL pause | 908376c |
+| Review #3: partial fills close whole trade | qty-weighted fills, close when all out | 75b153c |
+| Review #4: unverified close counted as win | streak unchanged | 75b153c |
+| Review #12: pump dies silently | catch + log + reopen | 75b153c |
+| Audit #5: add-on qty ≤ 1000 | MaxQty 100 (+ zip rebuilt) | 89fb1a2 |
+| Audit #8: pre-auth force-install CSRF | app header + same-host Origin | 89fb1a2 |
+| Audit #11: 8-char setup password crash | 12 chars | 89fb1a2 |
+| Noise: 648 unread | dedup per day, bell = warn+error, No-P&L once | 908376c |
+| Speed: /api/strategies 443 ms | YAML parse cache → 19 ms | 908376c |
+Tests after each: backend 1890 → 1900 passed, frontend 202 passed, tsc clean, add-on 51/51 + NT8check build.
+
+## Open (owner decision or later work)
+- Review #5 leg-B failure flattens the whole account; #6 periodic reconcile; #7 verify the stop exists after a market
+  ack; #9 Ankh fills carry no fee (P&L overstated by commission; broker NetLiq kill switch unaffected); #10, #11.
+- Audit #1/#2 (copy protection + update integrity): separate release repo with no source token, Ed25519-signed
+  update zips (needs a CI secret from the owner), thin client for customers (security/RESULTS.md §B).
+- Audit #4 LAN bind (phone app depends on it), #6 master key → OS keychain (needs a migration), #9 dev hash in builds.
+- Step 3 Part B (multi-week), Step 8 UI upgrade (ui/RESULTS.md plan), Hyperframes demo video, W3/W5 data.
