@@ -85,17 +85,32 @@ def ensure_env() -> None:
 
 def restrict_env_acl(env_file: Path, run=subprocess.run, is_windows: bool | None = None) -> bool:
     """Audit #6 (minimum): on Windows only, restrict paytience-data/.env to the current user (icacls). Best effort:
-    any failure is logged and ignored, startup never fails. Non-Windows does nothing. The key is not moved or re-read."""
+    any failure is logged and ignored, startup never fails. Non-Windows does nothing. The key is not moved or re-read.
+    Two steps so a failed grant can never leave the file unreadable: grant the user first; only if that worked remove
+    the inherited entries; then check the file still reads, else reset its permissions to the inherited defaults."""
     if not (WIN if is_windows is None else is_windows):
         return False
     try:
         user = os.environ.get("USERNAME", "")
         if not user:
             return False
-        r = run(["icacls", str(env_file), "/inheritance:r", "/grant:r", f"{user}:F"],
-                capture_output=True, text=True, check=False, timeout=15)
-        if r.returncode:
-            print(f"  note: could not restrict .env permissions (icacls exit {r.returncode}); continuing")
+        dom = os.environ.get("USERDOMAIN", "")
+        who = f"{dom}\\{user}" if dom else user
+
+        def icacls(*args: str) -> int:
+            return run(["icacls", str(env_file), *args], capture_output=True, text=True, check=False, timeout=15).returncode
+
+        if icacls("/grant:r", f"{who}:F"):
+            print("  note: could not restrict .env permissions (grant failed); continuing")
+            return False
+        if icacls("/inheritance:r"):
+            print("  note: could not restrict .env permissions (inheritance kept); continuing")
+            return False
+        try:
+            env_file.read_bytes()
+        except OSError:
+            icacls("/reset")  # never leave the app unable to read its own key
+            print("  note: .env permissions reset (the file was not readable after restricting); continuing")
             return False
         return True
     except Exception as e:  # noqa: BLE001 - never block startup

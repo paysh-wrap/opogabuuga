@@ -43,16 +43,45 @@ def test_acl_noop_off_windows(launcher):
     assert calls == []
 
 
-def test_acl_windows_calls_icacls(launcher, monkeypatch):
+def test_acl_windows_grants_first_then_removes_inheritance(launcher, monkeypatch, tmp_path):
     monkeypatch.setenv("USERNAME", "bob")
+    monkeypatch.setenv("USERDOMAIN", "PC")
+    env = tmp_path / ".env"
+    env.write_text("K=1")
     calls = []
 
     def run(cmd, **k):
         calls.append(cmd)
         return SimpleNamespace(returncode=0)
 
-    assert launcher.restrict_env_acl(Path("a/.env"), run=run, is_windows=True) is True
-    assert calls[0][0] == "icacls" and "bob:F" in calls[0]
+    assert launcher.restrict_env_acl(env, run=run, is_windows=True) is True
+    assert [c[2:] for c in calls] == [["/grant:r", "PC\\bob:F"], ["/inheritance:r"]]
+    assert all(c[:2] == ["icacls", str(env)] for c in calls)
+
+
+def test_acl_failed_grant_keeps_inheritance(launcher, monkeypatch, tmp_path):
+    monkeypatch.setenv("USERNAME", "bob")
+    calls = []
+
+    def run(cmd, **k):
+        calls.append(cmd)
+        return SimpleNamespace(returncode=1332)  # no mapping between account names and security IDs
+
+    assert launcher.restrict_env_acl(tmp_path / ".env", run=run, is_windows=True) is False
+    assert len(calls) == 1 and calls[0][2] == "/grant:r"
+
+
+def test_acl_unreadable_after_restrict_is_reset(launcher, monkeypatch, tmp_path):
+    monkeypatch.setenv("USERNAME", "bob")
+    calls = []
+
+    def run(cmd, **k):
+        calls.append(cmd[2])
+        return SimpleNamespace(returncode=0)
+
+    missing = tmp_path / "gone" / ".env"  # read fails like an ACL that locked the user out
+    assert launcher.restrict_env_acl(missing, run=run, is_windows=True) is False
+    assert calls == ["/grant:r", "/inheritance:r", "/reset"]
 
 
 def test_acl_failures_never_raise(launcher, monkeypatch):
