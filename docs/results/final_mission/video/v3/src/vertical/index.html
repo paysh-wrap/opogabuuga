@@ -1,0 +1,1314 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Paytience 3D v3</title><style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#030817}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Inter,Arial,sans-serif;color:#93C5FD}
+.mono{font-family:"JetBrains Mono","IBM Plex Mono",monospace}
+#void{position:absolute;inset:0;background:radial-gradient(ellipse 70% 55% at 50% 50%,#0a1636 0%,#040a1c 60%,#010409 100%)}
+#faces{position:absolute;inset:0;perspective:2400px;perspective-origin:50% 50%}
+.face{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;visibility:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  -webkit-mask-size:100% 100%;mask-size:100% 100%}
+#faceA{visibility:visible}
+.fbg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 42%,#0d1d42 0%,#081331 45%,#040a1c 78%,#02060f 100%)}
+.sky{position:absolute;left:0;top:0;width:1080px;height:1920px}
+.stage{position:absolute;inset:0;perspective:1200px;perspective-origin:50% 50%}
+.world,.w{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.world{left:50%;top:50%}
+.fedge{position:absolute;inset:0;border-radius:inherit;border:2px solid rgba(242,210,122,.9);opacity:0;pointer-events:none;
+  box-shadow:inset 0 0 60px rgba(212,175,55,.28),inset 0 0 0 1px rgba(255,244,214,.25)}
+.fshade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(1,4,12,.0),rgba(1,4,12,.85));opacity:0;pointer-events:none}
+#glass{position:absolute;left:0;top:0;width:1080px;height:1920px;border-radius:44px;visibility:hidden;overflow:hidden;
+  border:2px solid rgba(242,210,122,.85);
+  background:linear-gradient(135deg,rgba(191,219,254,.16),rgba(147,197,253,.05) 38%,rgba(212,175,55,.04) 62%,rgba(242,210,122,.14));
+  box-shadow:inset 0 0 140px rgba(147,197,253,.16),inset 0 0 0 10px rgba(147,197,253,.05),0 0 90px rgba(212,175,55,.35)}
+#glass .gsw{position:absolute;top:-20%;height:140%;width:30%;left:0;
+  background:linear-gradient(90deg,rgba(242,210,122,0),rgba(255,244,214,.28) 45%,rgba(242,210,122,.10) 60%,rgba(242,210,122,0));transform:skewX(-18deg)}
+#glass .grim{position:absolute;inset:26px;border-radius:30px;border:1px solid rgba(191,219,254,.25)}
+#iris{position:absolute;border-radius:50%;visibility:hidden;border:4px solid #F2D27A;
+  box-shadow:0 0 40px rgba(212,175,55,.75),0 0 120px rgba(212,175,55,.35),inset 0 0 40px rgba(212,175,55,.45)}
+#fx{position:absolute;left:0;top:0;width:1080px;height:1920px;pointer-events:none}
+.ico [pathLength]{stroke-dasharray:1 1.05;stroke-dashoffset:var(--d,0)}
+.hl,.body,.small{perspective:1100px}
+.wd{transform-origin:50% 90%}
+.lk-word{perspective:1400px}
+.lk-word .lt{transform-origin:50% 60%}
+.odo{display:inline-block;white-space:nowrap}
+.dg{display:inline-block;position:relative;width:.6em;height:1.12em;overflow:hidden;vertical-align:-.2em;perspective:5em}
+.drum{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:preserve-3d}
+.df{position:absolute;left:0;top:0;width:100%;height:1.12em;line-height:1.12em;text-align:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.cm{display:inline-block;overflow:hidden;vertical-align:bottom}
+.set{visibility:hidden}
+#s1{visibility:visible} #s1core{opacity:.45} #lk1 .lk-kick{opacity:.6}
+.pnl{position:absolute;opacity:0}
+.vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(2,6,15,0) 55%,rgba(2,6,15,.55) 100%)}
+.hud{position:absolute;inset:0}
+/* glass (tokens from frontend/src/motion/hyperframes.css; backdrop blur replaced by denser fill for video) */
+.glass{border-radius:24px;border:1px solid rgba(147,197,253,.20);
+  background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,0) 38%),linear-gradient(160deg,rgba(23,36,74,.90),rgba(11,19,42,.86));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -30px 60px rgba(2,6,18,.25)}
+.glass::before{content:"";position:absolute;left:28px;right:28px;top:-1px;height:1px;background:linear-gradient(90deg,rgba(212,175,55,0),#D4AF37,rgba(212,175,55,0))}
+.lit{position:absolute;inset:-1px;border-radius:inherit;border:2px solid rgba(212,175,55,.85);opacity:0;
+  box-shadow:0 0 46px rgba(212,175,55,.30),inset 0 0 34px rgba(212,175,55,.10)}
+.lit.on{opacity:1}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.dot.red{background:#EF4444;box-shadow:0 0 8px rgba(239,68,68,.7)}
+.dot.green{background:#22C55E;box-shadow:0 0 8px rgba(34,197,94,.7)}
+.idx{font-size:22px;letter-spacing:.18em;color:#93C5FD}
+/* lockup */
+.lockup{position:absolute;left:0;width:1080px;text-align:center}
+.lk-back{position:absolute;left:50%;top:50%;width:1100px;height:640px;transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse at center,rgba(3,8,23,.72) 0%,rgba(3,8,23,.35) 45%,rgba(3,8,23,0) 70%);opacity:0}
+.lk-kick{position:relative;color:#93C5FD;letter-spacing:.34em;font-weight:700;line-height:1.5;opacity:0}
+.lk-word{position:relative;color:#F2D27A;font-weight:700;letter-spacing:-.01em;line-height:1.08;margin-top:18px;
+  text-shadow:0 0 50px rgba(212,175,55,.35),0 0 2px rgba(242,210,122,.5)}
+.lk-word .lt{display:inline-block;opacity:0}
+.lk-rule{position:relative;margin:26px auto 0;width:380px;height:3px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(212,175,55,.1),#D4AF37 30%,#F2D27A 50%,#D4AF37 70%,rgba(212,175,55,.1));transform-origin:50% 50%;opacity:0}
+/* hud */
+.hblock{position:absolute;left:90px;width:900px}
+.hblock.center{text-align:center}
+.hl{text-wrap:balance;color:#F2D27A;font-weight:700;line-height:1.14;letter-spacing:-.01em;text-shadow:0 2px 24px rgba(2,6,18,.8)}
+.body{color:#BFDBFE;font-weight:400;line-height:1.35;text-shadow:0 2px 18px rgba(2,6,18,.9)}
+.small{color:#93C5FD;line-height:1.4;text-shadow:0 2px 14px rgba(2,6,18,.9)}
+.small.gold{color:#D4AF37}
+.kick{color:#93C5FD;letter-spacing:.3em;font-weight:700;margin-bottom:16px;opacity:0}
+.wd{display:inline-block;opacity:0}
+.ph.blk{display:block}
+.foot .small{color:#93C5FD;opacity:.95;line-height:1.38}
+.foot{opacity:0}
+.disc{position:absolute;display:flex;align-items:center;justify-content:center;opacity:0}
+.disc p{color:#BFDBFE;font-weight:400;line-height:1.42;letter-spacing:.01em;text-align:left;text-shadow:0 2px 12px rgba(2,6,18,.9)}
+.glist{position:absolute;width:640px}
+.gi{display:flex;align-items:center;gap:16px;height:58px;color:#93C5FD;opacity:0}
+.gi .gnum{width:30px;color:#93C5FD;font-size:24px}
+.gi .gck{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(147,197,253,.25)}
+.gi .gck svg{opacity:0}
+.gi.on .gname{color:#F2D27A}
+.pips{position:absolute;left:0;width:1080px;display:flex;justify-content:center;gap:18px}
+.pips i{display:block;width:70px;height:10px;border-radius:5px;background:rgba(147,197,253,.18);position:relative;overflow:hidden;opacity:0}
+.pips i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#D4AF37,#F2D27A);opacity:var(--on,0)}
+/* S1/S10 core */
+.core{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,240,200,.95) 0%,rgba(242,210,122,.85) 7%,rgba(212,175,55,.45) 18%,rgba(59,130,246,.26) 38%,rgba(29,58,138,.10) 55%,rgba(8,19,49,0) 70%)}
+.ring{position:absolute;border-radius:50%;border:2px solid rgba(212,175,55,.55);box-shadow:0 0 24px rgba(212,175,55,.25);opacity:0}
+.ring.rb{border-color:rgba(147,197,253,.45);box-shadow:0 0 24px rgba(59,130,246,.25)}
+/* S2 rule cards */
+.rule{display:flex;flex-direction:column;justify-content:flex-end;padding:30px 34px;gap:18px;backface-visibility:hidden}
+.rule-top{position:absolute;left:34px;right:34px;top:28px;display:flex;justify-content:space-between;align-items:center}
+.rule-lab{color:#F2D27A;font-weight:700;line-height:1.1}
+/* S3 nodes */
+.node{padding:30px 36px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.node-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.node-lab{color:#F2D27A;font-weight:700;line-height:1.08}
+.node-sub{color:#93C5FD;font-size:34px}
+.rail{position:absolute;opacity:0;border-radius:3px;background:linear-gradient(90deg,rgba(212,175,55,.15),rgba(212,175,55,.75),rgba(212,175,55,.15));box-shadow:0 0 18px rgba(212,175,55,.35)}
+.rail.v{background:linear-gradient(180deg,rgba(212,175,55,.15),rgba(212,175,55,.75),rgba(212,175,55,.15))}
+.stem{position:absolute;opacity:0;background:rgba(212,175,55,.45)}
+.pulse{position:absolute;border-radius:50%;opacity:0;background:radial-gradient(circle,#FFF4D6 0%,#F2D27A 18%,rgba(212,175,55,.55) 38%,rgba(212,175,55,0) 70%)}
+/* S4 gates */
+.gate{border-radius:34px;border:3px solid rgba(147,197,253,.38);background:linear-gradient(180deg,rgba(59,130,246,.07),rgba(59,130,246,0) 30%,rgba(59,130,246,0) 70%,rgba(59,130,246,.07));
+  box-shadow:0 0 40px rgba(59,130,246,.18),inset 0 0 60px rgba(59,130,246,.10)}
+.gate-lit{position:absolute;inset:-3px;border-radius:34px;border:3px solid #D4AF37;box-shadow:0 0 60px rgba(212,175,55,.45),inset 0 0 60px rgba(212,175,55,.15);opacity:0}
+.plate{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:22px;padding:20px 30px;border-radius:20px}
+.plate{top:44px;bottom:auto;flex-wrap:wrap;justify-content:center;max-width:840px;row-gap:6px} .plate .pidx{flex-basis:100%;text-align:center}
+.pidx{font-size:.62em;letter-spacing:.2em;color:#93C5FD}
+.plab{color:#F2D27A;font-weight:700}
+.pchk{display:flex;opacity:0}
+.plate .dot{opacity:0}
+/* S5 tiles */
+.dashbase{border-radius:40px;border:1px solid rgba(212,175,55,.25);background:linear-gradient(160deg,rgba(13,25,58,.55),rgba(6,12,30,.35));box-shadow:0 0 80px rgba(59,130,246,.12)}
+.tile{padding:26px 30px;display:flex;flex-direction:column;gap:14px}
+.tile-row{display:flex;justify-content:space-between;align-items:flex-start}
+.tile-lab{color:#F2D27A;font-weight:700;line-height:1.14;max-width:380px}
+.tdot{opacity:0}
+.tile-viz{position:absolute;right:28px;bottom:26px}
+.clockface{font-size:30px;color:#93C5FD;letter-spacing:.06em;border:1px solid rgba(147,197,253,.3);border-radius:12px;padding:6px 12px}
+.toggle{width:84px;height:44px;border-radius:22px;border:2px solid rgba(212,175,55,.6);background:rgba(212,175,55,.12)}
+.toggle i{position:absolute;left:4px;top:4px;width:32px;height:32px;border-radius:50%;background:#D4AF37}
+/* S6 phone */
+.phone{background:linear-gradient(160deg,#1d2a4f,#0b1430);border:2px solid rgba(147,197,253,.30);box-shadow:0 40px 90px rgba(1,4,12,.7),inset 0 0 0 1px rgba(255,255,255,.06),0 0 60px rgba(59,130,246,.15)}
+.screen{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 30% 0%,#13285a 0%,#0a1534 55%,#060d22 100%)}
+.notch{position:absolute;left:50%;transform:translateX(-50%);background:#02060f}
+.ph-head{color:#93C5FD;letter-spacing:.22em;font-weight:700}
+.ph-title{color:#F2D27A;font-weight:700;margin-top:6px}
+.ph-row{display:flex;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:1px solid rgba(147,197,253,.35);color:#93C5FD;font-weight:700;letter-spacing:.08em}
+.chipwrap{position:relative;display:inline-block}
+.badge.st{border-color:rgba(212,175,55,.55);color:#F2D27A;background:rgba(212,175,55,.08)}
+.badge.rdy{position:absolute;left:0;top:0;opacity:0}
+.ph-card{border:1px solid rgba(147,197,253,.18);background:linear-gradient(160deg,rgba(23,36,74,.75),rgba(15,24,50,.6))}
+.ph-lab{display:flex;justify-content:space-between;color:#93C5FD}
+.ph-lab b{color:#F2D27A;font-weight:700}
+.ph-lab.dim{opacity:.8}
+.bar{border-radius:99px;background:rgba(34,48,90,.85);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#3B82F6,#D4AF37);transform-origin:left center;transform:scaleX(0)}
+.ph-btns{display:flex}
+.btn{flex:1;text-align:center;border:1px solid rgba(147,197,253,.4);color:#93C5FD;font-weight:700}
+.btn.gold{border-color:rgba(212,175,55,.7);color:#F2D27A;background:rgba(212,175,55,.08)}
+/* S7 */
+.lic{padding:34px 40px}
+.lic-top{display:flex;justify-content:space-between;align-items:center;color:#93C5FD;letter-spacing:.3em;font-size:22px}
+.lic-num{color:#F2D27A;font-size:40px;letter-spacing:.06em;margin-top:56px;white-space:nowrap}
+.lic-line{height:1px;margin-top:40px;background:linear-gradient(90deg,#D4AF37,rgba(212,175,55,.1))}
+.lic-foot{color:#93C5FD;letter-spacing:.3em;font-size:20px;margin-top:20px}
+.device{}
+.dev-screen{position:absolute;left:0;top:0;width:440px;height:270px;border-radius:18px;border:2px solid rgba(147,197,253,.4);background:linear-gradient(160deg,rgba(23,36,74,.9),rgba(9,16,38,.9));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;box-shadow:0 0 50px rgba(59,130,246,.18)}
+.dev-lab{color:#F2D27A;font-weight:700;font-size:36px}
+.dev-base{position:absolute;left:-40px;top:276px;width:520px;height:16px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#24345f,#0f1a38);border:1px solid rgba(147,197,253,.3)}
+.accgrid{display:grid;grid-template-columns:repeat(5,220px);gap:24px}
+.acc{height:170px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:52px;color:#F2D27A}
+.acc .mono{font-weight:700}
+.acc .dot{width:14px;height:14px}
+/* S8 outcome */
+.out{padding:28px 26px;display:flex;flex-direction:column}
+.out-lab{color:#93C5FD;letter-spacing:.14em;font-weight:700}
+.out-num{color:#F2D27A;font-weight:700;line-height:1.05;margin-top:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.out-num small{color:#D4AF37;font-weight:700;margin-left:4px}
+.out-cap{color:#93C5FD;margin-top:8px}
+.out-rule{height:1px;margin:20px 0 18px;background:linear-gradient(90deg,rgba(212,175,55,.6),rgba(212,175,55,.05))}
+.out-sec{color:#BFDBFE;font-weight:700;line-height:1.16}
+.out-sec b{color:#F2D27A;font-weight:700;font-variant-numeric:tabular-nums}
+.nw{white-space:nowrap}
+.out-rate{color:#93C5FD;margin-top:22px;line-height:1.3}
+/* S9 pricing */
+.price{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.pr-num{color:#F2D27A;font-weight:700;line-height:1;letter-spacing:-.02em;text-shadow:0 0 40px rgba(212,175,55,.25)}
+.pr-unit{color:#BFDBFE;font-weight:400;margin-top:14px}
+.pr-sub{color:#93C5FD;margin-top:6px}
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="93" data-width="1080" data-height="1920">
+<div id="void"></div>
+<div id="faces">
+<div id="faceA" class="face"><div class="fbg"></div><canvas id="skyA" class="sky" width="1080" height="1920"></canvas>
+<div id="stageA" class="stage"><div id="worldA" class="world">
+<div id="s1" class="set w">
+  <div class="w" style="transform:translate3d(0px,-60px,-500px)">
+    <div id="s1core" class="core" style="width:760px;height:760px;left:-380.0px;top:-380.0px"></div>
+    <div class="w" style="transform:rotateX(72deg)"><div id="s1ringA" class="ring" style="width:980px;height:980px;left:-490.0px;top:-490.0px"></div></div>
+    <div class="w" style="transform:rotateY(64deg)"><div id="s1ringB" class="ring rb" style="width:860px;height:860px;left:-430.0px;top:-430.0px"></div></div>
+  </div>
+</div><div id="s3" class="set w">
+  <div class="w" style="transform:translate3d(-430px,0px,-10px)"><div id="s3rail" class="rail v" style="width:6px;height:2460px;left:-3.0px;top:-1230.0px"></div></div>
+  <div class="w" style="transform:translate3d(-370.0px,-1230.0px,-12px)"><div class="stem h" style="width:120.0px;height:4px;left:-60.0px;top:-2.0px"></div></div><div class="w" style="transform:translate3d(-370.0px,-410.0px,-12px)"><div class="stem h" style="width:120.0px;height:4px;left:-60.0px;top:-2.0px"></div></div><div class="w" style="transform:translate3d(-370.0px,410.0px,-12px)"><div class="stem h" style="width:120.0px;height:4px;left:-60.0px;top:-2.0px"></div></div><div class="w" style="transform:translate3d(-370.0px,1230.0px,-12px)"><div class="stem h" style="width:120.0px;height:4px;left:-60.0px;top:-2.0px"></div></div>
+  <div class="w" style="transform:translate3d(-430px,-1230.0px,20px)"><div id="s3pulse" class="pulse" style="width:90px;height:90px;left:-45.0px;top:-45.0px"></div></div>
+  <div class="w" style="transform:translate3d(70px,-1230.0px,0px)">
+    <div id="s3n0" class="pnl glass node" style="width:760px;height:300px;left:-380.0px;top:-150.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="84" height="84" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M16 44V28a16 16 0 0132 0v16l6 6H10z"/><path pathLength="1" d="M26 56h12"/></svg><span class="mono idx">STEP 01</span></div>
+      <div class="node-lab" style="font-size:54px">TradingView alert</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(70px,-410.0px,0px)">
+    <div id="s3n1" class="pnl glass node" style="width:760px;height:300px;left:-380.0px;top:-150.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="84" height="84" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect pathLength="1" x="14" y="14" width="36" height="36" rx="6"/><path pathLength="1" d="M24 4v10M40 4v10M24 50v10M40 50v10M4 24h10M4 40h10M50 24h10M50 40h10"/><path pathLength="1" d="M26 32h12"/></svg><span class="mono idx">STEP 02</span></div>
+      <div class="node-lab" style="font-size:54px">Paytience engine</div><div class="node-sub">(owner's server)</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(70px,410.0px,0px)">
+    <div id="s3n2" class="pnl glass node" style="width:760px;height:300px;left:-380.0px;top:-150.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="84" height="84" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M22 6v14M42 6v14"/><path pathLength="1" d="M14 20h36v10a18 18 0 01-36 0z"/><path pathLength="1" d="M32 48v10"/></svg><span class="mono idx">STEP 03</span></div>
+      <div class="node-lab" style="font-size:54px">Your NinjaTrader 8 add‑on</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(70px,1230.0px,0px)">
+    <div id="s3n3" class="pnl glass node" style="width:760px;height:300px;left:-380.0px;top:-150.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="84" height="84" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle pathLength="1" cx="32" cy="22" r="10"/><path pathLength="1" d="M12 56a20 20 0 0140 0"/></svg><span class="mono idx">STEP 04</span></div>
+      <div class="node-lab" style="font-size:54px">Your own account</div>
+    </div>
+  </div></div><div id="s5" class="set w">
+  <div class="w" style="transform:translate3d(0px,170px,-40px)"><div id="s5base" class="pnl dashbase" style="width:1056px;height:1144px;left:-528.0px;top:-572.0px"></div></div>
+  
+  <div class="w" style="transform:translate3d(-242.0px,-182.0px,0px)">
+    <div id="s5t0" class="pnl glass tile" style="width:452px;height:320px;left:-226.0px;top:-160.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M32 6l22 8v16c0 14-10 24-22 28C20 54 10 44 10 30V14z"/><path pathLength="1" d="M22 32l7 7 13-14"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:36px">Stop order verified at the broker</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(242.0px,-182.0px,0px)">
+    <div id="s5t1" class="pnl glass tile" style="width:452px;height:320px;left:-226.0px;top:-160.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M52 24A22 22 0 0014 20"/><path pathLength="1" d="M12 40a22 22 0 0038 4"/><path pathLength="1" d="M14 8v12h12"/><path pathLength="1" d="M50 56V44H38"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:36px">Broker positions re-checked every 30 s</div><svg class="tile-viz" width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="30" stroke="rgba(147,197,253,.2)" stroke-width="5" fill="none"/><circle id="s5ring" cx="37" cy="37" r="30" stroke="#D4AF37" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" transform="rotate(-90 37 37)"/></svg>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(-242.0px,170.0px,0px)">
+    <div id="s5t2" class="pnl glass tile" style="width:452px;height:320px;left:-226.0px;top:-160.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M32 6v24"/><path pathLength="1" d="M18 14a22 22 0 1028 0"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:36px">Kill switch</div><div class="tile-viz toggle"><i id="s5knob"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(242.0px,170.0px,0px)">
+    <div id="s5t3" class="pnl glass tile" style="width:452px;height:320px;left:-226.0px;top:-160.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle pathLength="1" cx="32" cy="32" r="24"/><path pathLength="1" d="M32 18v14l10 6"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:36px">Flatten at 16:44 ET</div><div class="tile-viz mono clockface">16:44 ET</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(-242.0px,522.0px,0px)">
+    <div id="s5t4" class="pnl glass tile" style="width:452px;height:320px;left:-226.0px;top:-160.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect pathLength="1" x="10" y="12" width="44" height="42" rx="6"/><path pathLength="1" d="M10 24h44"/><path pathLength="1" d="M22 6v12M42 6v12"/><path pathLength="1" d="M24 34l16 12M40 34L24 46"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:36px">News flat</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(242.0px,522.0px,0px)">
+    <div id="s5t5" class="pnl glass tile" style="width:452px;height:320px;left:-226.0px;top:-160.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M10 44a22 22 0 0144 0"/><path pathLength="1" d="M32 44l12-14"/><path pathLength="1" d="M8 52h48"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:36px">Daily loss limit</div>
+    </div>
+  </div></div>
+<div id="s7" class="set w">
+  <div class="w" style="transform:translate3d(0px,-300px,-900px)"><div id="s7acc" class="pnl accgrid" style="width:1196px;height:364px;left:-598.0px;top:-182.0px"><div class="acc glass"><span class="mono">01</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">02</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">03</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">04</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">05</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">06</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">07</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">08</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">09</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">10</span><i class="dot green"></i></div></div></div>
+  <div class="w" style="transform:translate3d(0px,150px,0px)"><div id="s7dev" class="pnl device" style="width:440px;height:300px;left:-220.0px;top:-150.0px">
+     <div class="dev-screen"><svg class="ico" width="70" height="70" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle pathLength="1" cx="20" cy="32" r="12"/><path pathLength="1" d="M32 32h26M48 32v10M56 32v8"/></svg><div class="dev-lab">One device</div></div><div class="dev-base"></div></div></div>
+  <div class="w" style="transform:translate3d(0px,480px,200px)"><div id="s7card" class="pnl glass lic" style="width:560px;height:330px;left:-280.0px;top:-165.0px">
+     <div class="lic-top"><span class="mono">LICENSE</span><svg class="ico" width="48" height="48" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle pathLength="1" cx="20" cy="32" r="12"/><path pathLength="1" d="M32 32h26M48 32v10M56 32v8"/></svg></div>
+     <div class="lic-num mono">PT-••••-••••-••••</div>
+     <div class="lic-line"></div><div class="lic-foot mono">PAYTIENCE</div></div></div>
+</div>
+<div id="s9" class="set w">
+  <div class="w" style="transform:translate3d(0px,-250px,0px)"><div id="s9a" class="pnl glass price" style="width:840px;height:380px;left:-420.0px;top:-190.0px">
+    <div class="lit on"></div><div class="pr-num" style="font-size:124px">$150</div><div class="pr-unit" style="font-size:48px">/ month</div></div></div>
+  <div class="w" style="transform:translate3d(0px,220px,0px)"><div id="s9b" class="pnl glass price" style="width:840px;height:380px;left:-420.0px;top:-190.0px">
+    <div class="lit on"></div><div class="pr-num" style="font-size:124px">$10,000</div><div class="pr-unit" style="font-size:48px">one time</div>
+    <div class="pr-sub" style="font-size:37px">(lifetime license)</div></div></div>
+</div></div></div><div class="vign"></div>
+<div class="hud"><div id="lk1" class="lockup" style="top:690px">
+  <div class="lk-back"></div>
+  <div class="lk-kick mono" style="font-size:30px">AUTOMATED<br>PROP-FIRM TRADING</div>
+  <div class="lk-word" style="font-size:176px"><span class="lt">P</span><span class="lt">a</span><span class="lt">y</span><span class="lt">t</span><span class="lt">i</span><span class="lt">e</span><span class="lt">n</span><span class="lt">c</span><span class="lt">e</span></div>
+  <div class="lk-rule"></div>
+</div>
+<div id="h3" class="hblock center" style="top:260px;left:90px;width:900px"><div class="kick mono" style="font-size:32px">HOW IT WORKS</div></div>
+<div id="h3s" class="hblock center" style="top:1650px;left:90px;width:900px"><div class="small" style="font-size:36px"><span class="wd">You</span> <span class="wd">connect</span> <span class="wd">only</span> <span class="wd">accounts</span> <span class="wd">you</span> <span class="wd">own.</span></div></div>
+<div id="h5" class="hblock center" style="top:270px;left:90px;width:900px"><div class="hl" style="font-size:72px"><span class="wd">Protection</span> <span class="wd">while</span> <span class="wd">a</span> <span class="wd">trade</span> <span class="wd">is</span> <span class="wd">live.</span></div></div>
+<div id="h7" class="hblock center" style="top:250px;left:90px;width:900px"><div class="kick mono" style="font-size:28px">YOUR LICENSE</div>
+  <div class="hl" style="font-size:64px;line-height:1.18"><span class="ph blk" id="h7a"><span class="wd">Sign</span> <span class="wd">in</span> <span class="wd">with</span> <span class="wd">your</span> <span class="wd">license</span> <span class="wd">number.</span></span><span class="ph blk" id="h7b"><span class="wd">One</span> <span class="wd">device.</span></span><span class="ph blk" id="h7c"><span class="wd">Up</span> <span class="wd">to</span> <span class="wd">10</span> <span class="wd">accounts.</span></span></div></div>
+<div id="h9" class="hblock center" style="top:390px;left:90px;width:900px"><div class="kick mono" style="font-size:32px">PRICING</div></div>
+</div><div class="fshade"></div><div class="fedge"></div></div>
+<div id="faceB" class="face"><div class="fbg"></div><canvas id="skyB" class="sky" width="1080" height="1920"></canvas>
+<div id="stageB" class="stage"><div id="worldB" class="world"><div id="s2" class="set w">
+  <div class="w" style="transform:rotateY(0deg) translateZ(-1200px) translateY(70px)">
+    <div id="s2c0" class="pnl glass rule" style="width:720px;height:400px;left:-360.0px;top:-200.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">01</span><i class="dot red"></i></div>
+      <svg class="ico" width="76" height="76" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M6 14h52"/><path pathLength="1" d="M10 22l12 14 10-8 22 24"/><path pathLength="1" d="M48 52h8v-8"/></svg>
+      <div class="rule-lab" style="font-size:60px">Max drawdown</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-40deg) translateZ(-1200px) translateY(70px)">
+    <div id="s2c1" class="pnl glass rule" style="width:720px;height:400px;left:-360.0px;top:-200.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">02</span><i class="dot red"></i></div>
+      <svg class="ico" width="76" height="76" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect pathLength="1" x="8" y="10" width="48" height="44" rx="6"/><path pathLength="1" d="M8 22h48"/><path pathLength="1" d="M20 36h24"/><path pathLength="1" d="M20 44h14"/></svg>
+      <div class="rule-lab" style="font-size:60px">Daily loss limit</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-80deg) translateZ(-1200px) translateY(70px)">
+    <div id="s2c2" class="pnl glass rule" style="width:720px;height:400px;left:-360.0px;top:-200.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">03</span><i class="dot red"></i></div>
+      <svg class="ico" width="76" height="76" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M10 54V30"/><path pathLength="1" d="M24 54V18"/><path pathLength="1" d="M38 54V36"/><path pathLength="1" d="M52 54V26"/><path d="M6 14h52" stroke-dasharray="4 4"/></svg>
+      <div class="rule-lab" style="font-size:60px">Consistency cap</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-120deg) translateZ(-1200px) translateY(70px)">
+    <div id="s2c3" class="pnl glass rule" style="width:720px;height:400px;left:-360.0px;top:-200.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">04</span><i class="dot red"></i></div>
+      <svg class="ico" width="76" height="76" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect pathLength="1" x="10" y="12" width="44" height="42" rx="6"/><path pathLength="1" d="M10 24h44"/><path pathLength="1" d="M22 6v12M42 6v12"/><path pathLength="1" d="M24 34l16 12M40 34L24 46"/></svg>
+      <div class="rule-lab" style="font-size:60px">News blackout</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-160deg) translateZ(-1200px) translateY(70px)">
+    <div id="s2c4" class="pnl glass rule" style="width:720px;height:400px;left:-360.0px;top:-200.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">05</span><i class="dot red"></i></div>
+      <svg class="ico" width="76" height="76" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M8 22h40l-8-8"/><path pathLength="1" d="M56 42H16l8 8"/><path pathLength="1" d="M14 56L50 8"/></svg>
+      <div class="rule-lab" style="font-size:60px">No hedging</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-200deg) translateZ(-1200px) translateY(70px)">
+    <div id="s2c5" class="pnl glass rule" style="width:720px;height:400px;left:-360.0px;top:-200.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">06</span><i class="dot red"></i></div>
+      <svg class="ico" width="76" height="76" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect pathLength="1" x="18" y="18" width="28" height="28" rx="6"/><path pathLength="1" d="M32 6v6M32 52v6M6 32h6M52 32h6"/></svg>
+      <div class="rule-lab" style="font-size:60px">One position at a time</div>
+    </div>
+  </div></div><div id="s4" class="set w">
+  <div class="w" style="transform:translate3d(0px,140px,0px)">
+    <div id="s4g0" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 1</span><span class="plab">Window</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,140px,-1400px)">
+    <div id="s4g1" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 2</span><span class="plab">News</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,140px,-2800px)">
+    <div id="s4g2" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 3</span><span class="plab">Bias</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,140px,-4200px)">
+    <div id="s4g3" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 4</span><span class="plab">Model</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,140px,-5600px)">
+    <div id="s4g4" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 5</span><span class="plab">Structure</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,140px,-7000px)">
+    <div id="s4g5" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 6</span><span class="plab">Confirmation</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,140px,-8400px)">
+    <div id="s4g6" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 7</span><span class="plab">Trade plan R:R 1.75–3</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,140px,-9800px)">
+    <div id="s4g7" class="pnl gate" style="width:900px;height:1080px;left:-450.0px;top:-540.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:44px"><span class="mono pidx">GATE 8</span><span class="plab">Risk + consistency + hedge lock</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div></div>
+<div id="s6" class="set w">
+  <div class="w" style="transform:translate3d(0px,0px,0px)">
+    <div id="s6phone" class="pnl phone" style="width:500px;height:840px;left:-250.0px;top:-420.0px;border-radius:74.4px;padding:20.9px">
+      <div class="screen" style="border-radius:58.1px;padding:83.7px 32.6px 32.6px">
+        <div class="notch" style="width:139.5px;height:34.9px;top:20.9px;border-radius:18.6px"></div>
+        <div class="ph-head" style="font-size:22.1px">PAYTIENCE · TODAY</div>
+        <div class="ph-row" style="margin-top:30.2px;gap:14.0px">
+          <span class="badge" style="font-size:24.4px;padding:9.3px 18.6px">PAPER</span>
+          <span class="chipwrap" style="font-size:24.4px">
+            <span id="s6blk" class="badge st" style="padding:9.3px 18.6px"><i class="dot red" style="width:11.6px;height:11.6px"></i>BLOCKED</span>
+            <span id="s6rdy" class="badge st rdy" style="padding:9.3px 18.6px"><i class="dot green" style="width:11.6px;height:11.6px"></i>READY</span>
+          </span>
+        </div>
+        <div class="ph-card" style="margin-top:34.9px;padding:27.9px;border-radius:25.6px">
+          <div class="ph-lab" style="font-size:27.9px"><span>Cushion</span><b>—</b></div>
+          <div class="bar" style="height:16.3px;margin-top:16.3px"><i id="s6bar1"></i></div>
+          <div class="ph-lab" style="font-size:27.9px;margin-top:34.9px"><span>Daily loss limit</span><b>—</b></div>
+          <div class="bar" style="height:16.3px;margin-top:16.3px"><i id="s6bar2"></i></div>
+          <div class="ph-lab dim" style="font-size:24.4px;margin-top:16.3px"><span>Limit</span><b>DLL $600</b></div>
+        </div>
+        <div class="ph-btns" style="margin-top:34.9px;gap:16.3px">
+          <span class="btn gold" style="font-size:25.6px;padding:23.3px 0;border-radius:20.9px">Kill switch</span>
+          <span class="btn" style="font-size:25.6px;padding:23.3px 0;border-radius:20.9px">Flatten</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div><div id="s8" class="set w">
+  <div class="w" style="transform:translate3d(-252.0px,-264.0px,0px)">
+    <div id="s8c0" class="pnl glass out" style="width:476px;height:480px;left:-238.0px;top:-240.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:38px">25K</div>
+      <div class="out-num" style="font-size:66px">$<span class="odo" id="s8n0"><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span><small style="font-size:34px">/week</small></div>
+      <div class="out-cap" style="font-size:27px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:41px">Counting accounts never paid: <b class="nw">$<span class="odo" id="s8m0"><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span></b></div>
+      <div class="out-rate" style="font-size:28px"><span class="nw">Ever paid 62% ·</span> <span class="nw">busted in year 1 51%</span></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(252.0px,-264.0px,0px)">
+    <div id="s8c1" class="pnl glass out" style="width:476px;height:480px;left:-238.0px;top:-240.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:38px">50K</div>
+      <div class="out-num" style="font-size:66px">$<span class="odo" id="s8n1"><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span><small style="font-size:34px">/week</small></div>
+      <div class="out-cap" style="font-size:27px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:41px">Counting accounts never paid: <b class="nw">$<span class="odo" id="s8m1"><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span></b></div>
+      <div class="out-rate" style="font-size:28px"><span class="nw">Ever paid 70% ·</span> <span class="nw">busted in year 1 44%</span></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(-252.0px,244.0px,0px)">
+    <div id="s8c2" class="pnl glass out" style="width:476px;height:480px;left:-238.0px;top:-240.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:38px">100K</div>
+      <div class="out-num" style="font-size:66px">$<span class="odo" id="s8n2"><span class="dg" data-k="3"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="cm">,</span><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span><small style="font-size:34px">/week</small></div>
+      <div class="out-cap" style="font-size:27px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:41px">Counting accounts never paid: <b class="nw">$<span class="odo" id="s8m2"><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span></b></div>
+      <div class="out-rate" style="font-size:28px"><span class="nw">Ever paid 75% ·</span> <span class="nw">busted in year 1 31%</span></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(252.0px,244.0px,0px)">
+    <div id="s8c3" class="pnl glass out" style="width:476px;height:480px;left:-238.0px;top:-240.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:38px">150K</div>
+      <div class="out-num" style="font-size:66px">$<span class="odo" id="s8n3"><span class="dg" data-k="3"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="cm">,</span><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span><small style="font-size:34px">/week</small></div>
+      <div class="out-cap" style="font-size:27px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:41px">Counting accounts never paid: <b class="nw">$<span class="odo" id="s8m3"><span class="dg" data-k="3"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="cm">,</span><span class="dg" data-k="2"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="1"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span><span class="dg" data-k="0"><span class="drum"><span class="df" style="transform:rotateX(0deg) translateZ(1.69em)">0</span><span class="df" style="transform:rotateX(-36deg) translateZ(1.69em)">1</span><span class="df" style="transform:rotateX(-72deg) translateZ(1.69em)">2</span><span class="df" style="transform:rotateX(-108deg) translateZ(1.69em)">3</span><span class="df" style="transform:rotateX(-144deg) translateZ(1.69em)">4</span><span class="df" style="transform:rotateX(-180deg) translateZ(1.69em)">5</span><span class="df" style="transform:rotateX(-216deg) translateZ(1.69em)">6</span><span class="df" style="transform:rotateX(-252deg) translateZ(1.69em)">7</span><span class="df" style="transform:rotateX(-288deg) translateZ(1.69em)">8</span><span class="df" style="transform:rotateX(-324deg) translateZ(1.69em)">9</span></span></span></span></b></div>
+      <div class="out-rate" style="font-size:28px"><span class="nw">Ever paid 69% ·</span> <span class="nw">busted in year 1 3%</span></div>
+    </div>
+  </div></div>
+<div id="s10" class="set w">
+  <div class="w" style="transform:translate3d(0px,-80px,-900px)"><div id="s10core" class="core" style="width:900px;height:900px;left:-450.0px;top:-450.0px"></div>
+    <div class="w" style="transform:rotateX(74deg)"><div id="s10ring" class="ring" style="width:1200px;height:1200px;left:-600.0px;top:-600.0px"></div></div></div>
+</div></div></div><div class="vign"></div>
+<div class="hud"><div id="h2" class="hblock center" style="top:300px;left:90px;width:900px"><div class="hl" style="font-size:76px"><span class="wd">Prop-firm</span> <span class="wd">rules</span> <span class="wd">are</span> <span class="wd">easy</span> <span class="wd">to</span> <span class="wd">break</span> <span class="wd">by</span> <span class="wd">hand.</span></div></div>
+<div id="h4" class="hblock center" style="top:270px;left:90px;width:900px"><div class="hl" style="font-size:72px"><span class="wd">Eight</span> <span class="wd">gates</span> <span class="wd">before</span> <span class="wd">every</span> <span class="wd">order.</span></div></div>
+<div id="h4pips" class="pips" style="top:480px"><i id="h4p0"></i><i id="h4p1"></i><i id="h4p2"></i><i id="h4p3"></i><i id="h4p4"></i><i id="h4p5"></i><i id="h4p6"></i><i id="h4p7"></i></div>
+<div id="h6" class="hblock center" style="top:250px;left:80px;width:920px">
+  <div class="kick mono" style="font-size:28px">YOU STAY IN CONTROL</div>
+  <div class="hl" id="h6a" style="font-size:76px"><span class="wd">Paper</span> <span class="wd">mode</span> <span class="wd">first.</span></div>
+  <div class="body" id="h6b" style="font-size:46px;margin-top:20px"><span class="wd">Live</span> <span class="wd">needs</span> <span class="wd">a</span> <span class="wd">readiness</span> <span class="wd">checklist</span> <span class="wd">and</span> <span class="wd">a</span> <span class="wd">typed</span> <span class="wd">confirmation.</span></div></div>
+<div id="h8" class="hblock center" style="top:250px;left:90px;width:900px"><div class="hl" style="font-size:62px"><span class="wd">Average</span> <span class="wd">week</span> <span class="wd">with</span> <span class="wd">10</span> <span class="wd">accounts</span> <span class="wd">(simulated)</span></div></div>
+<div id="h8f" class="hblock center foot" style="top:1470px;left:90px;width:900px"><div class="small" style="font-size:27px">Simulated: one license, 10 accounts = 5 funded + 5 live (the household maximum), each plan's own fast-pass sizes, payout requested at the close of each eligible session, first year, 1,003 start dates, net of the 10% split, eval fees not subtracted, live-account rules unverified.</div></div>
+<div id="h8d" class="disc" style="left:80px;width:920px;top:0;height:1920px;font-size:52px"><p>Figures are modelled on historical market data under prop-firm account rules (drawdown, daily loss limit, consistency, payouts). Hypothetical results have limitations, including the benefit of hindsight, and are not a promise of future results. Trading futures involves substantial risk of loss.</p></div>
+<div id="lk10" class="lockup" style="top:600px">
+  <div class="lk-back"></div>
+  <div class="lk-kick mono" style="font-size:30px">AUTOMATED PROP-FIRM TRADING</div>
+  <div class="lk-word" style="font-size:176px"><span class="lt">P</span><span class="lt">a</span><span class="lt">y</span><span class="lt">t</span><span class="lt">i</span><span class="lt">e</span><span class="lt">n</span><span class="lt">c</span><span class="lt">e</span></div>
+  <div class="lk-rule"></div>
+</div>
+<div id="h10" class="hblock center" style="top:1060px;left:90px;width:900px">
+  <div class="body" style="font-size:44px"><span class="wd">Trading</span> <span class="wd">futures</span> <span class="wd">involves</span> <span class="wd">substantial</span> <span class="wd">risk</span> <span class="wd">of</span> <span class="wd">loss.</span> <span class="wd">Software,</span> <span class="wd">not</span> <span class="wd">advice.</span></div>
+  <div class="small gold" style="font-size:34px;margin-top:26px"><span class="wd">Not</span> <span class="wd">affiliated</span> <span class="wd">with</span> <span class="wd">Lucid</span> <span class="wd">Trading,</span> <span class="wd">NinjaTrader</span> <span class="wd">or</span> <span class="wd">TradingView.</span></div></div>
+</div><div class="fshade"></div><div class="fedge"></div></div>
+<div id="glass"><div class="grim"></div><div class="gsw"></div></div>
+</div>
+<div id="iris"></div>
+<canvas id="fx" width="1080" height="1920"></canvas>
+</div>
+<script src="assets/gsap.min.js"></script>
+<script>window.LAY={"V": true, "W": 1080, "H": 1920, "P": 1200, "L": {"hudHead": 72, "hudBody": 46, "hudSmall": 32, "kick": 28, "s2": {"R": 1200, "step": 40, "y": 70, "cw": 720, "ch": 400, "yaw0": -30, "yaw1": 200, "lab": 60}, "s3": {"gap": 820, "nw": 760, "nh": 300, "rail": -430, "dist": 300, "yaw": 0, "lab": 54}, "s4": {"sp": 1400, "fw": 900, "fh": 1080, "fx": 0, "fy": 140, "stop": 1150, "plate": 44}, "s5": {"cols": 2, "tw": 452, "th": 320, "gx": 32, "gy": 32, "y": 170, "d0": 1500, "d1": 110, "t": 36}, "s6": {"pw": 500, "ph": 840, "ox": 0, "oy": 240, "dist": 150}, "s7": {}, "s8": {"cw": 476, "chh": 480, "gap": 28, "y": -10, "num": 66, "unit": 34, "sec": 41, "rate": 28, "lab": 38, "cap": 27}, "s9": {"cw": 840, "chh": 380, "x": 0, "y": 300, "num": 124, "unit": 48}}, "n8": [485, 967, 1212, 1614], "m8": [302, 681, 907, 1117]};</script>
+<script>/* Paytience 3D v3 timeline. Two faces (A: scenes 1,3,5,7,9 / B: scenes 2,4,6,8,10), each with its own camera rig, sky
+   canvas, 3D world and HUD, so every cut is a real two-scene 3D transition. One paused GSAP timeline for the DOM
+   (registered), one paused camera timeline (rigs, ambience, count-ups) seeked from hf-seek; face transforms, masks and
+   the FX canvas (particles, flares, light sweeps) are pure functions of time. Seeded PRNG, no clock, no network. */
+(function () {
+  const LAYO = window.LAY, V = LAYO.V, W = LAYO.W, H = LAYO.H, P = LAYO.P, L = LAYO.L;
+  window.__timelines = window.__timelines || {};
+
+  // ------------------------------------------------------------ seeded PRNG (mulberry32) + helpers
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rnd = mulberry32(20261208);
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const E = n => gsap.parseEase(n);
+  const eIO2 = E("power2.inOut"), eIO3 = E("power3.inOut"), eIn2 = E("power2.in"), eIn3 = E("power3.in"),
+    eOut2 = E("power2.out"), eOut3 = E("power3.out"), eExpo = E("expo.out"), eSine = E("sine.inOut");
+  const bell = u => Math.sin(Math.PI * clamp(u, 0, 1));
+
+  // ------------------------------------------------------------ camera rigs (one per face)
+  function mkRig() {
+    const CAM = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 3, dist: 4200, ox: 0, oy: 0, syo: 0, spo: 0 };
+    return { CAM, cur: Object.assign({}, CAM), SKY: { a: 1 }, FLOOR: { a: 0 }, SHAFT: { a: 0 }, vals: { SKY: 1, FLOOR: 0, SHAFT: 0 } };
+  }
+  const RA = mkRig(), RB = mkRig();
+  let RG = RA;
+  const camTL = gsap.timeline({ paused: true });
+  function cam(t, d, to, ease) {
+    const r = RG, from = {}; for (const k in to) from[k] = r.cur[k];
+    Object.assign(r.cur, to);
+    camTL.fromTo(r.CAM, from, Object.assign({}, to, { duration: d, ease: ease || "power2.inOut", immediateRender: false }), t);
+  }
+  function cut(t, to) {
+    const r = RG, s = Object.assign({}, to);
+    if ("yaw" in to) { r.cur.syo += r.cur.yaw - to.yaw; s.syo = r.cur.syo; }
+    if ("pitch" in to) { r.cur.spo += r.cur.pitch - to.pitch; s.spo = r.cur.spo; }
+    Object.assign(r.cur, s);
+    camTL.set(r.CAM, s, t);
+  }
+  function amb(name, t, d, a, ease) {
+    const r = RG;
+    camTL.fromTo(r[name], { a: r.vals[name] }, { a: a, duration: d, ease: ease || "sine.inOut", immediateRender: false }, t);
+    r.vals[name] = a;
+  }
+  // ------------------------------------------------------------ sky dolly D(t): integral of a smooth speed profile
+  const knots = [[0, 3600], [1.0, 3000], [3.4, 520], [4.6, 170], [6.1, 200], [6.6, 4200], [7.15, 2600], [7.9, 170],
+    [14.2, 170], [14.75, 1700], [15.3, 1400], [16.1, 150], [28.0, 150], [28.6, 3400], [29.3, 2600], [30.0, 300],
+    [38.4, 300], [39.1, 2000], [39.8, 1400], [40.8, 120], [50.3, 120], [50.8, 1100], [51.4, 900], [52.0, 110],
+    [58.3, 110], [58.8, 950], [59.4, 800], [60.0, 100], [64.3, 100], [64.8, 1150], [65.4, 900], [66.0, 90],
+    [73.4, 90], [73.9, 900], [74.4, 40], [81.1, 40], [81.5, 1300], [82.2, 1000], [82.9, 90], [86.4, 90],
+    [86.9, 1300], [87.6, 900], [88.6, 70], [93.5, 60]];
+  function speed(t) {
+    if (t <= knots[0][0]) return knots[0][1];
+    for (let i = 1; i < knots.length; i++) {
+      if (t <= knots[i][0]) { const a = knots[i - 1], b = knots[i], u = (t - a[0]) / (b[0] - a[0]);
+        const s = (1 - Math.cos(Math.PI * u)) / 2; return a[1] + (b[1] - a[1]) * s; }
+    }
+    return knots[knots.length - 1][1];
+  }
+  const DT = 1 / 240, DTAB = [0];
+  for (let i = 1; i <= 94 * 240; i++) { const t = (i - .5) * DT; DTAB.push(DTAB[i - 1] + speed(t) * DT); }
+  function Dof(t) { const f = Math.max(0, t) / DT, i = Math.min(DTAB.length - 2, Math.floor(f)), u = f - i;
+    return DTAB[i] + (DTAB[i + 1] - DTAB[i]) * u; }
+
+  // ------------------------------------------------------------ canvas sky
+  const LS = 9000, NS = V ? 520 : 560;
+  const stars = [];
+  for (let i = 0; i < NS; i++) {
+    const gold = rnd() < .7;
+    stars.push({ x: (rnd() * 2 - 1) * (V ? 2300 : 3300), y: (rnd() * 2 - 1) * (V ? 3300 : 2300), z: -rnd() * LS,
+      r: 1.1 + Math.pow(rnd(), 3) * 4.6, a: .45 + .55 * rnd(), g: gold });
+  }
+  function sprite(rgb) {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,248,230,1)"); gr.addColorStop(.18, `rgba(${rgb},.95)`);
+    gr.addColorStop(.45, `rgba(${rgb},.28)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+  }
+  const SPG = sprite("242,210,122"), SPB = sprite("147,197,253");
+  const glows = [[-.55, -.25, -1, 1000, "59,130,246", .16], [.62, -.1, -1, 900, "212,175,55", .10],
+    [.1, .35, -1, 1200, "29,58,138", .22], [-1, .1, .3, 1000, "212,175,55", .08], [1, -.2, .4, 1100, "59,130,246", .13],
+    [.2, -.3, 1, 1100, "59,130,246", .12], [-.4, .2, 1, 900, "212,175,55", .08]];
+  const SHAFTS = [];
+  for (let i = 0; i < 8; i++) SHAFTS.push({ a: .18 + (rnd() - .5) * 1.0, w: 50 + rnd() * 170, o: .035 + .045 * rnd(),
+    c: rnd() < .75 ? "242,210,122" : "147,197,253" });
+  let R = null;
+  function rot(x, y, z) {
+    const r = R; let t;
+    t = x * r.cy + z * r.sy; z = -x * r.sy + z * r.cy; x = t;          // rotateY
+    t = y * r.cx - z * r.sx; z = y * r.sx + z * r.cx; y = t;           // rotateX
+    t = x * r.cz - y * r.sz; y = x * r.sz + y * r.cz; x = t;           // rotateZ
+    return [x, y, z];
+  }
+  function drawSky(t, r, ctx) {
+    const CAM = r.CAM, SKY = r.SKY, FLOOR = r.FLOOR, GLOW = { a: 1 };
+    const yaw = (CAM.yaw + CAM.syo) * Math.PI / 180, pit = (CAM.pitch + CAM.spo) * Math.PI / 180, rol = CAM.roll * Math.PI / 180;
+    R = { cy: Math.cos(yaw), sy: Math.sin(yaw), cx: Math.cos(pit), sx: Math.sin(pit), cz: Math.cos(rol), sz: Math.sin(rol) };
+    const cxs = W / 2 + CAM.ox, cys = H / 2 + CAM.oy;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+    // far glows (parallax at infinity)
+    ctx.globalCompositeOperation = "lighter";
+    for (const g of glows) {
+      const p = rot(g[0] * 30000, g[1] * 30000, g[2] * 30000), d = -p[2]; if (d <= 0) continue;
+      const sx = cxs + p[0] * P / d, sy = cys + p[1] * P / d, rr = g[3];
+      if (sx < -rr || sx > W + rr || sy < -rr || sy > H + rr) continue;
+      const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
+      gr.addColorStop(0, `rgba(${g[4]},${g[5] * GLOW.a})`); gr.addColorStop(1, `rgba(${g[4]},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
+    }
+    // volumetric light shafts from a high source, slow drift (seeded wedges)
+    const sa = r.SHAFT.a * SKY.a;
+    if (sa > .003) {
+      const sx = W * (V ? .74 : .7) + CAM.ox * .2, sy = -H * .1, len = Math.hypot(W, H) * 1.3;
+      for (let i = 0; i < SHAFTS.length; i++) {
+        const s = SHAFTS[i], ang = s.a + .06 * Math.sin(t * .21 + i * 1.7);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+        const g = ctx.createLinearGradient(0, 0, 0, len);
+        g.addColorStop(0, `rgba(${s.c},${s.o * sa})`); g.addColorStop(.5, `rgba(${s.c},${s.o * sa * .4})`); g.addColorStop(1, `rgba(${s.c},0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-s.w * .06, 0); ctx.lineTo(s.w * .06, 0); ctx.lineTo(s.w, len); ctx.lineTo(-s.w, len);
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // floor grid (eye-relative plane, y = FY below the eye), fogged
+    const fa = FLOOR.a * SKY.a;
+    if (fa > .003) {
+      const FY = 640, cell = 260, D = Dof(t), DMAX = 9000, xs = CAM.x * .5;
+      const fog = d => Math.pow(Math.max(0, 1 - d / DMAX), 1.7) * Math.min(1, d / 260);
+      ctx.lineCap = "round";
+      const seg = (a, b, alpha, w) => {
+        const NZ = -30;
+        if (a[2] > NZ && b[2] > NZ) return;
+        if (a[2] > NZ || b[2] > NZ) { const u = (NZ - a[2]) / (b[2] - a[2]); const c = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, NZ];
+          if (a[2] > NZ) a = c; else b = c; }
+        const ax = cxs + a[0] * P / -a[2], ay = cys + a[1] * P / -a[2], bx = cxs + b[0] * P / -b[2], by = cys + b[1] * P / -b[2];
+        if ((ax < -50 && bx < -50) || (ax > W + 50 && bx > W + 50) || (ay < -50 && by < -50) || (ay > H + 50 && by > H + 50)) return;
+        ctx.strokeStyle = `rgba(212,175,55,${alpha})`; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      };
+      const NL = 24, NSEG = 26;
+      const dk = []; for (let k = 0; k <= NSEG; k++) dk.push(40 * Math.pow(DMAX / 40, k / NSEG));
+      const xoff = ((xs % cell) + cell) % cell;
+      for (let i = -NL; i <= NL; i++) {
+        const x = i * cell - xoff; let prev = rot(x, FY, -dk[0]);
+        for (let k = 1; k <= NSEG; k++) {
+          const p = rot(x, FY, -dk[k]), dm = (dk[k] + dk[k - 1]) / 2;
+          seg(prev, p, .34 * fa * fog(dm), Math.max(1, Math.min(2.6, 520 / dm))); prev = p;
+        }
+      }
+      const zoff = ((D % cell) + cell) % cell;
+      for (let j = 0; j < DMAX / cell; j++) {
+        const d = j * cell + (cell - zoff); if (d < 40) continue;
+        const al = .34 * fa * fog(d), w = Math.max(1, Math.min(2.6, 520 / d)); if (al < .004) continue;
+        let prev = rot(-NL * cell, FY, -d);
+        for (let k = 1; k <= 48; k++) { const p = rot(-NL * cell + k * (2 * NL * cell / 48), FY, -d); seg(prev, p, al, w); prev = p; }
+      }
+      // horizon haze
+      const hz = rot(0, 0, -100000);
+      if (hz[2] < 0) {
+        const hy = cys + hz[1] * P / -hz[2];
+        if (hy > -300 && hy < H + 300) {
+          ctx.save(); ctx.translate(cxs, hy); ctx.rotate(rol);
+          const gr = ctx.createLinearGradient(0, -160, 0, 160);
+          gr.addColorStop(0, "rgba(59,130,246,0)"); gr.addColorStop(.5, `rgba(59,130,246,${.10 * fa / .6})`); gr.addColorStop(1, "rgba(59,130,246,0)");
+          ctx.fillStyle = gr; ctx.fillRect(-W * 1.5, -160, W * 3, 320); ctx.restore();
+        }
+      }
+    }
+    // stars (streak along their own motion when the dolly is fast)
+    const D = Dof(t), v = speed(t), dl = v / 30 * 1.1;
+    const sx0 = CAM.x * .22, sy0 = CAM.y * .22;
+    for (const s of stars) {
+      const z = ((s.z + D) % LS + LS) % LS - LS;
+      const d0 = -z; if (d0 < 60) continue;
+      const p = rot(s.x - sx0, s.y - sy0, z), d = -p[2]; if (d < 50) continue;
+      const k = P / d, X = cxs + p[0] * k, Y = cys + p[1] * k;
+      if (X < -60 || X > W + 60 || Y < -60 || Y > H + 60) continue;
+      let al = s.a * SKY.a * Math.min(1, (LS - d0) / 1800) * Math.min(1, (d0 - 60) / 400);
+      if (al <= .01) continue;
+      const rs = Math.min(18, s.r * k);
+      const q = rot(s.x - sx0, s.y - sy0, z - dl), dq = -q[2];
+      if (dq > 50 && dl > 2) {
+        const Xq = cxs + q[0] * P / dq, Yq = cys + q[1] * P / dq, len = Math.hypot(X - Xq, Y - Yq);
+        if (len > 2.5) {
+          ctx.globalAlpha = al * .8; ctx.strokeStyle = s.g ? "#F2D27A" : "#93C5FD"; ctx.lineWidth = Math.max(.8, rs * .7);
+          ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(Xq, Yq); ctx.lineTo(X, Y); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = al; const sz = Math.max(2.2, rs * 4);
+      ctx.drawImage(s.g ? SPG : SPB, X - sz / 2, Y - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+
+  // ------------------------------------------------------------ faces
+  const FACES = {};
+  for (const k of ["A", "B"]) {
+    const el = document.getElementById("face" + k);
+    FACES[k] = { el, edge: el.querySelector(".fedge"), shade: el.querySelector(".fshade"),
+      ctx: document.getElementById("sky" + k).getContext("2d"), world: document.getElementById("world" + k),
+      stage: document.getElementById("stage" + k), rig: k === "A" ? RA : RB, shown: k === "A" };
+  }
+  const glass = document.getElementById("glass"), gsw = glass.querySelector(".gsw"), iris = document.getElementById("iris");
+  const fxc = document.getElementById("fx"), fx = fxc.getContext("2d");
+  const FXS = {};
+
+  // ------------------------------------------------------------ voxel mask + particles (scene 6 -> 7)
+  const CELL = 40, NCX = Math.ceil(W / CELL), NCY = Math.ceil(H / CELL);
+  const mc = document.createElement("canvas"); mc.width = NCX * 4; mc.height = NCY * 4; const mx = mc.getContext("2d");
+  function sampleText(sel, step) {
+    const oc = document.createElement("canvas"); oc.width = W; oc.height = H; const g = oc.getContext("2d"), pts = [];
+    let cx = 0, cy = 0, n = 0;
+    document.querySelectorAll(sel).forEach(el => {
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; g.fillStyle = "#fff"; g.textBaseline = "middle";
+      g.fillText(el.textContent, r.left, r.top + r.height / 2); cx += r.left + r.width / 2; cy += r.top + r.height / 2; n++;
+    });
+    const d = g.getImageData(0, 0, W, H).data;
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (d[(y * W + x) * 4 + 3] > 140) pts.push([x, y]);
+    return { pts, cx: cx / Math.max(1, n), cy: cy / Math.max(1, n) };
+  }
+  const SRC = sampleText("#h6 .wd", 4), TGT = sampleText("#h7a .wd", 3);
+  const VTH = new Float32Array(NCX * NCY);
+  { const md = Math.hypot(W, H);
+    for (let j = 0; j < NCY; j++) for (let i = 0; i < NCX; i++) {
+      const d = Math.hypot((i + .5) * CELL - SRC.cx, (j + .5) * CELL - SRC.cy) / md;
+      VTH[j * NCX + i] = .62 * clamp(d * 1.5, 0, 1) + .38 * rnd();
+    } }
+  const VX0 = 58.3, VX1 = 59.2, pOf = t => -.12 + 1.24 * seg(t, VX0, VX1);
+  const cellA = (i, p) => clamp((VTH[i] - p) / .1, 0, 1);
+  function maskURL(p) {
+    mx.clearRect(0, 0, mc.width, mc.height);
+    for (let j = 0; j < NCY; j++) for (let i = 0; i < NCX; i++) {
+      const a = cellA(j * NCX + i, p); if (a <= 0) continue;
+      mx.fillStyle = `rgba(255,255,255,${a})`; mx.fillRect(i * 4, j * 4, 4, 4);
+    }
+    return `url(${mc.toDataURL("image/png")})`;
+  }
+  const PARTS = [];
+  { const NP = 1300, sp = SRC.pts, tp = TGT.pts;
+    for (let k = 0; k < NP && sp.length && tp.length; k++) {
+      const s = sp[Math.floor(rnd() * sp.length)], g = tp[Math.floor(rnd() * tp.length)];
+      const ci = clamp(Math.floor(s[1] / CELL), 0, NCY - 1) * NCX + clamp(Math.floor(s[0] / CELL), 0, NCX - 1);
+      const te = VX0 + (VX1 - VX0) * clamp((VTH[ci] + .12) / 1.24, 0, 1);
+      const ta = Math.max(te + .45, 59.05 + .35 * rnd());
+      PARTS.push({ sx: s[0], sy: s[1], tx: g[0], ty: g[1], te, ta,
+        cx: (s[0] + g[0]) / 2 + (rnd() - .5) * (V ? 620 : 800), cy: (s[1] + g[1]) / 2 - (120 + 260 * rnd()) * (rnd() < .5 ? 1 : -.6),
+        r: 1.6 + 2.6 * Math.pow(rnd(), 2), b: rnd() < .82 });
+    } }
+
+  // ------------------------------------------------------------ face state per transition (pure functions of u)
+  const ID = () => ({ vis: 0, tx: 0, ty: 0, tz: 0, rx: 0, ry: 0, cz: 0, s: 1, op: 1, blur: 0, br: 1, rad: 0, ox: 50, oy: 50,
+    z: 1, clip: "", edge: 0, shade: 0, mask: null });
+  const PF = V ? 2400 : 2200;
+  function iris_(u, o, i) {
+    const r = Math.hypot(W, H) * .56 * eIO3(u);
+    i.clip = `circle(${r.toFixed(1)}px at 50% 48%)`; i.z = 2; i.s = 1.1 - .1 * eOut3(u); i.br = .75 + .25 * u;
+    o.s = 1 + .3 * eIn2(u); o.br = 1 + .45 * u; o.blur = 6 * eIn2(u);
+    FXS.iris = { r, a: 1 - seg(u, .78, 1) };
+  }
+  function cubeY(u, o, i) {
+    const th = 90 * eIO3(u), c = W / 2, pull = -W * .38 * bell(u);
+    o.cz = i.cz = c; o.ry = -th; i.ry = 90 - th; o.tz = i.tz = pull;
+    o.blur = i.blur = 2.2 * bell(u); o.br = 1 - .5 * eIO2(u); i.br = .5 + .5 * eIO2(u); o.edge = i.edge = .9 * bell(u);
+    const p = th * Math.PI / 180, z = c * (Math.sin(p) + Math.cos(p)) - c + pull, k = PF / (PF - z);
+    FXS.edgeLine = { x1: W / 2 + c * (Math.cos(p) - Math.sin(p)) * k, y1: H / 2 - H / 2 * k, x2: W / 2 + c * (Math.cos(p) - Math.sin(p)) * k, y2: H / 2 + H / 2 * k, a: bell(u) };
+  }
+  function prismX(u, o, i) {
+    const th = 90 * eIO3(u), c = H / 2, pull = -H * .3 * bell(u);
+    o.cz = i.cz = c; o.rx = th; i.rx = th - 90; o.tz = i.tz = pull;
+    o.blur = i.blur = 2 * bell(u); o.br = 1 - .5 * eIO2(u); i.br = .5 + .5 * eIO2(u); o.edge = i.edge = .9 * bell(u);
+    const p = th * Math.PI / 180, z = c * (Math.sin(p) + Math.cos(p)) - c + pull, k = PF / (PF - z), y = c * (Math.cos(p) - Math.sin(p));
+    FXS.edgeLine = { x1: W / 2 - W / 2 * k, y1: H / 2 + y * k, x2: W / 2 + W / 2 * k, y2: H / 2 + y * k, a: bell(u) };
+  }
+  function tunnel(u, o, i) {
+    const a = seg(u, 0, .7), v = seg(u, .38, 1);
+    o.s = 1 + 2.4 * eIn3(a); o.blur = 16 * eIn2(a); o.op = 1 - eIn2(seg(u, .35, .75)); o.br = 1 + .4 * a;
+    i.s = .28 + .72 * eExpo(v); i.blur = 12 * (1 - eOut2(v)); i.op = clamp(v * 3, 0, 1); i.z = 2;
+    i.rad = 44 * (1 - eOut2(v)); i.edge = (1 - eOut2(v)) * clamp(v * 4, 0, 1);
+    if (v <= 0) i.vis = 0;
+    FXS.speed = { u, a: bell(u) };
+  }
+  function glassDive(u, o, i) {
+    const a = seg(u, 0, .46), b = seg(u, .54, 1);
+    let s, op;
+    if (u < .5) { s = .16 + .84 * eIn2(a); op = seg(u, 0, .14); } else { s = 1 + 1.7 * eIn3(b); op = 1 - seg(u, .62, .96); }
+    FXS.glass = { s, op, ry: 22 * (1 - eOut2(seg(u, 0, .5))), rx: -9 * (1 - eOut2(seg(u, 0, .5))), sw: seg(u, .2, .8) };
+    if (u < .5) { i.vis = 0; o.blur = 12 * eIn2(seg(u, .28, .5)); o.br = 1 - .15 * seg(u, .28, .5); }
+    else { o.vis = 0; i.blur = 12 * (1 - eOut2(seg(u, .5, .88))); i.s = 1.06 - .06 * eOut3(seg(u, .5, 1)); }
+  }
+  function flip(u, o, i) {
+    const a = seg(u, 0, .28), b = seg(u, .22, .78), c = seg(u, .72, 1), sh = .78;
+    const sc = 1 - (1 - sh) * eIO2(a) + (1 - sh) * eIO2(c), ph = 180 * eIO3(b), card = eIO2(a) * (1 - eIO2(c));
+    o.s = i.s = sc; o.rad = i.rad = 52 * card; o.edge = i.edge = card;
+    o.ry = ph; i.ry = ph - 180; o.tz = i.tz = -520 * bell(b);
+    o.br = 1 - .3 * bell(b); i.br = 1 - .3 * bell(b);
+    if (ph < 90) i.vis = 0; else o.vis = 0;
+    FXS.flash = { a: Math.pow(bell(b), 6) };
+  }
+  function voxel(u, o, i) {
+    o.z = 2; i.z = 1; o.mask = pOf(VX0 + u * (VX1 - VX0));
+    i.s = 1.04 - .04 * eOut2(u); i.br = .6 + .4 * u;
+  }
+  function page(u, o, i) {
+    const a = eIO3(u), th = 102 * a;
+    o.ox = 0; o.oy = 50; o.ry = th; o.z = 2; o.shade = .9 * a; o.edge = .8 * bell(u);
+    i.z = 1; i.br = .45 + .55 * a; i.s = .94 + .06 * eOut2(u);
+    if (th >= 90) o.vis = 0;
+    const p = th * Math.PI / 180, z = -W * Math.sin(p), k = PF / (PF - z), x = W / 2 + (W * Math.cos(p) - W / 2) * k;
+    FXS.edgeLine = { x1: x, y1: H / 2 - H / 2 * k, x2: x, y2: H / 2 + H / 2 * k, a: bell(u) };
+  }
+  function wipe(u, o, i) {
+    const e = eIO3(u), k = V ? .42 * W : .16 * W, xe = -1.3 * k + (W + 2.6 * k) * e;
+    i.clip = `polygon(-10px -10px, ${(xe + k).toFixed(1)}px -10px, ${(xe - k).toFixed(1)}px ${H + 10}px, -10px ${H + 10}px)`;
+    i.z = 2; i.s = 1.05 - .05 * eOut2(u); o.s = 1 + .05 * u; o.br = 1 + .2 * bell(u);
+    FXS.wipe = { xe, k, a: bell(u) };
+  }
+  const TR = [
+    { t0: 6.45, t1: 7.35, from: "A", fn: iris_, name: "Iris through the gold ring" },
+    { t0: 14.3, t1: 15.2, from: "B", fn: cubeY, name: "Cube rotate (Y)" },
+    { t0: 28.25, t1: 29.25, from: "A", fn: tunnel, name: "Z-tunnel whip with motion blur" },
+    { t0: 38.5, t1: 39.95, from: "B", fn: glassDive, name: "Camera dive through a glass panel" },
+    { t0: 50.15, t1: 51.3, from: "A", fn: flip, name: "Card-flip portal" },
+    { t0: VX0, t1: VX1, from: "B", fn: voxel, name: "Voxel shatter into gold particles" },
+    { t0: 64.25, t1: 65.2, from: "A", fn: page, name: "Page fold" },
+    { t0: 81.2, t1: 82.0, from: "B", fn: prismX, name: "Prism tilt (X)" },
+    { t0: 86.35, t1: 87.35, from: "A", fn: wipe, name: "Gold light-sweep wipe" },
+  ];
+  function faceStates(t) {
+    const S = { A: ID(), B: ID() }; let act = "A", T = null;
+    for (const tr of TR) { if (t >= tr.t1) act = tr.from === "A" ? "B" : "A"; else { if (t >= tr.t0) T = tr; break; } }
+    if (T) { const o = S[T.from], i = S[T.from === "A" ? "B" : "A"]; o.vis = i.vis = 1; T.fn((t - T.t0) / (T.t1 - T.t0), o, i, t); }
+    else S[act].vis = 1;
+    return S;
+  }
+  function applyFace(F, s) {
+    const el = F.el;
+    // display:none (not visibility) so scene blocks switched visible inside a hidden face cannot leak through
+    if (!s.vis || s.op <= .002) { el.style.display = "none"; F.shown = false; return false; }
+    el.style.display = "block"; el.style.visibility = "visible"; F.shown = true;
+    let tf = "";
+    if (s.tx || s.ty || s.tz) tf += `translate3d(${s.tx}px,${s.ty}px,${s.tz.toFixed(2)}px) `;
+    if (s.cz) tf += `translateZ(${-s.cz}px) `;
+    if (s.rx) tf += `rotateX(${s.rx.toFixed(3)}deg) `;
+    if (s.ry) tf += `rotateY(${s.ry.toFixed(3)}deg) `;
+    if (s.cz) tf += `translateZ(${s.cz}px) `;
+    if (Math.abs(s.s - 1) > 1e-4) tf += `scale(${s.s.toFixed(4)})`;
+    el.style.transform = tf || "none";
+    el.style.transformOrigin = `${s.ox}% ${s.oy}%`;
+    let f = "";
+    if (s.blur > .05) f += `blur(${s.blur.toFixed(2)}px) `;
+    if (Math.abs(s.br - 1) > .005) f += `brightness(${s.br.toFixed(3)})`;
+    el.style.filter = f || "none";
+    el.style.opacity = s.op >= .999 ? "1" : String(s.op);
+    el.style.zIndex = String(s.z);
+    el.style.borderRadius = s.rad > .2 ? s.rad.toFixed(1) + "px" : "0px";
+    el.style.clipPath = s.clip || "none";
+    const m = s.mask != null ? maskURL(s.mask) : "none";
+    el.style.webkitMaskImage = m; el.style.maskImage = m;
+    F.edge.style.opacity = s.edge.toFixed(3); F.shade.style.opacity = s.shade.toFixed(3);
+    return true;
+  }
+  function applyCam(F, t) {
+    const C = F.rig.CAM;
+    F.world.style.transform = `translateZ(${-C.dist}px) rotateZ(${C.roll}deg) rotateX(${C.pitch}deg) rotateY(${C.yaw}deg) translate3d(${-C.x}px,${-C.y}px,${-C.z}px)`;
+    F.stage.style.transform = `translate(${C.ox}px,${C.oy}px)`;
+    drawSky(t, F.rig, F.ctx);
+  }
+
+  // ------------------------------------------------------------ odometer drums
+  const CNT = { n0: 0, n1: 0, n2: 0, n3: 0, m0: 0, m1: 0, m2: 0, m3: 0 };
+  const ODO = [];
+  for (let i = 0; i < 4; i++) for (const [key, id] of [["n" + i, "s8n" + i], ["m" + i, "s8m" + i]]) {
+    const el = document.getElementById(id); if (!el) continue;
+    ODO.push({ key, dg: [...el.querySelectorAll(".dg")].map(d => ({ el: d, drum: d.firstElementChild, k: +d.dataset.k })),
+      cm: [...el.querySelectorAll(".cm")] });
+  }
+  function drawDrums() {
+    for (const o of ODO) {
+      const n = Math.max(0, CNT[o.key]);
+      for (const d of o.dg) {
+        const Pk = Math.pow(10, d.k);
+        let p;
+        if (d.k === 0) p = n % 10;
+        else { p = Math.floor(n / Pk) % 10; const r = (n % Pk) - (Pk - 1); if (r > 0) p += r; }
+        d.drum.style.transform = `translateZ(-1.69em) rotateX(${(36 * p).toFixed(3)}deg)`;
+        const op = d.k === 0 ? 1 : clamp((n - (Pk - 1)) / (Pk * .06), 0, 1);
+        d.el.style.opacity = op.toFixed(3); d.el.style.width = (.6 * op).toFixed(4) + "em";
+      }
+      const oc = clamp((n - 999) / 60, 0, 1);
+      for (const c of o.cm) { c.style.opacity = oc.toFixed(3); c.style.width = (.28 * oc).toFixed(4) + "em"; }
+    }
+  }
+
+  // ------------------------------------------------------------ FX canvas (flares, sweeps, speed lines, particles)
+  function fsprite(rgb) {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,248,230,1)"); gr.addColorStop(.2, `rgba(${rgb},.95)`);
+    gr.addColorStop(.5, `rgba(${rgb},.25)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+  }
+  const FSG = fsprite("242,210,122"), FSB = fsprite("147,197,253");
+  const SPEED = [];
+  for (let i = 0; i < 170; i++) SPEED.push({ a: rnd() * Math.PI * 2, r0: 60 + rnd() * 520, k: 2.4 + rnd() * 1.6, w: .8 + rnd() * 2.2, g: rnd() < .72, o: .25 + .75 * rnd() });
+  function rectOf(sel) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    document.querySelectorAll(sel).forEach(el => { const r = el.getBoundingClientRect(); x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); });
+    return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+  const LK1 = rectOf("#lk1 .lt"), LK10 = rectOf("#lk10 .lt");
+  // anamorphic flare: streak + core + blue/gold ghosts mirrored through the frame centre
+  function flare(x, y, a, len) {
+    if (a <= .003) return;
+    fx.globalCompositeOperation = "lighter";
+    const L2 = len || W * .9;
+    let g = fx.createLinearGradient(x - L2 / 2, 0, x + L2 / 2, 0);
+    g.addColorStop(0, "rgba(212,175,55,0)"); g.addColorStop(.42, `rgba(242,210,122,${.35 * a})`); g.addColorStop(.5, `rgba(255,244,214,${.85 * a})`);
+    g.addColorStop(.58, `rgba(242,210,122,${.35 * a})`); g.addColorStop(1, "rgba(212,175,55,0)");
+    fx.fillStyle = g; fx.fillRect(x - L2 / 2, y - 2.5, L2, 5);
+    g = fx.createLinearGradient(x - L2 / 3, 0, x + L2 / 3, 0);
+    g.addColorStop(0, "rgba(147,197,253,0)"); g.addColorStop(.5, `rgba(147,197,253,${.22 * a})`); g.addColorStop(1, "rgba(147,197,253,0)");
+    fx.fillStyle = g; fx.fillRect(x - L2 / 3, y - 9, L2 * 2 / 3, 18);
+    fx.globalAlpha = Math.min(1, a); const cs = 150 + 60 * a; fx.drawImage(FSG, x - cs / 2, y - cs / 2, cs, cs); fx.globalAlpha = 1;
+    const dx = W / 2 - x, dy = H / 2 - y;
+    for (const [f, rr, col, al] of [[.6, 26, "147,197,253", .16], [1.25, 60, "212,175,55", .10], [1.7, 110, "147,197,253", .08], [2.1, 36, "242,210,122", .14]]) {
+      const gx = x + dx * f, gy = y + dy * f, gr = fx.createRadialGradient(gx, gy, rr * .55, gx, gy, rr);
+      gr.addColorStop(0, `rgba(${col},${al * a * .4})`); gr.addColorStop(.85, `rgba(${col},${al * a})`); gr.addColorStop(1, `rgba(${col},0)`);
+      fx.fillStyle = gr; fx.beginPath(); fx.arc(gx, gy, rr, 0, Math.PI * 2); fx.fill();
+    }
+    fx.globalCompositeOperation = "source-over";
+  }
+  // diagonal light sweep, optionally confined to a rect (wordmark glint)
+  function sweep(u, a, R, bw) {
+    if (a <= .003 || u <= 0 || u >= 1) return;
+    const x0 = R ? R.x0 - 260 : -W * .5, x1 = R ? R.x1 + 260 : W * 1.5, y0 = R ? R.y0 - 30 : 0, y1 = R ? R.y1 + 30 : H;
+    const x = x0 + (x1 - x0) * u, w = bw || (R ? 120 : W * .22), sk = (y1 - y0) * .35;
+    fx.save(); fx.globalCompositeOperation = "lighter";
+    if (R) { fx.beginPath(); fx.rect(R.x0 - 40, y0, R.x1 - R.x0 + 80, y1 - y0); fx.clip(); }
+    const g = fx.createLinearGradient(x - w, 0, x + w, 0);
+    g.addColorStop(0, "rgba(242,210,122,0)"); g.addColorStop(.5, `rgba(255,236,190,${a})`); g.addColorStop(1, "rgba(242,210,122,0)");
+    fx.fillStyle = g; fx.beginPath(); fx.moveTo(x - w + sk, y0); fx.lineTo(x + w + sk, y0); fx.lineTo(x + w - sk, y1); fx.lineTo(x - w - sk, y1); fx.closePath(); fx.fill();
+    fx.restore();
+  }
+  function edgeGlow(e) {
+    if (!e || e.a <= .003) return;
+    fx.save(); fx.globalCompositeOperation = "lighter"; fx.lineCap = "round";
+    for (const [w, al] of [[26, .10], [10, .25], [3, .9]]) {
+      fx.strokeStyle = `rgba(242,210,122,${al * e.a})`; fx.lineWidth = w;
+      fx.beginPath(); fx.moveTo(e.x1, e.y1); fx.lineTo(e.x2, e.y2); fx.stroke();
+    }
+    fx.restore();
+    flare((e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2, .55 * e.a, W * .6);
+  }
+  const SWEEPS = [[8.5, 1.2], [30.4, 1.2], [41.2, 1.2], [52.4, 1.2], [66.6, 1.3], [83.1, 1.3]];
+  function drawFX(t) {
+    fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, W, H);
+    // S1 / S10 core streak and wordmark glints
+    flare(W / 2, LK1.cy - (V ? 10 : 6), .55 * seg(t, .2, 1.3) * (1 - seg(t, 2.2, 2.9)) + .9 * bell(seg(t, 6.05, 6.95)), W * 1.1);
+    sweep(seg(t, 4.45, 5.45), .42, LK1); flare(LK1.x0 - 120 + (LK1.x1 - LK1.x0 + 240) * eIO2(seg(t, 4.45, 5.45)), LK1.cy - 10, .7 * bell(seg(t, 4.45, 5.45)), W * .7);
+    flare(W / 2, LK10.cy - 6, .5 * seg(t, 87.2, 87.9) * (1 - seg(t, 88.0, 88.6)), W * 1.1);
+    sweep(seg(t, 88.95, 89.95), .42, LK10); flare(LK10.x0 - 120 + (LK10.x1 - LK10.x0 + 240) * eIO2(seg(t, 88.95, 89.95)), LK10.cy - 10, .7 * bell(seg(t, 88.95, 89.95)), W * .7);
+    for (const [s, d] of SWEEPS) sweep(eIO2(seg(t, s, s + d)), .085, null);
+    // transitions
+    if (FXS.iris && FXS.iris.r > 1 && FXS.iris.a > 0) {
+      const r = FXS.iris.r; iris.style.visibility = "visible"; iris.style.opacity = FXS.iris.a.toFixed(3);
+      iris.style.width = iris.style.height = (2 * r).toFixed(1) + "px"; iris.style.left = (W / 2 - r).toFixed(1) + "px"; iris.style.top = (H * .48 - r).toFixed(1) + "px";
+      flare(W / 2 + r * .707, H * .48 - r * .707, .6 * FXS.iris.a, W * .5);
+    } else iris.style.visibility = "hidden";
+    if (FXS.glass && FXS.glass.op > .002) {
+      const G = FXS.glass; glass.style.visibility = "visible"; glass.style.opacity = G.op.toFixed(3); glass.style.zIndex = "5";
+      glass.style.transform = `rotateX(${G.rx.toFixed(3)}deg) rotateY(${G.ry.toFixed(3)}deg) scale(${G.s.toFixed(4)})`;
+      gsw.style.transform = `translateX(${(-60 + 440 * G.sw).toFixed(1)}%) skewX(-18deg)`;
+      if (G.s > .7 && G.s < 1.6) flare(W * (.15 + .7 * G.sw), H * .3, .5 * G.op * bell(G.sw), W * .8);
+    } else glass.style.visibility = "hidden";
+    if (FXS.speed) {
+      const u = FXS.speed.u, a = FXS.speed.a; fx.save(); fx.globalCompositeOperation = "lighter"; fx.lineCap = "round";
+      for (const s of SPEED) {
+        const r = s.r0 * Math.exp(s.k * u), l = 40 + r * .45 * u;
+        const ca = Math.cos(s.a), sa = Math.sin(s.a);
+        fx.strokeStyle = s.g ? `rgba(242,210,122,${.55 * a * s.o})` : `rgba(147,197,253,${.45 * a * s.o})`; fx.lineWidth = s.w * (1 + u);
+        fx.beginPath(); fx.moveTo(W / 2 + ca * r, H / 2 + sa * r); fx.lineTo(W / 2 + ca * (r + l), H / 2 + sa * (r + l)); fx.stroke();
+      }
+      fx.restore(); flare(W / 2, H / 2, .5 * a, W);
+    }
+    if (FXS.flash) {
+      const a = FXS.flash.a; fx.save(); fx.globalCompositeOperation = "lighter";
+      const g = fx.createLinearGradient(W / 2 - 70, 0, W / 2 + 70, 0);
+      g.addColorStop(0, "rgba(242,210,122,0)"); g.addColorStop(.5, `rgba(242,210,122,${.38 * a})`); g.addColorStop(1, "rgba(242,210,122,0)");
+      fx.fillStyle = g; fx.fillRect(W / 2 - 90, H * .1, 180, H * .8); fx.restore(); flare(W / 2, H / 2, .8 * a, W);
+    }
+    edgeGlow(FXS.edgeLine);
+    if (FXS.wipe) {
+      const { xe, k, a } = FXS.wipe; fx.save(); fx.globalCompositeOperation = "lighter";
+      for (const [w, al] of [[160, .16], [50, .35], [8, .9]]) {
+        const g = fx.createLinearGradient(xe - w, 0, xe + w, 0);
+        g.addColorStop(0, "rgba(242,210,122,0)"); g.addColorStop(.5, `rgba(255,236,190,${al * a})`); g.addColorStop(1, "rgba(242,210,122,0)");
+        fx.fillStyle = g; fx.beginPath(); fx.moveTo(xe - w + k, -10); fx.lineTo(xe + w + k, -10); fx.lineTo(xe + w - k, H + 10); fx.lineTo(xe - w - k, H + 10); fx.closePath(); fx.fill();
+      }
+      fx.restore(); const yf = H * .4; flare(xe + k - 2 * k * (yf + 10) / (H + 20), yf, .9 * a, W);
+    }
+    // voxel glints + particles (scene 6 -> 7)
+    if (t > VX0 && t < VX1 + .1) {
+      const p = pOf(t); fx.save(); fx.globalCompositeOperation = "lighter";
+      for (let j = 0; j < NCY; j++) for (let i = 0; i < NCX; i++) {
+        const a = cellA(j * NCX + i, p); if (a <= 0 || a >= 1) continue;
+        const g = 4 * a * (1 - a);
+        fx.fillStyle = `rgba(242,210,122,${.22 * g})`; fx.fillRect(i * CELL + 2, j * CELL + 2, CELL - 4, CELL - 4);
+        fx.strokeStyle = `rgba(255,236,190,${.5 * g})`; fx.lineWidth = 1.5; fx.strokeRect(i * CELL + 2, j * CELL + 2, CELL - 4, CELL - 4);
+      }
+      fx.restore();
+    }
+    if (t > VX0 && t < 60.1) {
+      fx.save(); fx.globalCompositeOperation = "lighter";
+      for (const q of PARTS) {
+        if (t < q.te) continue;
+        const u = clamp((t - q.te) / (q.ta - q.te), 0, 1), e = eIO3(u), a = clamp((t - q.te) / .08, 0, 1) * (1 - seg(t, q.ta + .05, q.ta + .5));
+        if (a <= .01) continue;
+        const pos = v => { const w = 1 - v; return [w * w * q.sx + 2 * w * v * q.cx + v * v * q.tx, w * w * q.sy + 2 * w * v * q.cy + v * v * q.ty]; };
+        const [x, y] = pos(e);
+        if (u > 0 && u < 1) {
+          const [x2, y2] = pos(eIO3(Math.max(0, u - .07)));
+          fx.strokeStyle = q.b ? `rgba(242,210,122,${.45 * a})` : `rgba(147,197,253,${.4 * a})`; fx.lineWidth = q.r * .7;
+          fx.beginPath(); fx.moveTo(x2, y2); fx.lineTo(x, y); fx.stroke();
+        }
+        const sz = q.r * 5; fx.globalAlpha = a; fx.drawImage(q.b ? FSG : FSB, x - sz / 2, y - sz / 2, sz, sz); fx.globalAlpha = 1;
+      }
+      fx.restore();
+    }
+  }
+
+  function renderAt(t) {
+    camTL.seek(t, true);
+    for (const k in FXS) delete FXS[k];
+    const S = faceStates(t);
+    for (const k of ["A", "B"]) if (applyFace(FACES[k], S[k])) applyCam(FACES[k], t);
+    drawDrums();
+    drawFX(t);
+  }
+
+  // ------------------------------------------------------------ DOM timeline helpers
+  const tl = gsap.timeline({ paused: true });
+  function fi(sel, t, d, from, to, ease) {
+    tl.fromTo(sel, from, Object.assign({ duration: d, ease: ease || "power3.out", immediateRender: false }, to), t);
+  }
+  function vis(sel, a, b) { tl.set(sel, { visibility: "visible" }, a); if (b != null) tl.set(sel, { visibility: "hidden" }, b); }
+  // kinetic type: per-word 3D rise (rotateX from below, settles flat)
+  function wIn(sel, t, st) {
+    fi(sel + " .wd", t, .65, { opacity: 0, rotationX: -82, yPercent: 45, filter: "blur(8px)" },
+      { opacity: 1, rotationX: 0, yPercent: 0, filter: "blur(0px)", stagger: st || .07 }, "power3.out");
+  }
+  function wOut(sel, t) { fi(sel + " .wd", t, .24, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", stagger: .015 }, "power2.in"); }
+  function fadeIn(sel, t, d, st) { fi(sel, t, d || .7, { opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "blur(0px)", stagger: st || 0 }, "power2.out"); }
+  function fadeOut(sel, t, d) { fi(sel, t, d || .4, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in"); }
+  function draw(sel, t, d, st) { fi(sel, t, d || 1.1, { "--d": 1 }, { "--d": 0, stagger: st || 0 }, "power2.inOut"); }
+  function kick(sel, t) { fi(sel, t, .8, { opacity: 0, letterSpacing: "0.62em" }, { opacity: 1, letterSpacing: "0.3em" }, "expo.out"); }
+  function letters(sel, t, st) {
+    fi(sel, t, .95, { opacity: 0, rotationY: -100, y: 34, filter: "blur(12px)" }, { opacity: 1, rotationY: 0, y: 0, filter: "blur(0px)", stagger: st }, "expo.out");
+  }
+  function invEase(name, q) { const e = gsap.parseEase(name); let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (e(m) < q) lo = m; else hi = m; } return (lo + hi) / 2; }
+
+  // HUD blocks live on their scene's face: show each only while its scene is on screen
+  for (const [sel, a, b] of [["#lk1", 0, 7.4], ["#h2", 6.4, 15.25], ["#h3,#h3s", 14.25, 29.3], ["#h4,#h4list,#h4pips", 28.2, 40.0],
+    ["#h5", 39.0, 51.3], ["#h6", 50.1, 59.25], ["#h7", 58.25, 65.25], ["#h8,#h8f", 64.2, 74.35], ["#h8d", 73.8, 82.05],
+    ["#h9", 81.15, 87.4], ["#lk10,#h10", 86.3, 93.1]]) {
+    const els = [...document.querySelectorAll(sel)];
+    if (els.length) { if (a > 0) tl.set(els, { visibility: "hidden" }, 0); vis(els, a, b); }
+  }
+
+  // ============================================================ S1 cold open 0-7 (face A)
+  RG = RA;
+  vis("#s1", 0, 7.4);
+  cam(0, 3.8, { dist: 0, roll: 0 }, "power3.out");
+  cam(0, 6.2, { yaw: 5 }, "sine.inOut");
+  cam(3.8, 2.4, { dist: -160 }, "sine.inOut");
+  cam(6.2, .9, { dist: -1150 }, "power3.in");
+  amb("FLOOR", 2.2, 2.4, .6);
+  amb("SHAFT", 1.0, 2.6, 1); amb("SHAFT", 5.9, .8, 0);
+  fi("#s1core", 0, 1.4, { opacity: .45, scale: .55 }, { opacity: 1, scale: 1 }, "power2.out");
+  fi("#s1core", 3.0, 1.2, { opacity: 1 }, { opacity: .5 }, "sine.inOut");
+  fi("#s1core", 6.2, .7, { opacity: .5, scale: 1 }, { opacity: 1, scale: 2.3 }, "power3.in");
+  fi("#s1ringA,#s1ringB", .5, 1.2, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  tl.fromTo("#s1ringA", { rotation: 0 }, { rotation: 140, duration: 7.4, ease: "none", immediateRender: false }, 0);
+  tl.fromTo("#s1ringB", { rotation: 0 }, { rotation: -110, duration: 7.4, ease: "none", immediateRender: false }, 0);
+  fi("#lk1 .lk-kick", 0, 1.2, { opacity: .6, letterSpacing: "0.62em" }, { opacity: 1, letterSpacing: "0.34em" }, "expo.out");
+  fi("#lk1 .lk-back", 2.2, 1.0, { opacity: 0 }, { opacity: 1 }, "sine.inOut");
+  letters("#lk1 .lt", 2.6, .08);
+  fi("#lk1 .lk-rule", 4.2, .8, { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1 }, "power3.out");
+  fi("#lk1", 6.2, .5, { opacity: 1, scale: 1, filter: "blur(0px)" }, { opacity: 0, scale: 1.22, filter: "blur(10px)" }, "power2.in");
+
+  // ============================================================ S2 problem 7-15 (face B)
+  RG = RB;
+  const s2 = L.s2, T2S = 6.6, T2D = 7.6;
+  vis("#s2", 6.4, 15.25);
+  cut(6.4, { x: 0, y: 0, z: 0, dist: -P, yaw: s2.yaw0, pitch: 3, roll: 0 });
+  cam(T2S, T2D, { yaw: s2.yaw1 }, "power1.inOut");
+  cam(T2S, 7.8, { pitch: -3 }, "sine.inOut");
+  cam(14.2, 1.0, { yaw: s2.yaw1 + 28 }, "power2.in");
+  amb("SHAFT", 6.4, .1, .35);
+  fadeIn("#s2 .pnl", 6.5, .8, .05);
+  draw("#s2 .ico", 6.8, 1.3, .1);
+  {
+    const thr = V ? 24 : 34, e = "power1.inOut";
+    for (let i = 0; i < 6; i++) {
+      const q = (s2.step * i + thr - s2.yaw0) / (s2.yaw1 - s2.yaw0);
+      if (q > 0 && q < 1) fadeOut(`#s2c${i}`, T2S + T2D * invEase(e, q) - .2, .4);
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const q = (s2.step * i - s2.yaw0) / (s2.yaw1 - s2.yaw0);
+    if (q <= 0) continue;
+    const tc = q >= 1 ? 13.6 : T2S + T2D * invEase("power1.inOut", q);
+    fi(`#s2c${i} .lit`, tc - .35, .3, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    if (q < 1 && tc + .5 < 13.9) fi(`#s2c${i} .lit`, tc + .5, .4, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  }
+  wIn("#h2", 7.4);
+
+  // ============================================================ S3 how it works 15-29 (face A)
+  RG = RA;
+  const s3 = L.s3, gap = s3.gap;
+  vis("#s3", 14.25, 29.3);
+  const nodePos = i => (i - 1.5) * gap;
+  if (!V) {
+    cut(14.25, { x: nodePos(0) + 160, y: 20, z: 0, dist: s3.dist, yaw: 0, pitch: -6, roll: 0 });
+    cam(14.9, 1.3, { yaw: 22 }, "power3.out");
+  } else {
+    cut(14.25, { x: 0, y: nodePos(0) + 60, z: 0, dist: s3.dist, yaw: 0, pitch: 14, roll: 0, oy: 30 });
+    cam(14.9, 1.3, { pitch: 8 }, "power3.out");
+    cam(14.9, 9.0, { yaw: -6 }, "sine.inOut");
+  }
+  amb("SHAFT", 14.25, .1, 0); amb("FLOOR", 14.25, .1, .6);
+  fadeIn("#s3 .node", 14.35, .7, .08);
+  draw("#s3 .ico", 14.6, 1.2, .15);
+  const railAx = V ? "scaleY" : "scaleX", railO = V ? "50% 0%" : "0% 50%";
+  tl.set("#s3rail", { [railAx]: 0, transformOrigin: railO }, 14.25);
+  fi("#s3rail,#s3 .stem", 14.6, .8, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  fi("#s3pulse", 15.7, .6, { opacity: 0, scale: .3 }, { opacity: 1, scale: 1 }, "expo.out");
+  fi("#s3n0 .lit", 16.0, .4, { opacity: 0 }, { opacity: 1 });
+  for (let i = 0; i < 3; i++) {
+    const ts = 16.6 + i * 2.6;
+    const ax = V ? "y" : "x";
+    fi("#s3pulse", ts, 2.0, { [ax]: i * gap }, { [ax]: (i + 1) * gap }, "power2.inOut");
+    fi("#s3rail", ts, 2.0, { [railAx]: i / 3 }, { [railAx]: (i + 1) / 3 }, "power2.inOut");
+    if (!V) cam(ts + .12, 2.1, { x: nodePos(i + 1) + 160 }, "power2.inOut");
+    else cam(ts + .12, 2.1, { y: nodePos(i + 1) + 60 }, "power2.inOut");
+    fi(`#s3n${i + 1} .lit`, ts + 1.85, .4, { opacity: 0 }, { opacity: 1 });
+  }
+  if (!V) cam(24.05, 3.0, { x: 0, y: 40, yaw: 0, pitch: -3, dist: 1130 }, "power2.inOut");
+  else cam(24.05, 3.0, { y: 0, yaw: 0, pitch: 0, dist: 1350, oy: -20 }, "power2.inOut");
+  cam(28.2, .9, { dist: -650 }, "power3.in");
+  kick("#h3 .kick", 15.3);
+  if (V) fi("#h3 .kick", 16.3, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  else fi("#h3 .kick", 28.3, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  wIn("#h3s", 25.5); wOut("#h3s", 28.3);
+
+  // ============================================================ S4 eight gates 29-40 (face B)
+  RG = RB;
+  const s4 = L.s4;
+  vis("#s4", 28.2, 40.0);
+  const gz = k => -k * s4.sp + s4.stop - P;
+  cut(28.2, { x: 0, y: s4.fy, z: gz(0) + 2650, dist: 0, yaw: 0, pitch: 0, roll: -2, ox: s4.fx, oy: V ? 150 : 0 });
+  cam(28.7, 1.2, { z: gz(0) }, "expo.out");
+  cam(28.7, 9.7, { roll: 2 }, "sine.inOut");
+  amb("SHAFT", 28.2, .1, 0); amb("FLOOR", 28.2, .1, .35);
+  for (let k = 0; k < 8; k++) fi(`#s4g${k}`, 28.6 + k * .06, .7, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  for (let k = 0; k < 8; k++) {
+    const tlit = 29.65 + k * 1.1;
+    if (k > 0) {
+      const tm = 29.9 + (k - 1) * 1.1;
+      cam(tm, .7, { z: gz(k) }, "power2.inOut");
+      fi(`#s4g${k - 1}`, tm + .18, .3, { opacity: 1 }, { opacity: 0 }, "power1.in");
+    }
+    fi(`#s4g${k} .gate-lit`, tlit, .35, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    fi(`#s4g${k} .pchk`, tlit, .35, { opacity: 0, scale: .4 }, { opacity: 1, scale: 1 }, "expo.out");
+    fi(`#s4g${k} .plate .dot`, tlit + .05, .3, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    if (!V) {
+      fi(`#h4i${k} .gname`, tlit, .3, { color: "#93C5FD" }, { color: "#F2D27A" }, "power2.out");
+      fi(`#h4i${k} .gck svg`, tlit, .3, { opacity: 0, scale: .4 }, { opacity: 1, scale: 1 }, "expo.out");
+    } else {
+      fi(`#h4p${k}`, tlit, .3, { "--on": 0 }, { "--on": 1 }, "power2.out");
+    }
+  }
+  cam(38.4, 1.1, { z: gz(7) - 1700, pitch: -40 }, "power2.in");
+  wIn("#h4", 29.3);
+  if (!V) fi("#h4list .gi", 29.5, .5, { opacity: 0, x: -20 }, { opacity: 1, x: 0, stagger: .06 }, "expo.out");
+  else fi("#h4pips i", 29.5, .5, { opacity: 0 }, { opacity: 1, stagger: .05 }, "power2.out");
+
+  // ============================================================ S5 protection 40-51 (face A)
+  RG = RA;
+  const s5 = L.s5;
+  vis("#s5", 39.0, 51.3);
+  cut(39.0, { x: 0, y: s5.y, z: 0, dist: s5.d0, yaw: -10, pitch: -58, roll: 0, ox: 0, oy: V ? 120 : 0 });
+  cam(39.3, 7.3, { pitch: -12, dist: s5.d1, yaw: 0 }, "power2.inOut");
+  cam(46.6, 3.6, { pitch: -9, dist: s5.d1 - 40 }, "sine.inOut");
+  amb("FLOOR", 39.0, 1.2, .6);
+  fi("#s5base", 39.2, .9, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  fadeIn("#s5 .tile", 39.3, .7, .07);
+  draw("#s5 .ico", 39.6, 1.2, .1);
+  for (let i = 0; i < 6; i++) {
+    const t = 41.6 + i * .6;
+    fi(`#s5t${i} .lit`, t, .4, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    fi(`#s5t${i} .tdot`, t + .05, .3, { opacity: 0, scale: .3 }, { opacity: 1, scale: 1 }, "expo.out");
+  }
+  fi("#s5ring", 42.2, 2.2, { attr: { "stroke-dashoffset": 188.5 } }, { attr: { "stroke-dashoffset": 0 } }, "power2.inOut");
+  fi("#s5knob", 42.8, .45, { x: 0 }, { x: 40 }, "power3.out");
+  wIn("#h5", 40.3);
+
+  // ============================================================ S6 control 51-59 (face B)
+  RG = RB;
+  const s6 = L.s6;
+  vis("#s6", 50.1, 59.25);
+  cut(50.1, { x: 0, y: 0, z: 0, dist: s6.dist + 320, yaw: -32, pitch: 4, roll: 0, ox: s6.ox, oy: s6.oy });
+  cam(50.9, 7.7, { yaw: 24 }, "power2.inOut");
+  cam(50.9, 2.2, { dist: s6.dist }, "expo.out");
+  cam(50.9, 7.7, { pitch: -3 }, "sine.inOut");
+  amb("FLOOR", 50.1, .1, .45);
+  fadeIn("#s6phone", 50.4, .7);
+  fi("#s6bar1", 52.4, 1.1, { scaleX: 0 }, { scaleX: .64 }, "power3.out");
+  fi("#s6bar2", 52.7, 1.1, { scaleX: 0 }, { scaleX: .2 }, "power3.out");
+  fi("#s6blk", 54.0, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  fi("#s6rdy", 54.05, .35, { opacity: 0, scale: .85 }, { opacity: 1, scale: 1 }, "expo.out");
+  kick("#h6 .kick", 51.4);
+  wIn("#h6a", 51.7); wIn("#h6b", 54.4, .06);
+
+  // ============================================================ S7 license 59-65 (face A, rack focus)
+  RG = RA;
+  vis("#s7", 58.25, 65.25);
+  cut(58.25, { x: 0, y: 0, z: 0, dist: 440, yaw: V ? 0 : -7, pitch: V ? 4 : 0, roll: 0, ox: 0, oy: V ? 60 : 0 });
+  cam(58.6, 6.4, V ? { dist: 200, pitch: -2 } : { dist: 150, yaw: 6 }, "sine.inOut");
+  amb("FLOOR", 58.25, .1, .4); amb("SHAFT", 58.25, 1.5, .45);
+  const B = (a) => `blur(${a}px)`;
+  fi("#s7card", 58.55, .8, { opacity: 0, filter: B(16) }, { opacity: 1, filter: B(0) }, "power2.out");
+  fi("#s7dev", 58.55, .8, { opacity: 0, filter: B(16) }, { opacity: .6, filter: B(8) }, "power2.out");
+  fi("#s7acc", 58.55, .8, { opacity: 0, filter: B(16) }, { opacity: .5, filter: B(14) }, "power2.out");
+  fi("#s7card", 61.2, .6, { opacity: 1, filter: B(0) }, { opacity: .55, filter: B(10) }, "power2.inOut");
+  fi("#s7dev", 61.2, .6, { opacity: .6, filter: B(8) }, { opacity: 1, filter: B(0) }, "power2.inOut");
+  fi("#s7acc", 61.2, .6, { opacity: .5, filter: B(14) }, { opacity: .6, filter: B(8) }, "power2.inOut");
+  fi("#s7card", 62.9, .6, { opacity: .55, filter: B(10) }, { opacity: .45, filter: B(14) }, "power2.inOut");
+  fi("#s7dev", 62.9, .6, { opacity: 1, filter: B(0) }, { opacity: .55, filter: B(8) }, "power2.inOut");
+  fi("#s7acc", 62.9, .6, { opacity: .6, filter: B(8) }, { opacity: 1, filter: B(0) }, "power2.inOut");
+  kick("#h7 .kick", 59.3);
+  fi("#h7a .wd", 59.35, .5, { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", stagger: .03 }, "power2.out");
+  wIn("#h7b", 61.3); wIn("#h7c", 63.0);
+
+  // ============================================================ S8a outcome 65-74 (face B)
+  RG = RB;
+  vis("#s8", 64.2, 74.35);
+  cut(64.2, { x: 0, y: 0, z: 0, dist: 360, yaw: 8, pitch: 2, roll: 0, ox: 0, oy: 0 });
+  cam(64.6, 8.8, { dist: 30, yaw: -1.5, pitch: 0 }, "power2.out");
+  amb("FLOOR", 64.2, .1, .3);
+  fi("#s8 .pnl", 64.75, 1.2, { opacity: 0, rotationY: 70, transformOrigin: "0% 50%" }, { opacity: 1, rotationY: 0, stagger: .12 }, "expo.out");
+  for (let i = 0; i < 4; i++) {
+    camTL.fromTo(CNT, { ["n" + i]: 0 }, { ["n" + i]: LAYO.n8[i], duration: 2.2, ease: "power2.out", immediateRender: false }, 66.2 + i * .15);
+    camTL.fromTo(CNT, { ["m" + i]: 0 }, { ["m" + i]: LAYO.m8[i], duration: 2.0, ease: "power2.out", immediateRender: false }, 67.0 + i * .15);
+    fi(`#s8c${i} .lit`, 68.7 + i * .1, .5, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  }
+  wIn("#h8", 64.95);
+  fi("#h8f", 66.0, .8, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  // rack focus into the disclaimer
+  fi("#h8 .wd", 73.5, .5, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in");
+  fi("#h8f", 73.5, .5, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in");
+  fi("#s8 .pnl", 73.5, .8, { opacity: 1, z: 0, filter: "blur(0px)" }, { opacity: 0, z: -500, filter: "blur(16px)", stagger: .03 }, "power2.in");
+
+  // ============================================================ S8b disclaimer 74-81.5 (face B, static)
+  amb("SKY", 73.8, .6, .32);
+  amb("FLOOR", 73.8, .6, .12);
+  cut(74.3, { dist: 0, x: 0, y: 0, z: 0, pitch: 0, oy: 0 });
+  cam(74.3, 7.7, { yaw: RB.cur.yaw + 5 }, "none");
+  fi("#h8d", 73.85, .45, { opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "blur(0px)" }, "power2.out");
+
+  // ============================================================ S9 pricing 81.5-87 (face A)
+  RG = RA;
+  const s9 = L.s9;
+  vis("#s9", 81.15, 87.4);
+  cut(81.15, { x: V ? 0 : -260, y: V ? -160 : 0, z: 0, dist: 280, yaw: 10, pitch: V ? 6 : 0, roll: 0 });
+  cam(81.3, 1.9, { x: 0, y: 0, yaw: 0, pitch: 0, dist: 120 }, "expo.out");
+  cam(83.2, 3.4, { dist: 60 }, "sine.inOut");
+  amb("FLOOR", 81.15, .1, .5); amb("SHAFT", 81.15, 1.5, .6);
+  fi("#s9a", 81.35, 1.3, { opacity: 0, rotationY: -75, x: -260 }, { opacity: 1, rotationY: 0, x: 0 }, "expo.out");
+  fi("#s9b", 81.53, 1.3, { opacity: 0, rotationY: 75, x: 260 }, { opacity: 1, rotationY: 0, x: 0 }, "expo.out");
+  kick("#h9 .kick", 81.6);
+
+  // ============================================================ S10 end card 87-93 (face B)
+  RG = RB;
+  vis("#s10", 86.3, 93.1);
+  amb("SKY", 86.3, .1, 1);
+  cut(86.3, { x: 0, y: 0, z: 0, dist: -280, yaw: -4, pitch: 0, roll: 0 });
+  cam(86.5, 6.5, { dist: 520, yaw: 0, pitch: -4 }, "power2.out");
+  amb("FLOOR", 86.3, 1.5, .4); amb("SHAFT", 86.3, 2.0, .8);
+  fi("#s10core", 86.45, 1.5, { opacity: 0, scale: .7 }, { opacity: .7, scale: 1 }, "power2.out");
+  fi("#s10ring", 86.6, 1.3, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  tl.fromTo("#s10ring", { rotation: 0 }, { rotation: 75, duration: 6.7, ease: "none", immediateRender: false }, 86.3);
+  fi("#lk10 .lk-back", 86.8, .9, { opacity: 0 }, { opacity: 1 }, "sine.inOut");
+  fi("#lk10 .lk-kick", 87.1, .9, { opacity: 0, letterSpacing: "0.62em" }, { opacity: 1, letterSpacing: "0.34em" }, "expo.out");
+  letters("#lk10 .lt", 87.3, .06);
+  fi("#lk10 .lk-rule", 88.2, .8, { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1 }, "power3.out");
+  wIn("#h10 .body", 88.45, .045); wIn("#h10 .small", 89.0, .04);
+
+  // ------------------------------------------------------------ finish
+  tl.set({}, {}, 93); camTL.set({}, {}, 93);
+  window.addEventListener("hf-seek", e => renderAt(e.detail.time));
+  tl.eventCallback("onUpdate", () => renderAt(tl.time()));
+  renderAt(0);
+  window.__timelines["main"] = tl;
+  window.__TR = TR.map(x => [x.t0, x.t1, x.name]);
+})();
+</script>
+</body></html>
