@@ -65,11 +65,18 @@ Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: dis
 | Early closes 2027 cross-check | 4 third-party calendars agree; cmegroup.com 503 → still UNVERIFIED | 4779b26 |
 | HyperFrames UI (D225) | glass, aurora, count-up hero, chart-story bars, title lockups, ticker, recent-days bars | c5d36ca, 521ce77 |
 | Audit #7, #2 (code), #5 rest, #6 min, #4 opt-in (D226) | all inert until switched on; .env lock grant-first + read check | 452cfe4..231b501 |
+| Reconcile acts (D227, owner "do everything") | confirmed unmanaged position flattened; phantom booked via closing; failed flatten retried | fcd8160 |
+| Audit #6 full (opt-in) | PAYTIENCE_KEYSTORE=dpapi keeps the master key in Windows DPAPI (verify-before-delete); untested on real Windows | 50cd3a4, b11ca6a |
+| Audit #2 CI | release job signs zips when the UPDATE_SIGNING_KEY secret exists (owner makes the key; secrets API not reachable here) | 6c2d977 |
+| Marketing | landing page at 2x + 9:16 phone screens | d4755f0 |
 
 ## Open (owner decision or later work)
 - Reconcile follow-up (owner decision): auto-flatten a position Paytience does not track on an armed account? Today it
   alerts + pauses only.
 - Audit #1/#2 (copy protection + update integrity): separate release repo with no source token, Ed25519-signed
   update zips (needs a CI secret from the owner), thin client for customers (security/RESULTS.md §B).
-- Audit #2 signing key + CI secret (owner), #6 full keychain/DPAPI migration, #9 per-install dev secret.
+- Audit #2: owner creates the key pair + GitHub secret, sends the PUBLIC key → embed it (SIGNING_HOWTO.md).
+- #9 per-install dev secret: NOT built (owner 2026-12-08: the client version logs in with a license # instead).
+- Part B in progress (owner "Do everything" 2026-12-08): Task 1.1 fix round 1, then 1.2 → Phase 8 in worktree
+  partb-local, merged onto the branch after tonight's no-Part-B release.
 - Step 3 Part B (multi-week, never on the Update button without the owner's go-ahead), W3/W5 data.
