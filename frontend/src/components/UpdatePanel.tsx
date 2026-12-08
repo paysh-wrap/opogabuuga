@@ -99,6 +99,9 @@ export function UpdateGate({ children }: { children: JSX.Element }) {
     }
   }, [d, check]);
   const mustUpdate = !!d && d.desktop && d.last_check?.available === true && !d.blocked;
+  // Show nothing but this screen until the update check has answered (desktop + token); a failed check never bricks the app.
+  const checking = q.isLoading || (!!d && d.desktop && d.token_set && !d.last_check && !check.isError);
+  if (checking) return <p data-testid="update-checking" className="p-6" role="status">Checking for updates…</p>;
   if (!mustUpdate) return children;
   return (
     <div data-testid="update-gate" role="alertdialog" aria-label="Update required"
