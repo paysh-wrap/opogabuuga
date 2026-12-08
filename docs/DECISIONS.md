@@ -1273,3 +1273,5 @@ Edit: real accounts only, disarmed, no open trade, id unique. Delete: disarmed, 
 Connected add-on = OK; saved but not connected = FAIL with the reason. /api/connections returns bridges{} status even while dev cards are hidden.
 
 ## D209 (user 2026-12-08): direct Tradovate API card hidden (developer-only); AnkhReflect is the route. Held for the next release with the client-mode work.
+
+## D210 (user 2026-12-08): paper accounts deletable with history (rows copied into the audit log first; real accounts with history still refused); dashboard totals count armed accounts only.

@@ -35,7 +35,7 @@ function Gauge({ value, max, label }: { value: number; max: number; label: strin
 }
 
 export default function MissionBento({ accounts, mode }: { accounts: BentoAcct[]; mode: string }) {
-  const ok = accounts.filter((a) => !a.error);
+  const ok = accounts.filter((a) => !a.error && a.armed); // D210: totals = armed accounts only
   // Focus = the account closest to its drawdown limit (smallest cushion): that is the one that can break a rule.
   const focus = ok.filter((a) => a.to_mll != null).sort((a, b) => Number(a.to_mll) - Number(b.to_mll))[0];
   const today = ok.reduce((x, a) => x + Number(a.today_pnl ?? 0), 0);

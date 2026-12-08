@@ -342,20 +342,31 @@ async def delete_account(
 ) -> dict[str, Any]:
     """D202: remove an account. Only disarmed, with no open trade; an account with trade/order/payout history is kept
     (SAVE RULE: records are never lost) and the refusal says so."""
-    from app.models import AccountStageHistory, DailyAccountStats, Order, Payout, Trade
+    from app.models import AccountStageHistory, DailyAccountStats, Fill, Order, Payout, Trade
 
     a = db.get(Account, acct_id)
     if a is None:
         raise HTTPException(404, "no such account")
     if a.armed or any(t.account == a.broker_account_id for t in _ctl(request).om.trades.values()):
         raise HTTPException(409, "disarm the account and close its open trade first")
-    for m in (Trade, Order, Payout):
-        if db.execute(select(m).where(m.account_id == a.id).limit(1)).first():
-            raise HTTPException(409, "account has trade history (kept for your records) - cannot delete")
+    hist = [(m, list(db.execute(select(m).where(m.account_id == a.id)).scalars())) for m in (Trade, Order, Payout)]
+    if any(rows for _, rows in hist) and not a.is_sim:
+        raise HTTPException(409, "real account has trade history (kept for your records) - cannot delete")
+    # D210: a PAPER account may be deleted with its history; every row is first copied into the audit log (never lost)
+    export: dict[str, list[dict[str, str]]] = {}
+    orders = dict(hist)[Order]
+    fills = [f for o in orders for f in db.execute(select(Fill).where(Fill.order_id == o.id)).scalars()]
+    trades, payouts = dict(hist)[Trade], dict(hist)[Payout]
+    for name, rows in (("trades", trades), ("orders", orders), ("fills", fills), ("payouts", payouts)):
+        export[name] = [{c.name: str(getattr(r, c.name)) for c in r.__table__.columns} for r in rows]
+    for group in (fills, orders, trades + payouts):
+        for r in group:
+            db.delete(r)
+        db.flush()
     for m in (AccountStageHistory, DailyAccountStats):
         for row in db.execute(select(m).where(m.account_id == a.id)).scalars():
             db.delete(row)
-    audit.record(db, request.app.state.clock, p.user.username, "account.deleted", a.broker_account_id)
+    audit.record(db, request.app.state.clock, p.user.username, "account.deleted", a.broker_account_id, export)
     db.delete(a)
     db.commit()
     await request.app.state.hub.broadcast("account.updated", {"id": acct_id})
