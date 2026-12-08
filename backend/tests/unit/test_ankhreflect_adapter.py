@@ -349,7 +349,7 @@ def test_add_on_flag_is_sent_only_when_marked():
     def h(op, args):
         return _ok({"orderId": "E1", "stopId": "S1", "tpId": "T1"}) if op == "place_bracket" else _ok()
 
-    link, ad, addon = _setup(h)
+    _link, ad, addon = _setup(h)
     add = BracketRequest("cid-2", "MNQ", "BUY", 1, stop=D("19900"), take_profit=D("20100"), add_on=True)
     asyncio.run(ad.place_bracket(ACCT, REQ))
     asyncio.run(ad.place_bracket(ACCT, add))
