@@ -73,7 +73,7 @@ def test_paper_sessions_count_clean_completed_sessions_of_active_strategies(auth
     assert item["ok"] is False and item["detail"].startswith("4/20")
 
 
-def test_readiness_toggle_off_skips_one_item_and_is_audited(authed):
+def test_readiness_toggle_off_skips_one_item_and_is_audited(authed, dev_unlocked):
     from app.models import AuditLog
 
     assert authed.put("/api/live/readiness", json={"mode": "maybe"}).status_code == 422

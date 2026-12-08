@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import StrategyButtons, { type StrategiesResp } from "./StrategyButtons";
+vi.mock("../lib/developer", async (orig) => ({ ...(await orig<typeof import("../lib/developer")>()), useDeveloperQuery: () => ({ data: { unlocked: true }, isLoading: false }) }));
+
 
 const resp: StrategiesResp = {
   strategies: [

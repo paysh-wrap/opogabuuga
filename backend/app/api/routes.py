@@ -19,7 +19,12 @@ from app.connections.registry import LLM_PROVIDERS, get_provider
 from app.crypto import MasterKeyMissing, Vault
 
 router = APIRouter(prefix="/api")
-DEV_ONLY = frozenset({"ankhreflect", "crosstrade"})  # D198: broker bridge cards = developer mode only
+# D198/D199: developer mode only — broker bridges, owner research/data feeds, server tunnel setup
+DEV_ONLY = frozenset({
+    "ankhreflect", "crosstrade",
+    "databento", "alpha_vantage", "fred", "openbb", "fincept", "tradingagents", "vibetrading", "tradingr1",
+    "ngrok", "tunnel",
+})  # fmt: skip
 
 
 @router.get("/health")
@@ -164,7 +169,7 @@ async def list_connections(
     required = [v for v in views if v["required"]]
     return {
         "connections": views,
-        "indicators": conn.indicator_views(db, st.clock),
+        "indicators": conn.indicator_views(db, st.clock) if ankh_unlocked(db) else [],  # D199: Pine sources = dev only
         "summary": {
             "connected": sum(v["status"] in ("connected", "saved") for v in views),
             "total": sum(v["status"] != "link" for v in views),
@@ -270,6 +275,8 @@ async def save_indicator(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     st = request.app.state
+    if not ankh_unlocked(db):  # D199: indicator sources = developer mode only
+        raise HTTPException(403, "indicator scripts are changed in developer mode only")
     try:
         conn.save_indicator(db, st.clock, iid, body.source, p.user.username)
     except KeyError as e:

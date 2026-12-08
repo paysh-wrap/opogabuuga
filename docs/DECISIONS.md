@@ -1250,3 +1250,9 @@ The Connections AnkhReflect card now shows the add-on's live state (connected + 
 
 ## D198 (user 2026-12-07): CrossTrade card = developer mode only
 The CrossTrade connection card is hidden and saving it is refused (403) until the developer password unlocks developer options, same as AnkhReflect (routes.DEV_ONLY). An already saved bridge keeps working (never cut a live safety path by a UI lock).
+
+## D199 (user 2026-12-08): more developer-mode-only items
+Behind the D195 developer unlock (hidden + server 403 while locked): Backtest page; Strategy page Lesser strategies dropdown and
+the D180 FUNDED/LIVE fast-pass switches (an already-ON lesser strategy is still named); data/research connection cards (Databento,
+Alpha Vantage, FRED, OpenBB, Fincept, TradingAgents, Vibe Trading, Trading-R1); TradingView indicator scripts card; tunnel / public
+URL cards (ngrok, tunnel); Live-readiness mode switch (read-only text when locked). No safety check changed; stored values kept.

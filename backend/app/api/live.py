@@ -178,6 +178,10 @@ async def put_readiness(
 ) -> Any:
     """B1 toggle: "off" skips ONLY the paper-sessions item; every other live gate (server flag, typed phrase,
     broker, VERIFY, pre-flight, rules) still applies. Each change is audit-logged."""
+    from app.api.dev import ankh_unlocked
+
+    if not ankh_unlocked(db):  # D199: developer mode only
+        raise HTTPException(403, "the readiness check is changed in developer mode only")
     before = readiness_mode(db)
     stt.set_setting(db, READINESS_KEY, body.mode, request.app.state.clock.now())
     audit.record(

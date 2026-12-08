@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FastPassStagePanel } from "./FastPassStagePanel";
+import { useDeveloperQuery } from "../lib/developer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import MoreInfo from "./MoreInfo";
@@ -195,6 +196,7 @@ export default function StrategyButtons() {
   const [exNote, setExNote] = useState<{ key: string; text: string } | null>(null);
   const saved = useSaveAlert();
   const [lesserOpen, setLesserOpen] = useState(false);
+  const developer = useDeveloperQuery().data?.unlocked === true; // D199: lesser strategies + funded/live fast pass = developer only
   const q = useQuery({ queryKey: ["strategies"], queryFn: () => api<StrategiesResp>("/api/strategies"), refetchInterval: 30000 });
   const toggle = useMutation({
     mutationFn: async (s: Strat) => {
@@ -489,7 +491,7 @@ export default function StrategyButtons() {
               <h4 className="font-semibold text-gold">NOISE fast-pass sizes (evaluations)</h4>
               <WeeklyCalculator toggles={fastPass} />
               <div className="mt-2 grid gap-3 md:grid-cols-2">{fastPass.map(toggleCard)}</div>
-              <FastPassStagePanel />
+              {developer && <FastPassStagePanel />}
             </div>
           )}
         </div>
@@ -524,11 +526,14 @@ export default function StrategyButtons() {
           <h3 className="text-lg font-bold text-gold">SECONDARY strategy — ORDER FLOW (AR Model + options, UNVERIFIED)</h3>
           <div className="mt-2 grid gap-3 lg:grid-cols-3">{flowS.map((s) => stratCard(s))}</div>
         </div>
-        <details className="rounded-lg border border-border p-3" data-testid="lesser-strategies" onToggle={(e) => setLesserOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        {!developer && lesserOn.length > 0 && (
+          <p className="rounded border border-gold p-2 text-sm text-gold" data-testid="lesser-on-locked">{lesserOn.join(", ")} ON (change it in developer mode)</p>
+        )}
+        {developer && <details className="rounded-lg border border-border p-3" data-testid="lesser-strategies" onToggle={(e) => setLesserOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary className="more-info-btn inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-blue px-2 py-0.5 font-semibold text-blue" data-testid="lesser-summary">Lesser strategies ({lesserS.length}) · {lesserOn.length ? `${lesserOn.join(", ")} ON` : "none ON"}</summary>
           <p className="mt-2 text-xs text-blue" data-testid="lesser-hint">Only one choice can be ON at a time: turning one of these on turns off the MAIN choice and every other strategy.</p>
           <div className="mt-3 grid gap-3 lg:grid-cols-3">{lesserS.map((s) => stratCard(s))}</div>
-        </details>
+        </details>}
         {!lesserOpen && exNote && lesserS.some((x) => x.key === exNote.key) && (
           <p className="rounded border border-gold p-2 text-sm text-gold" role="status" data-testid="exclusive-note-closed">{exNote.text}</p>
         )}
@@ -561,7 +566,7 @@ export default function StrategyButtons() {
           )}
           <h3 className="font-semibold text-gold">Size per account (automatic by account size, drawdown brake always on)</h3>
           {d.size_profiles.fast_pass_plans && d.size_profiles.fast_pass_plans.length > 0 && <FastPassSizes rows={d.size_profiles.fast_pass_plans} />}
-          {d.size_profiles.fast_pass_plans && d.size_profiles.fast_pass_plans.length > 0 && <FastPassStagePanel />}
+          {developer && d.size_profiles.fast_pass_plans && d.size_profiles.fast_pass_plans.length > 0 && <FastPassStagePanel />}
           <p className="mt-2 text-xs text-blue" data-testid="size-combined-note">Option MAIN FAST PASS + ORDER FLOW (same account): the main strategy keeps the sizes above; Order Flow adds at most 2 micros on the same account, same direction, and the total never goes above the account cap.</p>
           <h4 className="mt-3 font-semibold text-gold" data-testid="size-fallback-title">Fallback profile: Regular / High risk</h4>
           <p className="text-xs text-blue" data-testid="size-fallback-note">Used for every account that is NOT on a fast-pass plan above: FUNDED and LIVE accounts (unless their Fast Pass switch is ON), EVAL accounts of another size, and any plan whose fast-pass switch is OFF.</p>

@@ -95,7 +95,7 @@ def test_day_stop_skips_in_controller(authed, clock):
     assert not res.ok and res.reason == "FUNDED_DAY_STOP"
 
 
-def test_switch_api_phrase_audit_and_one_click_off(authed):
+def test_switch_api_phrase_audit_and_one_click_off(authed, dev_unlocked):
     cid = None
     with authed.app.state.sessionmaker() as s:
         s.add(Account(broker_account_id="FX1", stage="FUNDED", drawdown_type="eod"))
@@ -111,7 +111,7 @@ def test_switch_api_phrase_audit_and_one_click_off(authed):
     assert authed.put("/api/risk/fast-pass-stage/BAD", json={"enabled": False}).status_code == 422
 
 
-def test_live_switch_blocked_without_live_gates(authed):
+def test_live_switch_blocked_without_live_gates(authed, dev_unlocked):
     with authed.app.state.sessionmaker() as s:
         s.add(Account(broker_account_id="LV1", stage="LIVE", drawdown_type="eod"))
         s.commit()
@@ -121,7 +121,7 @@ def test_live_switch_blocked_without_live_gates(authed):
     assert authed.get("/api/risk/fast-pass-stage").json()["stages"]["LIVE"]["blocked"]
 
 
-def test_no_accounts_blocks_and_old_settings_load(authed):
+def test_no_accounts_blocks_and_old_settings_load(authed, dev_unlocked):
     r = authed.put("/api/risk/fast-pass-stage/FUNDED", json={"enabled": True, "confirm": "ENABLE FAST PASS FUNDED"})
     assert r.status_code == 422
     with authed.app.state.sessionmaker() as s:

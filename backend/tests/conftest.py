@@ -78,3 +78,16 @@ def authed(client: TestClient) -> TestClient:
     assert r.status_code == 200, r.text
     client.headers["x-csrf-token"] = r.json()["csrf"]
     return client
+
+
+@pytest.fixture
+def dev_unlocked(authed):
+    """D198/D199: developer mode on (cards / switches that are developer-only)."""
+    from app.api.dev import UNLOCK_KEY
+    from app.automation import state as stt
+
+    st = authed.app.state
+    with st.sessionmaker() as s:
+        stt.set_setting(s, UNLOCK_KEY, True, st.clock.now())
+        s.commit()
+    return authed

@@ -41,7 +41,7 @@ def _setup(c: TestClient, root: Path, install: bool = True, key: bool = True) ->
         assert c.put("/api/connections/tradingr1", json={"values": {"api_key": "sk-ant-secret123"}}).status_code == 200
 
 
-def test_not_configured_without_venv(authed: TestClient, tmp_path: Path) -> None:
+def test_not_configured_without_venv(authed: TestClient, tmp_path: Path, dev_unlocked) -> None:
     _setup(authed, tmp_path, install=False)
     v = authed.get("/api/research/trading-r1").json()
     assert v["configured"] is False and "not installed" in v["message"] and v["last"] is None
@@ -55,7 +55,7 @@ def test_not_configured_without_key(authed: TestClient, tmp_path: Path) -> None:
     assert v["configured"] is False and "API Keys" in v["message"]
 
 
-def test_ask_runs_fake_runner_and_shows_answer(authed: TestClient, tmp_path: Path) -> None:
+def test_ask_runs_fake_runner_and_shows_answer(authed: TestClient, tmp_path: Path, dev_unlocked) -> None:
     _setup(authed, tmp_path)
     assert authed.get("/api/research/trading-r1").json()["configured"] is True
     r = authed.post("/api/research/trading-r1", json={"question": "What moves gold today?"})

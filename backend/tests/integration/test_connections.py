@@ -25,11 +25,11 @@ def test_lists_every_service_with_links(authed, mock_http):
         "openbb",
         "forexfactory",
         "discord",
+        "crosstrade",
         "tunnel",
         "alpha_vantage",
         "fred",
     } <= ids
-    assert "crosstrade" not in ids and "ankhreflect" not in ids  # D198: developer mode only
     assert all(c["links"] and c["links"][0]["url"].startswith("https://") for c in body["connections"])
     ta = _get(authed, "tradingagents")
     assert any("github.com/TauricResearch/TradingAgents" in lk["url"] for lk in ta["links"])
@@ -185,6 +185,16 @@ def test_master_key_missing_is_loud(authed, mock_http):
     assert r.status_code == 503 and "make keys" in r.json()["detail"]
 
 
+@pytest.fixture(autouse=True)
+def _unlocked(request):
+    """Most card tests run in developer mode (D198/D199 hide these cards otherwise). Tests named *_locked stay locked."""
+    if "locked" in request.node.name or "authed" not in request.fixturenames:
+        yield
+        return
+    _dev_unlock(request.getfixturevalue("authed"))
+    yield
+
+
 def _dev_unlock(authed) -> None:
     from app.api.dev import UNLOCK_KEY
     from app.automation import state as stt
@@ -195,7 +205,7 @@ def _dev_unlock(authed) -> None:
         s.commit()
 
 
-def test_crosstrade_is_developer_mode_only(authed, mock_http):
+def test_dev_only_cards_hidden_and_refused_when_locked(authed, mock_http):
     mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
     r = authed.put("/api/connections/crosstrade", json={"values": {"token": "good-key-12345"}})
     assert r.status_code == 403  # locked: cannot save
@@ -306,3 +316,14 @@ def test_ngrok_tester_reports_run_failure(monkeypatch):
     finally:
         tunnel.ACTIVE = None
     assert not r.ok and "OSError" in r.detail and m.killed and m.poked
+
+
+def test_dev_only_cards_and_indicators_hidden_when_locked(authed, mock_http):
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
+    body = authed.get("/api/connections").json()
+    ids = {c["id"] for c in body["connections"]}
+    hidden = {"crosstrade", "ankhreflect", "databento", "alpha_vantage", "fred", "openbb", "fincept", "tradingagents", "ngrok", "tunnel"}
+    assert not (ids & hidden) and {"tradingview", "lucid", "tradovate", "discord"} <= ids
+    assert body["indicators"] == []
+    assert authed.put("/api/live/readiness", json={"mode": "off"}).status_code == 403
+    assert authed.put("/api/risk/fast-pass-stage/FUNDED", json={"enabled": True}).status_code == 403

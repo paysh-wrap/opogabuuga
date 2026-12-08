@@ -6,6 +6,8 @@ import StrategyPresets from "./StrategyPresets";
 import AdvisorCard from "./AdvisorCard";
 import TrailCushionCard from "./TrailCushionCard";
 import FlagToggle from "./FlagToggle";
+vi.mock("../lib/developer", async (orig) => ({ ...(await orig<typeof import("../lib/developer")>()), useDeveloperQuery: () => ({ data: { unlocked: true }, isLoading: false }) }));
+
 
 const strat = (o: Partial<Strat>): Strat => ({
   key: "x", name: "X", source: "s", verified: true, status: "VERIFIED", win_pct: 45, profit_factor: 1.3, usd_per_trade: 5, trades_per_week: 3, held_out_trades: 10,

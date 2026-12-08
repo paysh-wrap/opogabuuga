@@ -553,6 +553,10 @@ async def put_fast_pass_stage(
     from app.api.live import live_inputs
     from app.risk.live_gate import live_allowed
 
+    from app.api.dev import ankh_unlocked
+
+    if not ankh_unlocked(db):  # D199: funded / live fast pass = developer mode only
+        raise HTTPException(403, "funded / live fast pass is changed in developer mode only")
     st = request.app.state
     stage = stage.upper()
     live_ok = bool(body.enabled and stage == "LIVE" and live_allowed(await live_inputs(request, db)))

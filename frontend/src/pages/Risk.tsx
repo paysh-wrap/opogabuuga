@@ -144,14 +144,14 @@ export default function Risk() {
         )}
         {lv.data?.readiness && (
           <div className="mt-2 text-sm" data-testid="live-readiness">
-            <label className="flex flex-wrap items-center gap-2">
+            {developer ? <label className="flex flex-wrap items-center gap-2">
               <span>Readiness check before live</span>
               <select aria-label="Live readiness check" value={lv.data.readiness.mode}
                 onChange={(e) => { const mode = e.target.value; run.mutate(() => api("/api/live/readiness", { method: "PUT", body: JSON.stringify({ mode }) })); }}>
                 <option value="paper_sessions">{lv.data.readiness.needed} clean paper sessions (default)</option>
                 <option value="off">Off — skip this one item</option>
               </select>
-            </label>
+            </label> : <p>Readiness check before live: {lv.data.readiness.mode === "off" ? "Off" : `${lv.data.readiness.needed} clean paper sessions`} <span className="text-xs opacity-75">(changed in developer mode)</span></p>}
             <p className="text-xs opacity-75">
               {lv.data.readiness.mode === "off"
                 ? "OFF: only the paper-sessions item is skipped (audit-logged). Every other live gate still applies."

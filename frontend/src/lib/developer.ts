@@ -6,7 +6,7 @@ import { api } from "./api";
  * In the client view these tabs/routes are hidden; in developer mode they are shown. UI visibility only —
  * server-side authorization by tier (Plan 2 Part B) is the real restriction. Fail closed: locked until proven open.
  */
-export const DEV_ONLY_PATHS = ["/orderflow", "/lab", "/journal"];
+export const DEV_ONLY_PATHS = ["/orderflow", "/lab", "/journal", "/backtest"]; // D199: Backtest too
 
 export function useDeveloperQuery() {
   return useQuery({

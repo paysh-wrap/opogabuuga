@@ -64,7 +64,7 @@ export default function App() {
         <Route path="/journal" element={<RequireDev><Journal /></RequireDev>} />
         <Route path="/payouts" element={<Payouts />} />
         <Route path="/strategy" element={<Strategy />} />
-        <Route path="/backtest" element={<Backtest />} />
+        <Route path="/backtest" element={<RequireDev><Backtest /></RequireDev>} />
         <Route path="/replay" element={<Replay />} />
         <Route path="/orderflow" element={<RequireDev><OrderFlow /></RequireDev>} />
         <Route path="/lab" element={<RequireDev><LabPage /></RequireDev>} />
