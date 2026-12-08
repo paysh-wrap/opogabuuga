@@ -1,4 +1,0 @@
-{
-  "serverUrl": "wss://YOUR-SERVER/api/ankh/ws",
-  "token": "PUT-YOUR-32+CHAR-PAIRING-SECRET-HERE"
-}
