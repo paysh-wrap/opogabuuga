@@ -43,8 +43,19 @@ async def _blocked(request: Request, db: Session) -> str | None:
     c = request.app.state.controller
     try:
         positions = len(await c.open_positions(db))
-    except Exception as e:  # unknown broker state = not safe to update
-        return f"Could not read positions ({type(e).__name__}) — update blocked"
+    except Exception:  # unknown broker state = not safe to update ...
+        positions = 0
+        tracked = {t.account for t in c.om.trades.values() if not t.closed}
+        for a in db.execute(select(Account)).scalars():
+            if a.broker_account_id not in c.adapter.accounts:
+                continue
+            try:
+                positions += len(await c.adapter.get_positions(a.broker_account_id))
+            except Exception as e:
+                # D206: ... unless the account is disarmed and holds no trade of ours (e.g. a wrong / old account id
+                # NinjaTrader does not show): an unreadable account we never traded cannot block the fix for it
+                if a.armed or a.broker_account_id in tracked:
+                    return f"Could not read positions of {a.label or a.id} ({type(e).__name__}) — update blocked"
     armed = db.execute(select(func.count()).select_from(Account).where(Account.armed)).scalar_one()
     return updater.block_reason(positions, int(armed), str(c.mode))
 
