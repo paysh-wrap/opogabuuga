@@ -60,6 +60,7 @@ function ReadyToTrade({ plan }: { plan: Plan }) {
 
 
 const usd = (n: number) => `$${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const pct = (v: number, m: number) => `${Math.max(0, Math.min(100, Math.round((100 * v) / m)))}%`;
 const sgn = (n: number) => `${n > 0 ? "▲ +" : n < 0 ? "▼ −" : ""}${usd(n)}`;
 
 /** Phone-first hero: only data the app already fetches (/api/dashboard, /api/today/plan, /api/today). "—" when unknown. */
@@ -94,7 +95,7 @@ export function TodayHero({ plan, net }: { plan: Plan | undefined; net: number }
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-sm text-blueLight">P&amp;L today</p>
-          <p className="text-3xl font-bold text-gold" data-testid="hero-pnl"><CountUp value={pnl ?? net} format={sgn} /></p>
+          <p className="hf-hero-num font-bold text-gold" data-testid="hero-pnl"><CountUp value={pnl ?? net} format={sgn} /></p>
         </div>
         <BadgePop label={safe ? "READY" : "BLOCKED"} data-testid="hero-chip" title={safe ? "" : reasons.join(" · ")}
           className={`rounded-full border px-3 py-1 text-sm font-bold ${safe ? "border-gold text-gold" : "border-blue text-goldLight"}`} />
@@ -103,18 +104,18 @@ export function TodayHero({ plan, net }: { plan: Plan | undefined; net: number }
         <div>
           <dt className="text-blueLight">Cushion to MLL</dt>
           <dd className="font-semibold text-gold" data-testid="hero-cushion">{withMll ? <CountUp value={Number(withMll.to_mll)} format={usd} /> : "—"}</dd>
-          {withMll && mllMax > 0 && <ChartStory type="progress" data={[Number(withMll.to_mll), mllMax]} title="MLL room" labels={[`of ${usd(mllMax)} drawdown`]} />}
+          {withMll && mllMax > 0 && <ChartStory type="progress" data={[Number(withMll.to_mll), mllMax]} title="MLL room" labels={[`${usd(Number(withMll.to_mll))} of ${usd(mllMax)} · ${pct(Number(withMll.to_mll), mllMax)}`]} />}
         </div>
         <div>
           <dt className="text-blueLight">DLL left</dt>
           <dd className="font-semibold text-gold" data-testid="hero-dll">{withDll ? <CountUp value={Number(withDll.dll_left)} format={usd} /> : "—"}</dd>
-          {withDll && dllMax > 0 && <ChartStory type="progress" data={[Number(withDll.dll_left), dllMax]} title="DLL left" labels={[`of ${usd(dllMax)} daily limit`]} />}
+          {withDll && dllMax > 0 && <ChartStory type="progress" data={[Number(withDll.dll_left), dllMax]} title="DLL left" delay={250} labels={[`${usd(Number(withDll.dll_left))} of ${usd(dllMax)} · ${pct(Number(withDll.dll_left), dllMax)}`]} />}
         </div>
       </dl>
       {!safe && (
         <div className="mt-2 text-sm text-blueLight" data-testid="hero-blocked">
           <p>Blocked:</p>
-          <ul className="mt-1 space-y-1"><Assemble step={80}>{reasons.map((r) => <li key={r}>{r}</li>)}</Assemble></ul>
+          <ul className="hf-bullets mt-1 space-y-1"><Assemble step={80}>{reasons.map((r) => <li key={r}>{r}</li>)}</Assemble></ul>
         </div>
       )}
       <div className="mt-3">{plan ? <ReadyToTrade plan={plan} /> : <p className="text-sm text-blueLight">—</p>}</div>

@@ -29,3 +29,11 @@ today / dashboard / strategy / risk / accounts at desktop 1440x900 and phone 390
 - BlockedReasons "Blocked:" no longer a single joined sentence (chip tooltip still has the joined text).
 - Dashboard numbers beyond MissionBento (e.g. tables) do not count-up.
 - The CountUp does not tween the first value from 0 (by design: refetch/mount must not replay).
+
+## Pass 2
+- Today hero: P&L ~3x larger (clamp 2.9-5 rem) CountUp with sign and triangle; MLL room and DLL left real bars with value, max and % printed, building one after the other; BLOCKED reasons an Assemble list with gold bullets.
+- Dashboard: new "Net P&L, last 7 sessions" ChartStory bars panel (src/components/RecentDays.tsx) from the existing /api/pnl/daily; hidden when no closed trades. No backend change.
+- Phone: the Today TitleLockup was hidden by my own CSS rule; removed, it now shows on phone (smaller wordmark).
+- CountUp test is deterministic: fake timers (rAF + performance), asserts a mid-tween value then the exact landing.
+- Screenshots re-taken (4.5 s wait) on a scratch DB seeded like e2e: paper EVAL account created and armed via the app API, 8 closed paper trades inserted into the scratch DB. The hero P&L stays $0.00 because the dashboard day P&L comes from live engine state, not DB rows; cushion $1,000 and DLL $600 bars are real account values.
+- Clips: today-entrance-phone.mp4, today-entrance-desktop.mp4 (H.264, yuv420p, faststart, CRF 28), today-entrance-phone.gif (1.2 MB).

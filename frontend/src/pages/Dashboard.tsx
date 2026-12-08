@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { usePageTitle } from "../components/usePageTitle";
 import Markets from "../components/Markets";
+import RecentDays from "../components/RecentDays";
 import MarketPanel from "../components/MarketPanel";
 import AiAdviceCard from "../components/AiAdvice";
 import NowRunning from "../components/NowRunning";
@@ -57,6 +58,7 @@ export default function Dashboard() {
       <NowRunning />
       <AiAdviceCard advice={d.ai_advice} compact />
       <MissionBento accounts={d.accounts} mode={d.mode} />
+      <RecentDays />
       <WhyNoTrade />
       <MandatoryChecklist />
       <Markets />

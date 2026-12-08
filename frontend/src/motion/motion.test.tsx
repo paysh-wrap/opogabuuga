@@ -1,6 +1,7 @@
 // Adapted from HyperFrames (github.com/heygen-com/hyperframes), Apache-2.0
 import { act, render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+afterEach(() => vi.useRealTimers());
 import CountUp from "./CountUp";
 import ChartStory from "./ChartStory";
 import TitleLockup from "./TitleLockup";
@@ -18,10 +19,15 @@ test("CountUp: reduced motion changes instantly", () => {
 
 test("CountUp: tweens from the old value and lands exactly on the new one", async () => {
   mm(false);
+  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"] });
   const fmt = (n: number) => `$${n.toFixed(2)}`;
   const { rerender } = render(<CountUp value={0} format={fmt} />);
   rerender(<CountUp value={1234.56} format={fmt} />);
-  await act(() => new Promise((r) => setTimeout(r, 2500)));
+  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  const mid = document.querySelector(".hf-count")!.textContent;
+  expect(mid).not.toBe("$0.00");
+  expect(mid).not.toBe("$1234.56");  // mid-tween
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(document.querySelector(".hf-count")!.textContent).toBe("$1234.56");
 });
 

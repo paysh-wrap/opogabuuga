@@ -11,6 +11,8 @@ export interface ChartStoryProps {
   /** accessible name */
   title?: string;
   format?: (n: number) => string;
+  /** progress only: ms before the bar starts filling, so several bars build in reading order */
+  delay?: number;
 }
 
 const f0 = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -20,7 +22,7 @@ const f0 = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2
  * the donut sweeps, the progress bar fills. Runs when the chart mounts; later data changes only transition (CSS), never replay.
  * Colours are theme blue/gold (never red/green). Values are always printed, so nothing depends on colour.
  */
-export default function ChartStory({ type, data, labels = [], emphasize, title, format = f0 }: ChartStoryProps) {
+export default function ChartStory({ type, data, labels = [], emphasize, title, format = f0, delay = 0 }: ChartStoryProps) {
   const W = 240, H = 90;
   const caption = (
     <figcaption className="hf-chart-cap">
@@ -32,8 +34,8 @@ export default function ChartStory({ type, data, labels = [], emphasize, title, 
     const pct = max > 0 ? Math.max(0, Math.min(100, (100 * value) / max)) : 0;
     return (
       <div className="hf-chart hf-progress" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} data-testid="chart-progress">
-        <div className="hf-progress-track"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
-        {labels[0] && <span className="hf-progress-cap">{labels[0]}</span>}
+        <div className="hf-progress-track"><i style={{ transform: `scaleX(${pct / 100})`, animationDelay: `${200 + delay}ms` }} /></div>
+        {labels[0] && <span className="hf-progress-cap" style={{ animationDelay: `${600 + delay}ms` }}>{labels[0]}</span>}
       </div>
     );
   }
@@ -44,14 +46,14 @@ export default function ChartStory({ type, data, labels = [], emphasize, title, 
     const base = H / 2; // zero line in the middle: losses hang below it
     return (
       <figure className="hf-chart">
-        <svg viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label={title ?? "bars"} data-testid="chart-bars">
+        <svg viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label={title ?? "bars"} data-testid="chart-bars" style={{ maxWidth: 560 }}>
           <line x1="0" x2={W} y1={base} y2={base} stroke={theme.border} strokeWidth="1" />
           {data.map((d, i) => {
             const h = Math.max(1, (Math.abs(d) / max) * (H / 2 - 4));
             return <rect key={i} className="hf-bar" style={{ animationDelay: `${i * 60}ms` }} x={i * bw + bw * 0.18} width={bw * 0.64}
               y={d >= 0 ? base - h : base} height={h} rx="2" fill={i === hi ? theme.gold : theme.blue} data-value={d} />;
           })}
-          {labels.map((l, i) => <text key={i} x={i * bw + bw / 2} y={H + 13} textAnchor="middle" fontSize="9" fill={theme.blueLight}>{l}</text>)}
+          {labels.map((l, i) => <text key={i} x={i * bw + bw / 2} y={H + 13} textAnchor="middle" fontSize="7" fill={theme.blueLight}>{l}</text>)}
         </svg>
         {caption}
       </figure>
