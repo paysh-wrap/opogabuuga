@@ -232,6 +232,7 @@ class Controller:
     _recon_last: datetime | None = None  # last in-session reconcile (#6)
     _recon_seen: set[tuple[str, str, int, int]] = field(default_factory=set)  # mismatches seen on the last check
     _recon_flagged: set[tuple[str, str, int, int]] = field(default_factory=set)  # mismatches already acted on
+    _recon_retry: set[str] = field(default_factory=set)  # accounts whose mismatch flatten failed: checked until flat
 
     # ---------- setup ----------
     def load_accounts(self) -> None:
@@ -1796,7 +1797,8 @@ class Controller:
         acts, so an entry or exit fill on its way is never one. It pauses the account (never auto-resumes); an account
         already paused for another reason keeps that reason and gets the alert. Accounts with a trade being closed are
         skipped (retry_closing owns them); an unreadable account is skipped this round (the stop check and the P&L
-        monitor own broker outages). Nothing is flattened here."""
+        monitor own broker outages). D227: a confirmed unmanaged position is flattened, a confirmed phantom waits in
+        closing."""
         from app.monitor.reconcile import reconcile
 
         now = self.clock.now()
@@ -1816,7 +1818,7 @@ class Controller:
                     ext = a.broker_account_id
                     if ext not in self.adapter.accounts or ext in busy:
                         continue
-                    if not a.armed and not any(k[0] == ext for k in exp):
+                    if not a.armed and not any(k[0] == ext for k in exp) and ext not in self._recon_retry:
                         continue
                     try:
                         pos = await self.adapter.get_positions(ext)
@@ -1826,6 +1828,7 @@ class Controller:
                     for p in pos:
                         act[(ext, p.symbol)] = act.get((ext, p.symbol), 0) + p.qty
                 bad = reconcile({k: v for k, v in exp.items() if k[0] in checked}, act)
+                self._recon_retry -= checked - {m.account for m in bad}  # flat (or matching) again: stop retrying
                 keys = {(m.account, m.symbol, m.expected, m.actual) for m in bad}
                 act_on = [m for m in bad if (k := (m.account, m.symbol, m.expected, m.actual)) in self._recon_seen
                           and k not in self._recon_flagged]  # fmt: skip
@@ -1840,7 +1843,22 @@ class Controller:
                         continue
                     mine = [m for m in act_on if m.account == ext]
                     lines = ", ".join(f"{m.symbol} ours {m.expected} vs broker {m.actual}" for m in mine)
-                    self.notify("error", "Position mismatch", f"{acct.label}: {lines} - check NinjaTrader")
+                    # D227 (owner 2026-12-08 "do everything"): a confirmed position we do not manage (UNEXPECTED, or
+                    # SIZE beyond ours) is closed at once (protective, never waits); a confirmed phantom (MISSING:
+                    # broker flat) waits in closing so retry_closing books it. Then the account pauses.
+                    if any(m.kind != "MISSING" for m in mine):
+                        ok = await self._flatten_account(s, acct, "POSITION_MISMATCH")
+                        done = "flattened" if ok else "FLATTEN FAILED"
+                        if not ok:  # act again on the next check (the flatten alert already went out)
+                            self._recon_flagged -= {(m.account, m.symbol, m.expected, m.actual) for m in mine}
+                            self._recon_retry.add(ext)
+                    else:
+                        done = "waiting for the exit fill"
+                        gone = {m.symbol for m in mine}
+                        for t in self.om.trades.values():
+                            if t.account == ext and t.symbol in gone:
+                                t.closing, t.closing_since = t.closing or "POSITION_MISMATCH", t.closing_since or now
+                    self.notify("error", "Position mismatch", f"{acct.label}: {lines} - {done}; check NinjaTrader")
                     if acct.paused_reason is None:
                         self._pause(s, ext, "POSITION_MISMATCH")
                 self._commit(s)

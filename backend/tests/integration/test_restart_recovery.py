@@ -388,6 +388,8 @@ def test_reconcile_mismatch_on_two_checks_pauses_once(authed, clock):
             assert s.query(AuditLog).filter_by(action="reconcile.mismatch").count() == 1
         alerts = [n for n in ctl.notices if n["title"] == "Position mismatch"]
         assert len(alerts) == 1 and f"MNQ ours {qty} vs broker 0" in alerts[0]["detail"]
+        assert "waiting for the exit fill" in alerts[0]["detail"] and fake.flattened == []
+        assert ctl.om.trades[_ref].closing == "POSITION_MISMATCH"  # D227: the phantom waits for retry_closing
         clock.advance(timedelta(seconds=30))
         asyncio.run(ctl.periodic_reconcile())  # the same mismatch is not alerted again
         assert len([n for n in ctl.notices if n["title"] == "Position mismatch"]) == 1
@@ -457,6 +459,7 @@ def test_reconcile_keeps_an_earlier_pause_reason_and_still_alerts(authed, clock)
         with app2.state.sessionmaker() as s:
             assert s.get(Account, aid).paused_reason == "KILL_SWITCH"
         assert any(n["title"] == "Position mismatch" and "broker 7" in n["detail"] for n in ctl.notices)
+        assert fake.flattened == ["LIVE1"]  # D227: contracts we did not place are closed at once
     finally:
         cm.__exit__(None, None, None)
 
@@ -473,7 +476,8 @@ def test_reconcile_finds_a_position_on_an_armed_account_we_do_not_track(authed, 
         with app2.state.sessionmaker() as s:
             a = s.get(Account, aid)
             assert a.paused_reason == "POSITION_MISMATCH" and not a.armed
-        assert fake.flattened == []  # nothing is flattened by the reconcile
+        assert fake.flattened == ["LIVE1"]  # D227: a position Paytience does not manage is closed
+        assert any("flattened" in n["detail"] for n in ctl.notices if n["title"] == "Position mismatch")
     finally:
         cm.__exit__(None, None, None)
 
@@ -517,3 +521,33 @@ def test_failed_second_leg_round_trip_is_booked_and_counted(authed, clock):
         assert row.closed_at is not None and row.exit_reason == "EMERGENCY_FLATTEN" and row.pnl_usd is not None
         assert sum(d.trades for d in s.query(DayStats).filter_by(account_id=aid)) == 1
     assert om.trades == {}
+
+
+def test_reconcile_failed_flatten_alerts_and_tries_again_next_check(authed, clock):
+    aid, ref, _qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        ctl.om.trades.pop(ref)
+        with app2.state.sessionmaker() as s:
+            s.get(Account, aid).armed = True
+            s.commit()
+        fake.positions = [Position("LIVE1", "MGC", 1, D(2000))]
+        tries = []
+
+        async def refuse(acct):
+            tries.append(acct)
+            raise BrokerError("bridge down")
+
+        fake.flatten = refuse
+        _reconcile_twice(ctl, clock)
+        assert tries == ["LIVE1"] and any("FLATTEN FAILED" in n["title"] for n in ctl.notices)
+        clock.advance(timedelta(seconds=30))
+        asyncio.run(ctl.periodic_reconcile())  # still there: tried again
+        assert tries == ["LIVE1", "LIVE1"]
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason == "POSITION_MISMATCH"
+        fake.positions = []  # closed by hand in NinjaTrader: the account is no longer re-checked
+        clock.advance(timedelta(seconds=30))
+        asyncio.run(ctl.periodic_reconcile())
+        assert ctl._recon_retry == set() and tries == ["LIVE1", "LIVE1"]
+    finally:
+        cm.__exit__(None, None, None)

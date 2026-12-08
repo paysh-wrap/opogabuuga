@@ -1384,3 +1384,11 @@ flatten/cancel/modify_stop (zip rebuilt; reinstall the add-on to get them; try o
 restricted to the user (grant first, inheritance removed only after, read check, /reset if unreadable; never blocks
 startup). #4 opt-in `PAYTIENCE_BIND=local` (unset = 0.0.0.0 as today, the phone app needs it). Open: #1 separate
 release distribution (Part B), #2 key, #3 thin client, #9 per-install dev secret. Commits 452cfe4..231b501.
+
+## D227 (owner 2026-12-08 "Do everything", answering "should the check close a position Paytience doesn't know?")
+The in-session reconcile (D223) now acts on a confirmed mismatch (same mismatch on two checks 30 s apart): a position
+Paytience does not manage (UNEXPECTED, or SIZE beyond ours) → the account is flattened at once (protective exit,
+never waits; tracked trades there wait in closing for their exit fills) + "Position mismatch … flattened" alert +
+pause POSITION_MISMATCH. A phantom (MISSING: broker flat, we still track it) → the trade waits in closing and
+retry_closing books it ("P&L unverified" after 60 s). A failed flatten alerts ("FLATTEN FAILED") and is retried on every
+check until the account is flat, even though the pause disarmed it. Branch only until the next release.
