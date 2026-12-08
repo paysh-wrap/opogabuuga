@@ -138,3 +138,14 @@ test("shows the CME real-time data chip (D112)", async () => {
   await screen.findByTestId("cme-realtime");
   await waitFor(() => expect(screen.getByTestId("cme-realtime")).toHaveTextContent("CME real-time data: DELAYED"));
 });
+
+test("description sits in a collapsed Read more; links stay visible", async () => {
+  setup([payload("not_set")]);
+  const card = (await screen.findByText("Databento (historical futures data)")).closest("article") as HTMLElement;
+  const more = within(card).getByTestId("readmore-databento");
+  expect(more.tagName).toBe("DETAILS");
+  expect(more).not.toHaveAttribute("open");
+  expect(within(more).getByText("Read more")).toBeInTheDocument();
+  const link = within(card).getByRole("link", { name: /API keys/ });
+  expect(more.contains(link)).toBe(false);
+});

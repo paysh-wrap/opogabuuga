@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import MoreInfo from "../components/MoreInfo";
 import AiPricing from "../components/AiPricing";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Connection, type ConnectionsResponse, type Indicator } from "../lib/api";
@@ -75,7 +74,7 @@ function ConnectionCard({ c }: { c: Connection }) {
 
   return (
     <article data-testid={`conn-${c.id}`} data-status={c.status} data-mandatory={mandatory ? "true" : undefined}
-      className={`rounded-xl border bg-card p-4 transition-all duration-300 hover:border-blue/60 ${connected ? "border-gold shadow-[0_0_0_1px_#D4AF37,0_0_24px_-8px_#D4AF37]" : "border-border"}${mandatory ? " mandatory-card" : ""}`}>
+      className={`rounded-xl border bg-card p-3 text-sm transition-all duration-300 hover:border-blue/60 ${connected ? "border-gold shadow-[0_0_0_1px_#D4AF37,0_0_24px_-8px_#D4AF37]" : "border-border"}${mandatory ? " mandatory-card" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className={`font-semibold ${mandatory ? "text-mandatory" : "text-gold"}`}>{c.name}
           {mandatory ? <span data-testid="mandatory-tag" className="mandatory-tag ml-2">MANDATORY · EVAL/LIVE</span>
@@ -83,9 +82,19 @@ function ConnectionCard({ c }: { c: Connection }) {
             : c.required && <span className="ml-2 text-xs text-goldLight">required</span>}</h3>
         <StatusBadge status={c.status} />
       </div>
-      <p className="mt-1 text-sm">{c.purpose}</p>
       {optionalUrl && !connected && <p data-testid="optional-note" className="mt-1 text-sm text-blueLight">{PUBLIC_URL_NOTE}</p>}
       {c.detail && <p data-testid="detail" className={`mt-1 text-sm ${connected ? "text-goldLight" : "text-blueLight"}`}>{connected ? "✓ " : ""}{c.detail}</p>}
+
+      <details className="mt-1 text-xs" data-testid={`readmore-${c.id}`}>
+        <summary className="inline-flex cursor-pointer select-none rounded-md bg-gold/20 px-2 py-0.5 font-semibold text-gold ring-1 ring-gold">Read more</summary>
+        <p className="mt-1 text-sm">{c.purpose}</p>
+        {(c.steps.length > 0 || c.note) && (
+          <div className="mt-2" data-testid={`more-${c.id}`}>
+            {c.steps.length > 0 && <ol className="list-decimal space-y-0.5 pl-5">{c.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+            {c.note && <p className="mt-2 text-goldLight">{c.note}</p>}
+          </div>
+        )}
+      </details>
 
       {c.id === "tradingagents" && (
         <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-3 text-xs">
@@ -105,20 +114,13 @@ function ConnectionCard({ c }: { c: Connection }) {
         </p>
       )}
 
-      {(c.steps.length > 0 || c.note) && (
-        <MoreInfo label="Setup steps" testId={`more-${c.id}`}>
-          {c.steps.length > 0 && <ol className="list-decimal space-y-0.5 pl-5">{c.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
-          {c.note && <p className="mt-2 text-goldLight">{c.note}</p>}
-        </MoreInfo>
-      )}
-
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {c.links.map((l) => <ExtLink key={l.url + l.label} href={l.url}>{l.label}</ExtLink>)}
         {llmKeyUrl && !c.links.some((l) => l.url === llmKeyUrl) && <ExtLink href={llmKeyUrl}>{`Get ${selectedLlm} API key`}</ExtLink>}
       </div>
 
       {c.fields.length > 0 && (
-        <form onSubmit={submit} className={`mt-3 grid gap-2 ${c.fields.length > 1 ? "sm:grid-cols-2" : ""}`} autoComplete="off">
+        <form onSubmit={submit} className={`mt-2 grid gap-2 ${c.fields.length > 1 ? "sm:grid-cols-2" : ""}`} autoComplete="off">
           {c.fields.map((f) => {
             const saved = c.hints[f.name];
             const id = `${c.id}-${f.name}`;
@@ -280,7 +282,7 @@ export default function Connections() {
         return (
           <section key={cat}>
             <h2 className="mb-2 text-lg font-semibold text-gold">{title}</h2>
-            <div className="grid gap-3 md:grid-cols-2">{items.map((c) => <ConnectionCard key={c.id} c={c} />)}</div>
+            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{items.map((c) => <ConnectionCard key={c.id} c={c} />)}</div>
           </section>
         );
       })}
