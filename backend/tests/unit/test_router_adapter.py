@@ -135,3 +135,21 @@ async def test_cancel_entry_is_routed_and_never_blocked():
     r, live, _ = mk()
     await r.cancel_entry("LUCID1", "b1")
     assert live.cancelled == [("LUCID1", "b1")]
+
+
+async def test_stale_live_pnl_is_no_pnl_so_the_watchdog_blocks_entries():
+    """Code review 2026-12-08 #2: the add-on pushes P&L every 5 s; a value older than pnl_max_age_s means the link or
+    the broker connection is gone. It must read as 'no live P&L' (controller pauses NO_LIVE_PNL, never silent),
+    not as a frozen equity the MLL / DLL / kill-switch monitor keeps trusting."""
+    r, _, _ = mk()
+    now = [1000.0]
+    r._mono = lambda: now[0]
+    r.push_live_pnl(PnlUpdate("LUCID1", D(25010), D(-40), AT))
+    now[0] += r.pnl_max_age_s - 1
+    assert r.open_pnl("LUCID1") == D(-40) and await r.get_balance("LUCID1") == D(25010)
+    now[0] += 2
+    with pytest.raises(BrokerError, match="old"):
+        r.open_pnl("LUCID1")
+    assert await r.get_balance("LUCID1") == D(25000)  # stale cache skipped: asks the broker itself
+    r.push_live_pnl(PnlUpdate("LUCID1", D(25020), D(5), AT))  # fresh push → normal again
+    assert r.open_pnl("LUCID1") == D(5)

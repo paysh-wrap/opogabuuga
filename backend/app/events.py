@@ -11,10 +11,11 @@ import asyncio
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import structlog
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.models import Notification
@@ -117,13 +118,38 @@ class EventBus:
     def _store(self, level: str, title: str, body: str, kind: str) -> dict[str, Any] | None:
         try:
             with self.sessionmaker() as s:
+                now = self.now()
+                # Noise audit 2026-12-08: an identical UNREAD alert from the same UTC day is one row whose time moves
+                # (watchdogs used to add a row every 5-30 s → 648 unread). Re-sent to the UI at most every 10 min.
+                # A new day, a read row or any other text still makes a new row (live-readiness error-day count kept).
+                day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+                dup = s.execute(
+                    select(Notification)
+                    .where(
+                        Notification.read_at.is_(None),
+                        Notification.level == level,
+                        Notification.kind == kind[:32],
+                        Notification.title == title[:160],
+                        Notification.body == body,
+                        Notification.created_at >= day0,
+                    )
+                    .order_by(Notification.id.desc())
+                    .limit(1)
+                ).scalar_one_or_none()
+                if dup is not None:
+                    quiet = now - dup.created_at < timedelta(minutes=10)
+                    if not quiet:
+                        dup.created_at = now
+                        s.commit()
+                        return notification_row(dup)
+                    return None
                 n = Notification(
                     level=level,
                     title=title[:160],
                     body=body,
                     kind=kind[:32],
                     channels=["in_app"],
-                    created_at=self.now(),
+                    created_at=now,
                 )
                 s.add(n)
                 s.commit()

@@ -374,5 +374,5 @@ def auto_rollback(app: Any, s: Session, now: datetime) -> dict[str, Any] | None:
         prop.status = "rolled_back"
         s.commit()
     st.rules.refresh(s)
-    st.controller.notify("warning", "Lab change rolled back automatically", f"rolling-{n} E {e:.3f}R < {bound}R")
+    st.controller.notify("warn", "Lab change rolled back automatically", f"rolling-{n} E {e:.3f}R < {bound}R")
     return {"status": "rolled_back", "trades": n, "e": str(round(e, 4)), "bound": str(bound), "active_version": v}

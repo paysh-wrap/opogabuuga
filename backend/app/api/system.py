@@ -31,7 +31,7 @@ def shutdown(request: Request, x_paytience_shutdown: str = Header(default="")) -
     log.warning("system.shutdown_requested", reason="a newer Paytience start needs port 8000")
     with contextlib.suppress(Exception):  # never block the shutdown on a notification problem
         request.app.state.controller.notify(
-            "warning", "Paytience is closing", "A newer start asked this server to exit.", "system"
+            "warn", "Paytience is closing", "A newer start asked this server to exit.", "system"
         )
     hook()
     return {"ok": True}

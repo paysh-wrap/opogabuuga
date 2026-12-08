@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 from datetime import datetime
 from decimal import Decimal
@@ -32,11 +33,18 @@ def _decimal_float(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> Decimal:
 _DecimalLoader.add_constructor("tag:yaml.org,2002:float", _decimal_float)
 
 
-def load_yaml_decimal(text: str) -> dict[str, Any]:
+@lru_cache(maxsize=64)
+def _parse_yaml_decimal(text: str) -> dict[str, Any]:
     data = yaml.load(text, Loader=_DecimalLoader)  # noqa: S506 - SafeLoader subclass
     if not isinstance(data, dict):
         raise ValueError("rules YAML must be a mapping")
     return data
+
+
+def load_yaml_decimal(text: str) -> dict[str, Any]:
+    """Speed audit 2026-12-08: parsing is cached on the exact text (an edited file is new text → parsed again); each
+    caller gets its own deep copy, so nothing a caller changes can leak into the cache or another caller."""
+    return copy.deepcopy(_parse_yaml_decimal(text))
 
 
 PRESETS_PATH = Path(__file__).resolve().parents[2] / "config" / "strategy_presets.yaml"

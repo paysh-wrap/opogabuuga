@@ -40,6 +40,17 @@ test("alerts bell: unread count, list, mark one and all read", async () => {
   expect(calls).toContain("POST /api/notifications/read {}");
 });
 
+test("alerts bell counts warnings and errors only (info rows stay listed)", async () => {
+  mock([], { "/api/notifications": { unread: 3, unread_alerts: 1, notifications: [
+    { id: 7, level: "info", kind: "general", title: "Trade closed", body: "", created_at: "2026-11-06T15:00:00+00:00", read: false },
+    { id: 6, level: "info", kind: "general", title: "Price feed back", body: "", created_at: "2026-11-06T15:00:00+00:00", read: false },
+    { id: 5, level: "error", kind: "kill_switch", title: "KILL SWITCH", body: "", created_at: "2026-11-06T15:00:00+00:00", read: false }] } });
+  wrap(<AlertsBell />);
+  expect(await screen.findByTestId("alerts-count")).toHaveTextContent("1");
+  await userEvent.click(screen.getByTestId("alerts"));
+  expect(screen.getByTestId("alert-7")).toHaveTextContent("Trade closed");
+});
+
 test("jobs indicator lists running jobs", async () => {
   mock([], { "/api/jobs": { jobs: [{ id: "backtest-3", kind: "backtest", label: "Backtest #3 MGC EVAL", status: "running", progress: 40, at: "" }] } });
   wrap(<JobsIndicator />);

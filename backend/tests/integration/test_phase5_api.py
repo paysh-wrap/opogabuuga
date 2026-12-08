@@ -62,6 +62,19 @@ def test_notifications_mark_read(authed, clock):
     assert authed.post("/api/notifications/read", json={}, headers={"x-csrf-token": "bad"}).status_code == 403
 
 
+def test_bell_count_is_warn_and_error_only(authed):
+    """Noise audit 2026-12-08: info rows (trade closed, feed back, add-on connected) stay listed but no longer count
+    toward the bell's number; every warn / error still does."""
+    from app.models import Notification as N
+
+    with authed.app.state.sessionmaker() as s:
+        s.query(N).delete()
+        s.add_all([N(level=lv, title=lv, body="", channels=["in_app"]) for lv in ("info", "info", "warn", "error")])
+        s.commit()
+    r = authed.get("/api/notifications").json()
+    assert r["unread"] == 4 and r["unread_alerts"] == 2
+
+
 def test_bus_rejects_unknown_events_and_survives_failures(authed):
     bus = authed.app.state.bus
     assert {"signal.updated", "job.progress", "notification", "risk.day_lockin"} <= EVENTS
@@ -354,3 +367,33 @@ def test_orders_list_newest_first_with_fills(authed, clock):
     o = authed.get("/api/orders").json()["orders"]
     assert [x["kind"] for x in o] == ["tp", "bracket"] and o[0]["symbol"] is None
     assert o[1]["filled_qty"] == 2 and o[1]["avg_fill"] == "100.25"
+
+
+def test_repeated_unread_notification_is_one_row_not_hundreds(authed):
+    """Noise audit 2026-12-08 (648 unread): the same unread alert (level, kind, title, body) on the same UTC day is
+    stored ONCE and only its time moves; it is re-sent to the UI at most every 10 min. A different body, a read row
+    or a new day still gives a new row, so the live-readiness error-day count is unchanged."""
+    from datetime import timedelta
+
+    from app.models import Notification
+
+    clock = authed.app.state.clock
+    bus = EventBus(object(), authed.app.state.sessionmaker, clock.now)
+    with authed.app.state.sessionmaker() as s:
+        before = s.query(Notification).count()
+    first = bus._store("error", "Safety watchdog failed", "KeyError", "general")
+    assert first is not None
+    clock.advance(timedelta(seconds=5))
+    assert bus._store("error", "Safety watchdog failed", "KeyError", "general") is None  # quiet repeat
+    clock.advance(timedelta(minutes=11))
+    again = bus._store("error", "Safety watchdog failed", "KeyError", "general")
+    assert again is not None and again["id"] == first["id"]  # same row, re-announced after 10 min
+    assert bus._store("error", "Safety watchdog failed", "ValueError", "general")["id"] != first["id"]
+    with authed.app.state.sessionmaker() as s:
+        rows = s.query(Notification).filter(Notification.title == "Safety watchdog failed").all()
+        assert s.query(Notification).count() == before + 2 and len(rows) == 2
+        row = next(r for r in rows if r.body == "KeyError")
+        assert row.created_at == clock.now()
+        row.read_at = clock.now()
+        s.commit()
+    assert bus._store("error", "Safety watchdog failed", "KeyError", "general")["id"] != first["id"]  # read → new

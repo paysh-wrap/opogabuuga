@@ -27,7 +27,11 @@ def list_notifications(
     if unread:
         q = q.where(Notification.read_at.is_(None))
     count = db.execute(select(func.count(Notification.id)).where(Notification.read_at.is_(None))).scalar_one()
-    return {"notifications": [notification_row(n) for n in db.execute(q).scalars()], "unread": count}
+    alerts = db.execute(  # noise audit 2026-12-08: the bell counts warn + error only; info rows are still listed
+        select(func.count(Notification.id)).where(Notification.read_at.is_(None), Notification.level != "info")
+    ).scalar_one()
+    rows = [notification_row(n) for n in db.execute(q).scalars()]
+    return {"notifications": rows, "unread": count, "unread_alerts": alerts}
 
 
 class ReadIn(BaseModel):

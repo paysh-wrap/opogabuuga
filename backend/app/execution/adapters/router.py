@@ -8,6 +8,7 @@ Live fills/P&L arrive from background pollers and are queued; the controller dra
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from decimal import Decimal
@@ -40,6 +41,11 @@ class RoutingAdapter:
         self.live_accounts: set[str] = set()
         self._live_fills: list[Fill] = []
         self._live_pnl: dict[str, PnlUpdate] = {}
+        # Code review 2026-12-08 #2: when the last live P&L arrived (server monotonic clock, not the PC's timestamp).
+        # The add-on pushes every 5 s; older than pnl_max_age_s = no live P&L → the controller's NO_LIVE_PNL pause.
+        self._live_pnl_rx: dict[str, float] = {}
+        self.pnl_max_age_s = 30.0
+        self._mono: Callable[[], float] = time.monotonic
         self._tasks: list[asyncio.Task[None]] = []
         self.last_error: str | None = None
         self.retry_s = 5.0
@@ -88,7 +94,7 @@ class RoutingAdapter:
                 return
             try:
                 async for u in stream:
-                    self._live_pnl[u.account_id] = u
+                    self.push_live_pnl(u)
             except BrokerError as e:
                 self.last_error = f"pnl: {e}"
             await asyncio.sleep(self.retry_s)
@@ -98,6 +104,13 @@ class RoutingAdapter:
 
     def push_live_pnl(self, u: PnlUpdate) -> None:
         self._live_pnl[u.account_id] = u
+        self._live_pnl_rx[u.account_id] = self._mono()
+
+    def _fresh_pnl(self, acct: str) -> PnlUpdate | None:
+        u = self._live_pnl.get(acct)
+        if u is None or self._mono() - self._live_pnl_rx.get(acct, float("-inf")) > self.pnl_max_age_s:
+            return None
+        return u
 
     def _for(self, acct: str) -> Any:
         if acct in self.sim.accounts:
@@ -120,8 +133,9 @@ class RoutingAdapter:
         return list(await self._for(acct).get_orders(acct))
 
     async def get_balance(self, acct: str) -> Decimal:
-        if acct in self._live_pnl and acct not in self.sim.accounts:
-            return self._live_pnl[acct].balance
+        u = None if acct in self.sim.accounts else self._fresh_pnl(acct)
+        if u is not None:
+            return u.balance
         return Decimal(await self._for(acct).get_balance(acct))
 
     def open_pnl(self, acct: str) -> Decimal:
@@ -130,6 +144,9 @@ class RoutingAdapter:
         u = self._live_pnl.get(acct)
         if u is None:
             raise BrokerError(f"{acct}: no live P&L yet")
+        if self._fresh_pnl(acct) is None:
+            age = self._mono() - self._live_pnl_rx.get(acct, float("-inf"))
+            raise BrokerError(f"{acct}: live P&L is {age:.0f} s old (add-on or broker connection lost?)")
         return u.open_pnl
 
     def pnl_age(self, acct: str, now: datetime) -> float | None:

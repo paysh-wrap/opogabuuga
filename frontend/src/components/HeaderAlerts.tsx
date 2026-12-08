@@ -44,14 +44,16 @@ export function AlertsBell() {
   const [open, setOpen] = useState(false);
   const q = useQuery({
     queryKey: ["notifications"],
-    queryFn: () => api<{ notifications: Notice[]; unread: number }>("/api/notifications?limit=30"),
+    queryFn: () => api<{ notifications: Notice[]; unread: number; unread_alerts?: number }>("/api/notifications?limit=30"),
     refetchInterval: 60_000,
   });
   const mark = useMutation({
     mutationFn: (ids: number[] | null) => api("/api/notifications/read", { method: "POST", body: JSON.stringify(ids ? { ids } : {}) }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["notifications"] }),
   });
-  const unread = q.data?.unread ?? 0;
+  const unreadAll = q.data?.unread ?? 0;
+  // Noise audit 2026-12-08: the number counts warnings + errors only; info rows stay in the list below.
+  const unread = q.data?.unread_alerts ?? unreadAll;
   return (
     <span className="relative">
       <button data-testid="alerts" aria-expanded={open} aria-label={`Alerts, ${unread} unread`} onClick={() => setOpen(!open)}
@@ -62,7 +64,7 @@ export function AlertsBell() {
         <div role="dialog" aria-label="Alerts" className="absolute right-0 z-20 mt-2 max-h-96 w-80 overflow-y-auto rounded-lg border border-border bg-card p-3 text-sm shadow-lg">
           <div className="mb-2 flex items-center justify-between">
             <b className="text-gold">Alerts</b>
-            <button className="text-xs text-blue underline disabled:opacity-50" disabled={!unread || mark.isPending} onClick={() => mark.mutate(null)}>Mark all read</button>
+            <button className="text-xs text-blue underline disabled:opacity-50" disabled={!unreadAll || mark.isPending} onClick={() => mark.mutate(null)}>Mark all read</button>
           </div>
           {q.isLoading && <p role="status">Loading…</p>}
           {q.error && <p role="alert" className="text-goldLight">⚠ Cannot load alerts.</p>}

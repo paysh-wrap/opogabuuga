@@ -225,6 +225,7 @@ class Controller:
     feed_state: dict[str, str] = field(default_factory=dict)  # symbol → WARN | LOST (position open, no 1-minute bar)
     _exposure_since: dict[str, datetime] = field(default_factory=dict)  # symbol → first seen with an open position
     _exit_alerted: set[str] = field(default_factory=set)  # trade ids whose failed strategy exit already alerted
+    _no_pnl_alerted: set[str] = field(default_factory=set)  # accounts whose missing live P&L already notified (noise)
     _recovery_pending: set[int] = field(default_factory=set)  # account ids restart recovery could not verify yet
     _missed_alerted: set[str] = field(default_factory=set)  # "SYMBOL@close-iso" check minutes already alerted
 
@@ -1684,8 +1685,15 @@ class Controller:
             except BrokerError as e:  # no P&L → cannot watch MLL/DLL → block entries on this account (§1.8)
                 if a.paused_reason is None:
                     self._pause(s, a.broker_account_id, "NO_LIVE_PNL")
-                self.notify("error", "No live P&L", f"{a.label}: {e}")
+                if a.broker_account_id not in self._no_pnl_alerted:  # once per outage (was every 5 s tick)
+                    self._no_pnl_alerted.add(a.broker_account_id)
+                    self.notify("error", "No live P&L", f"{a.label}: {e}")
+                else:
+                    log.warning("monitor.no_live_pnl", account=a.broker_account_id, error=str(e)[:200])
                 continue
+            if a.broker_account_id in self._no_pnl_alerted:
+                self._no_pnl_alerted.discard(a.broker_account_id)
+                self.notify("info", "Live P&L back", f"{a.label}: P&L updates again (a pause stays until you resume)")
             equity = bal + opnl
             m = self._mll_state(a)
             update_mll(m, equity)  # trails intraday accounts only; EOD accounts move at the EOD update

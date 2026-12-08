@@ -1,4 +1,5 @@
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 import yaml
@@ -165,3 +166,22 @@ def test_one_to_one_filters_can_only_be_stricter(loaded_rules):
     raw["one_to_one_mode"]["filters"]["news_after_min"] = 0
     with pytest.raises(ValueError):
         RulesConfig.model_validate(raw)
+
+
+def test_yaml_parse_is_cached_by_text_and_callers_get_their_own_copy():
+    """Speed audit 2026-12-08: /api/strategies parsed the same 21-35 KB plan files 12x per request (443 ms). Parsing is
+    cached on the exact text (any edit re-parses) and every caller gets a private copy it may change."""
+    import time
+    from decimal import Decimal
+
+    from app.config import load_yaml_decimal
+
+    text = (Path(__file__).resolve().parents[3] / "config" / "rules" / "lucid_pro_100k.yaml").read_text("utf-8")
+    a = load_yaml_decimal(text)
+    t0 = time.perf_counter()
+    b = load_yaml_decimal(text)
+    assert time.perf_counter() - t0 < 0.02
+    assert a == b and a is not b
+    a["account_size"] = Decimal("1")
+    assert load_yaml_decimal(text)["account_size"] != Decimal("1")
+    assert load_yaml_decimal(text + "\nextra_key: 1\n")["extra_key"] == 1
