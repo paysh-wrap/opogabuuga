@@ -66,6 +66,8 @@ jobs:
         with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}.zip" }
   release:
     needs: build
+    # Publish to desktop-latest (the Update button) ONLY on a manual run; pushes just build (user 2026-12-08).
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
