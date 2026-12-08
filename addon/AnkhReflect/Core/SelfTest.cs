@@ -80,7 +80,7 @@ namespace AnkhReflect.Core
 
         string Describe(AccountSnapshot a)
         {
-            return "net " + Net(a) + ", orders [" + string.Join("; ", a.WorkingOrders.Select(o => o.OrderType + " " + o.Action + " " + o.Qty + " @" + (o.StopPrice ?? o.Price))) + "]";
+            return "net " + Net(a) + ", positions [" + string.Join("; ", a.Positions.Select(p => p.Contract + "/" + p.Symbol + " " + p.NetPos)) + "], orders [" + string.Join("; ", a.WorkingOrders.Select(o => o.OrderType + " " + o.Action + " " + o.Qty + " @" + (o.StopPrice ?? o.Price))) + "]";
         }
 
         PlaceBracketRequest Req(string id, string action, string type, decimal stop, decimal tp, decimal? limit)
