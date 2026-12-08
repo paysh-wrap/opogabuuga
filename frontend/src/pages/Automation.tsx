@@ -156,7 +156,7 @@ export default function Automation() {
                   ))}
                 </span>
                 {a.drawdown_check && <span data-testid={`dd-check-${a.id}`} className="text-goldLight">⚠ {a.drawdown_check}</span>}
-                {p && <span>bal {p.balance} · open {p.open_pnl} · MLL {p.mll} {p.positions.map((x) => `· ${x.symbol} ${x.qty}`).join(" ")}</span>}
+                {p && a.armed && <span>bal {p.balance} · open {p.open_pnl} · MLL {p.mll} {p.positions.map((x) => `· ${x.symbol} ${x.qty}`).join(" ")}</span>}
                 {a.paused_reason && <span className="text-goldLight">paused: {a.paused_reason}</span>}
                 {p?.error && <span className="text-goldLight">⚠ {p.error}</span>}
                 {p?.payout && <PayoutLine p={p.payout} />}

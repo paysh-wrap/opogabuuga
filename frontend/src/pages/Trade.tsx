@@ -137,7 +137,7 @@ export default function Trade() {
             return (
               <li key={a.id} data-testid={`acct-${a.id}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
                 <b className="text-gold">{a.label || a.id}</b><span>{a.stage}</span>
-                {p?.balance && <span>bal {p.balance} · open {sign(p.open_pnl)} · MLL {p.mll}</span>}
+                {p?.balance && a.armed && <span>bal {p.balance} · open {sign(p.open_pnl)} · MLL {p.mll}</span>}
                 {p?.error && <span className="text-goldLight">⚠ {p.error}</span>}
                 {a.paused_reason && <span className="text-goldLight">paused: {a.paused_reason}</span>}
                 <button data-testid={`arm-${a.id}`} className={`${btn} ml-auto ${a.armed ? "border-gold bg-gold/15 text-gold" : "border-blue text-blue"}`}
