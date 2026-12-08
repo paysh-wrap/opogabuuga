@@ -355,3 +355,47 @@ def test_add_on_flag_is_sent_only_when_marked():
     asyncio.run(ad.place_bracket(ACCT, add))
     assert "addOn" not in addon.sent[0]["args"]
     assert addon.sent[1]["args"]["addOn"] is True
+
+
+def test_entry_fill_pushed_before_the_bracket_reply_is_booked_as_entry():
+    """Code review 2026-12-08 #1: for a market entry the add-on waits for the fill + protective submit before it
+    replies, so the execution frame arrives BEFORE the reply. Its order NAME is deterministic (AR-<clOrdId>-E|S|T,
+    NtBroker.cs), so the adapter maps those ids before sending and the fill is booked as this bracket's ENTRY."""
+    link = AnkhLink(call_timeout_s=1)
+
+    async def send(text: str) -> None:
+        cmd = json.loads(text)
+        if cmd["op"] != "place_bracket":
+            return
+        cl = cmd["args"]["clOrdId"]
+
+        async def respond() -> None:
+            link.on_frame(json.dumps({"type": "fill", "account": ACCT, "executionId": "X9", "orderId": f"AR-{cl}-E",
+                                      "symbol": "MNQ", "action": "Buy", "qty": 2, "price": "20000",
+                                      "timestamp": "2026-12-08T15:00:00Z"}))  # fmt: skip
+            await asyncio.sleep(0.02)
+            link.on_frame(json.dumps({"type": "reply", "id": cmd["id"], "ok": True,
+                                      "result": {"orderId": f"AR-{cl}-E", "stopId": f"AR-{cl}-S",
+                                                 "tpId": f"AR-{cl}-T"}}))  # fmt: skip
+
+        asyncio.get_running_loop().create_task(respond())
+
+    assert link.attach(send, "0.1", [ACCT])
+    ad = AnkhReflectAdapter(link, TV, contract_for=lambda s: f"{s}Z6", verify_delay_s=0)
+    ad._started = True  # past the start-up history
+    got: list = []
+
+    async def go():
+        async def pump() -> None:
+            async for f in ad.stream_fills():
+                got.append(f)
+
+        task = asyncio.create_task(pump())
+        ack = await ad.place_bracket(ACCT, REQ)
+        await asyncio.sleep(0.02)
+        task.cancel()
+        return ack
+
+    ack = asyncio.run(go())
+    assert ack.bracket_id == "AR-cid-1-E"
+    assert len(got) == 1 and (got[0].bracket_id, got[0].role) == ("AR-cid-1-E", "ENTRY")

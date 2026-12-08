@@ -8,6 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, updater
 from app.api.deps import Principal, current_user, get_db
+from app.auth import CSRF_HEADER
 from app.connections import service as conn
 from app.crypto import MasterKeyMissing, Vault
 from app.models import Account
@@ -225,4 +227,10 @@ async def force_install(request: Request, db: Session = Depends(get_db)) -> dict
     in server mode _desktop() is None and this refuses. Reuses the same install path as the authed button."""
     if _desktop() is None:
         raise HTTPException(409, "Installing updates only works in the Windows desktop app")
+    # Security audit 2026-12-08 #8: pre-auth, so CSRF cookies do not apply. Our app always sends the x-csrf-token
+    # header on POST (empty before login); a foreign web page cannot add it without a CORS preflight, which this
+    # server never allows. A browser Origin that is not this host is refused too.
+    origin = request.headers.get("origin")
+    if CSRF_HEADER not in request.headers or (origin and urlsplit(origin).netloc != request.headers.get("host")):
+        raise HTTPException(403, "Update install must come from the Paytience app itself")
     return await _perform_install(request, db, "login-screen (forced update)")

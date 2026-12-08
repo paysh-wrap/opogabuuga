@@ -114,8 +114,8 @@ def ensure_login() -> None:
         pw = os.environ.pop("PAYTIENCE_ADMIN_PASSWORD", "")  # automated setups/tests; otherwise ask
         while not pw:
             pw = getpass.getpass("Password: ")
-            if len(pw) < 8 or pw != getpass.getpass("Repeat password: "):
-                print("  Passwords must match and be at least 8 characters.")
+            if len(pw) < 12 or pw != getpass.getpass("Repeat password: "):  # auth.hash_password needs 12
+                print("  Passwords must match and be at least 12 characters.")
                 pw = ""
         if existing is not None:
             from app.auth import hash_password

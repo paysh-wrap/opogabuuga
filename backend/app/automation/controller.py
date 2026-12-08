@@ -1538,10 +1538,12 @@ class Controller:
 
     async def process_live_fills(self) -> None:
         """Live (CrossTrade) fills arrive from a background poller; apply them promptly (stop→BE moves etc.)."""
-        fills = self.adapter.drain_live()
-        if not fills:
-            return
+        # Code review 2026-12-08 #1/#8: drain INSIDE the lock, so an entry fill that raced ahead of its bracket reply
+        # is applied only after execute() has registered the trade (it holds this lock while placing the bracket).
         async with self.lock:
+            fills = self.adapter.drain_live()
+            if not fills:
+                return
             with self.sessionmaker() as s:
                 for f in fills:
                     await self._handle_events(s, await self.om.on_fill(f))

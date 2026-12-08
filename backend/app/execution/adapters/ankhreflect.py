@@ -294,10 +294,20 @@ class AnkhReflectAdapter:
             if req.limit_price is None:
                 raise BrokerError("limit entry without a limit price")
             args["limitPrice"] = str(req.limit_price)
+        # Code review 2026-12-08 #1: a market entry's fill frame arrives BEFORE this reply (the add-on waits for the
+        # fill + protective submit). Its ids are the deterministic order names AR-<clOrdId>-E|S|T (NtBroker.cs), so
+        # they are mapped before sending; an early fill is then booked as this bracket's ENTRY, never as EXTERNAL.
+        cl = args["clOrdId"]
+        pre = {f"AR-{cl}-E": "ENTRY", f"AR-{cl}-S": "STOP", f"AR-{cl}-T": "TP"}
+        for oid, role in pre.items():
+            self._roles[oid] = (f"AR-{cl}-E", role)
         r = await self.link.call("place_bracket", args, mutation=True)
         if not all(r.get(k) for k in ("orderId", "stopId", "tpId")):
             raise UnconfirmedError(f"bracket ack incomplete: {sorted(r)}")
         b, sl, tp = str(r["orderId"]), str(r["stopId"]), str(r["tpId"])
+        if b != f"AR-{cl}-E":  # an add-on that names orders differently: only the reply's ids count
+            for oid in pre:
+                self._roles.pop(oid, None)
         self._roles.update({b: (b, "ENTRY"), sl: (b, "STOP"), tp: (b, "TP")})
         return BracketAck(b, b, sl, tp)
 

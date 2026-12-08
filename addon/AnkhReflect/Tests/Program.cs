@@ -186,6 +186,7 @@ namespace AnkhReflect.Tests
                     Bracket.Replace("\"buy\"", "\"hold\""),
                     Bracket.Replace("\"qty\":2", "\"qty\":0"),
                     Bracket.Replace("\"qty\":2", "\"qty\":99999"),
+                    Bracket.Replace("\"qty\":2", "\"qty\":101"),   // above the largest Lucid cap (150K = 100 micros)
                     Bracket.Replace("\"qty\":2", "\"qty\":1.5"),
                     Bracket.Replace("\"MNQZ6\"", "\"MNQ1!\""),
                     Bracket.Replace("\"19900.25\"", "\"20300\""),       // buy with stop above target

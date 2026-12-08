@@ -15,7 +15,8 @@ namespace AnkhReflect.Core
         readonly Func<int> _year;
         // One mutation at a time: two overlapping order commands could interleave inside NinjaTrader.
         readonly SemaphoreSlim _mutex = new SemaphoreSlim(1, 1);
-        public const int MaxQty = 1000;
+        // Largest Lucid cap is 100 micros (150K); anything above is a bug upstream (security audit 2026-12-08 #5).
+        public const int MaxQty = 100;
 
         public CommandDispatcher(IBroker broker, TimeSpan? commandTimeout = null, Func<int> yearProvider = null)
         {
