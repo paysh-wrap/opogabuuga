@@ -120,7 +120,7 @@ def restrict_env_acl(env_file: Path, run=subprocess.run, is_windows: bool | None
 
 def bind_host() -> str:
     """Audit #4 (opt-in): PAYTIENCE_BIND=local binds 127.0.0.1; unset or anything else = 0.0.0.0 (phone/LAN access, as today)."""
-    return "127.0.0.1" if os.environ.get("PAYTIENCE_BIND", "").strip().lower() == "local" else "0.0.0.0"  # noqa: S104
+    return "127.0.0.1" if os.environ.get("PAYTIENCE_BIND", "").strip().lower() == "local" else "0.0.0.0"
 
 
 def uvicorn_kwargs(host: str) -> dict:

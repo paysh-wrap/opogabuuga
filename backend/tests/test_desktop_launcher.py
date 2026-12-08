@@ -86,7 +86,8 @@ def test_acl_unreadable_after_restrict_is_reset(launcher, monkeypatch, tmp_path)
 
 def test_acl_failures_never_raise(launcher, monkeypatch):
     monkeypatch.setenv("USERNAME", "bob")
-    assert launcher.restrict_env_acl(Path("e"), run=lambda *a, **k: SimpleNamespace(returncode=5), is_windows=True) is False
+    fail = SimpleNamespace(returncode=5)
+    assert launcher.restrict_env_acl(Path("e"), run=lambda *a, **k: fail, is_windows=True) is False
 
     def boom(*a, **k):
         raise OSError("no icacls")
