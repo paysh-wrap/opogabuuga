@@ -46,7 +46,7 @@ Needs Node 22, ffmpeg, and in the build folder `npm i hyperframes@0.10.23 gsap` 
 ```
 python3 gen.py h && python3 gen.py v          # writes h/index.html and v/index.html (timeline.js is inlined)
 python3 audio.py soundtrack_raw.wav
-ffmpeg -i soundtrack_raw.wav -af volume=1.9dB soundtrack.wav     # -> about -18.3 LUFS, true peak -1.2 dBTP
+ffmpeg -i soundtrack_raw.wav -af volume=2.0dB soundtrack.wav     # -> about -18.3 LUFS, true peak -1.1 dBTP
 ./render.sh                                   # npx hyperframes render -o out.mp4 in h/ and v/, then
 # ffmpeg -i out.mp4 -i soundtrack.wav -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -crf 20 -preset slow \
 #        -c:a aac -b:a 192k -shortest -movflags +faststart final.mp4
@@ -91,7 +91,7 @@ fixes. Each fix was re-rendered and the 2 s review run again.
 | Disclaimer | Full screen, held 7.5 s (>= 6 s) | PASS (41 words, readable in 7.5 s) |
 | End lines | Risk line + non-affiliation line, held >= 3 s | PASS |
 | 9:16 | Re-laid out (2x3 tiles, 2x2 outcome cards, vertical pipeline, stacked pricing), not cropped | PASS |
-| Audio | about -18 LUFS, true peak <= -1 dBTP, AAC 192k | PASS (-18.3 LUFS, -1.2 dBTP) |
+| Audio | about -18 LUFS, true peak <= -1 dBTP, AAC 192k | PASS (-18.3 LUFS, -1.1 dBTP) |
 
 Fixes made during review (all re-rendered):
 1. Section kickers were visible for the whole film -> start at opacity 0, shown only in their scene.

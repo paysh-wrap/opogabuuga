@@ -123,6 +123,6 @@ under `perspective: 1200px`. Roll never exceeds 4 deg. Every scene uses a differ
   up slightly; the last frame holds >= 3 s.
 
 ## Sound (code only)
-Low ambient pad (A minor colour, slow filter swell), soft filtered-noise whooshes on the big camera moves
+Low ambient pad (A minor colour, slow filter swell), soft filtered-noise whooshes (200 ms+ fade-in, low-passed at 2.5 kHz, 5 dB lower, longer tails) on the big camera moves
 (0.0, 6.4, 15.0, 29.0, 40.0, 51.0, 59.0, 65.0, 81.5, 87.0 s), a subtle tick per count-up step, a quiet bell on the
 lockups. Mastered to about -18 LUFS, true peak <= -1 dBTP, AAC 192k.

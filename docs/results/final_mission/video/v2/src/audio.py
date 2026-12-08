@@ -51,12 +51,24 @@ def shaped_noise(dur, fc_path, bw_oct=0.9, seed=0):
         out[s:s + fr] += np.fft.irfft(spec) * win
     out = out[:n]; return out / (np.max(np.abs(out)) + 1e-9)
 
+WHOOSH_DB = -5.0          # whooshes 5 dB lower relative to the pad (owner feedback: too sharp)
+WHOOSH_LP = 2500.0        # low-pass corner (Hz)
+WHOOSH_ATTACK = 0.2       # minimum raised-cosine fade-in (s)
+WHOOSH_TAIL = 1.4         # tails 40% longer
+
 def whoosh(t0, dur, f0, f1, f2, gain, pan=0.0, seed=1):
-    path = lambda u: f0 * (f1 / f0) ** min(1, u / 0.6) if u < 0.6 else f1 * (f2 / f1) ** ((u - 0.6) / 0.4)
-    w = shaped_noise(dur, path, seed=seed)
-    n = len(w); u = np.arange(n) / n
-    e = np.where(u < 0.6, (u / 0.6) ** 2, ((1 - u) / 0.4) ** 1.5)
-    w *= e * gain
+    rise = max(WHOOSH_ATTACK, 0.6 * dur); tail = 0.4 * dur * WHOOSH_TAIL; tot = rise + tail
+    path = lambda u: min(WHOOSH_LP * .9, f0 * (f1 / f0) ** min(1, u * tot / rise) if u * tot < rise
+                         else f1 * (f2 / f1) ** ((u * tot - rise) / tail))
+    w = shaped_noise(tot, path, seed=seed)
+    n = len(w)                                     # soft low-pass (4th-order magnitude roll-off)
+    fq = np.fft.rfftfreq(n, 1 / SR)
+    w = np.fft.irfft(np.fft.rfft(w) / np.sqrt(1 + (fq / WHOOSH_LP) ** 8), n)
+    w /= np.max(np.abs(w)) + 1e-9
+    tt = np.arange(n) / SR
+    e = np.where(tt < rise, 0.5 - 0.5 * np.cos(np.pi * np.clip(tt / rise, 0, 1)),
+                 (1 - np.clip((tt - rise) / tail, 0, 1)) ** 2)
+    w *= e * gain * 10 ** (WHOOSH_DB / 20)
     i0 = int(t0 * SR); i1 = min(N, i0 + n)
     L[i0:i1] += w[:i1 - i0] * (1 - pan) ; R[i0:i1] += w[:i1 - i0] * (1 + pan)
 
