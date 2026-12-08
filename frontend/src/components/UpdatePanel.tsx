@@ -46,7 +46,7 @@ export function uiOrigin(commit?: string, builtAt?: string, loc: { port: string;
   return `${loc.protocol}//paytience-${commit.slice(0, 7)}${stamp ? "-" + stamp : ""}.localhost:${loc.port || "8000"}/`;
 }
 
-function RestartNotice() {
+export function RestartNotice() {
   const [waited, setWaited] = useState(0);
   useEffect(() => {
     let sawDown = false;

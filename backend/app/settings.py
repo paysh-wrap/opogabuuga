@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     # Ed25519 public key (base64) the CLIENT build uses to verify license tokens. The matching PRIVATE key
     # lives ONLY on the owner's server as PAYTIENCE_LICENSE_PRIVATE_KEY and is never shipped.
     license_public_key: str = ""
+    # A5 (2026-12-07): require the developer password at the login screen for EVERY login — a stolen build
+    # is useless without it. Server-enforced (no session is issued without it). Default ON.
+    require_dev_login: bool = True
 
 
 @lru_cache

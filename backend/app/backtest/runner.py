@@ -111,6 +111,7 @@ def run_backtest(bars_1m: Iterable[Bar], cfg: BacktestConfig, rules_path: Path |
         web_dist=Path(tmp.name) / "none",
         ta_python=str(Path(tmp.name) / "none"),
         scheduler_enabled=False,
+        require_dev_login=False,  # A5: the headless backtest harness self-logs-in as "bt"; the login-screen gate must not apply here
     )
     rules = load_rules(rp).rules
     inst = rules.instruments[cfg.symbol]

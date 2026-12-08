@@ -38,6 +38,7 @@ def health(request: Request) -> dict[str, Any]:
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=256)
+    dev_password: str = Field("", max_length=256)  # A5: developer password gate at login (see Settings.require_dev_login)
 
 
 @router.post("/auth/login")
@@ -46,6 +47,13 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     client = request.client.host if request.client else "?"
     if st.login_limiter.blocked(client):
         raise HTTPException(429, "too many failed attempts, wait a minute")
+    if st.settings.require_dev_login:  # A5: no developer password, no entry — checked first so usernames can't be probed
+        from app.api.dev import check_password
+        if not check_password(body.dev_password):
+            st.login_limiter.fail(client)
+            audit.record(db, st.clock, body.username[:64], "auth.login_dev_failed", "", {"ip": client})
+            db.commit()
+            raise HTTPException(403, "developer password required")
     user = authenticate(db, body.username, body.password)
     if user is None:
         st.login_limiter.fail(client)

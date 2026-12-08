@@ -124,6 +124,10 @@ def _hard_exit() -> None:  # pragma: no cover - Windows only
 async def install(
     request: Request, p: Principal = Depends(current_user), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
+    return await _perform_install(request, db, p.user.username)
+
+
+async def _perform_install(request: Request, db: Session, actor: str) -> dict[str, Any]:
     st = request.app.state
     d = _desktop()
     if d is None or (os.name != "nt" and not os.environ.get("PAYTIENCE_UPDATE_DRY_RUN")):
@@ -163,7 +167,7 @@ async def install(
         _fail(request, "Update failed — old version kept", msg)
         raise HTTPException(502, f"Update failed — old version kept ({msg})") from e
     try:
-        audit.record(db, st.clock, p.user.username, "app.update_install", res["commit"] or "", {})
+        audit.record(db, st.clock, actor, "app.update_install", res["commit"] or "", {})
         db.commit()
         log.info("update.launching", script=str(script))
         if os.name == "nt":  # pragma: no cover
@@ -175,3 +179,39 @@ async def install(
         _fail(request, "Update could not start — old version kept", msg)
         raise HTTPException(502, f"Update could not start — old version kept ({msg})") from e
     return {"ok": True, "commit": res["commit"], "restarting": os.name == "nt"}
+
+
+@router.get("/required")
+async def required(request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """A5 (public, pre-auth): the login screen asks this to force an update before anyone can sign in.
+
+    Returns required=True only for the desktop app with a genuinely newer desktop-latest. No secrets are exposed.
+    The owner's master build and dev builds never report available (updater.is_newer), so they are never forced.
+    """
+    if _desktop() is None:
+        return {"required": False, "commit": None, "blocked": None, "desktop": False}
+    last = getattr(request.app.state, "update_last", None)
+    if last is None:  # no check yet this boot — do one with the stored token so the gate is accurate at login
+        token = _token(request, db)
+        if token:
+            try:
+                last = await updater.check(request.app.state.http, token, updater.load_version())
+                request.app.state.update_last = last
+            except updater.UpdateError as e:
+                log.warning("update.required_check_failed", error=str(e)[:200])
+    avail = bool(last and last.get("available"))
+    return {
+        "required": avail,
+        "commit": (last or {}).get("commit"),
+        "blocked": (await _blocked(request, db)) if avail else None,
+        "desktop": True,
+    }
+
+
+@router.post("/force-install")
+async def force_install(request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """A5 (public, pre-auth): install the forced update from the login screen. Desktop app only (localhost);
+    in server mode _desktop() is None and this refuses. Reuses the same install path as the authed button."""
+    if _desktop() is None:
+        raise HTTPException(409, "Installing updates only works in the Windows desktop app")
+    return await _perform_install(request, db, "login-screen (forced update)")

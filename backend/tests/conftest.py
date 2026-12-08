@@ -41,6 +41,7 @@ def settings(tmp_path: Path) -> Settings:
         web_dist=tmp_path / "no-dist",
         ta_python=str(tmp_path / "missing-python"),
         scheduler_enabled=False,
+        require_dev_login=False,  # A5 gate off by default in tests; its own tests turn it on
     )
 
 
