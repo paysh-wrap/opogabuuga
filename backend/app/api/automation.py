@@ -97,7 +97,7 @@ async def _preflight(request: Request, db: Session) -> dict[str, Any]:
     if not st.market.states:
         feeds_ok = False
     try:
-        reconciled = not await c.reconcile(db)
+        reconciled = not await c.reconcile(db, armed_selected_only=True)
     except BrokerError as e:  # D204: a broker read failure fails the check (never an internal error)
         reconciled = False
         c.notify("error", "Pre-flight: broker positions could not be read", str(e)[:200], "automation")

@@ -1717,8 +1717,10 @@ class Controller:
                     st.day_stats(s, a, self.clock.now()).stopped_reason = "CONSISTENCY_DAY_STOP"
                     self.notify("warn", "Consistency day stop", f"{a.label}: strategy trades flattened at the day stop")
 
-    async def reconcile(self, s: Session) -> list[Any]:
-        """Broker vs our open trades; mismatching accounts are paused (§13)."""
+    async def reconcile(self, s: Session, armed_selected_only: bool = False) -> list[Any]:
+        """Broker vs our open trades; mismatching accounts are paused (§13). D205: pre-flight checks only the accounts
+        that are armed AND selected (plus any account holding an open trade of ours, so a live position is never
+        skipped)."""
         from app.monitor.reconcile import reconcile
 
         exp: dict[tuple[str, str], int] = {}
@@ -1727,6 +1729,8 @@ class Controller:
             exp[(t.account, t.symbol)] = exp.get((t.account, t.symbol), 0) + q * t.d.sign
         act: dict[tuple[str, str], int] = {}
         for a in s.execute(select(Account)).scalars():
+            if armed_selected_only and not (a.armed and a.selected) and not any(k[0] == a.broker_account_id for k in exp):
+                continue
             if a.broker_account_id in self.adapter.accounts:
                 for p in await self.adapter.get_positions(a.broker_account_id):
                     act[(a.broker_account_id, p.symbol)] = p.qty
