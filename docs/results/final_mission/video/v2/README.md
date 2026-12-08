@@ -96,7 +96,8 @@ Fixes made during review (all re-rendered):
 1. Section kickers were visible for the whole film -> start at opacity 0, shown only in their scene.
 2. Card drop shadows drew hard dark rectangles in 3D -> outer shadow removed (gold hairline + inner glow only).
 3. The floor grid vanished on one side under yaw -> near-plane segment clipping, 48 cross lines.
-4. 16:9 gates overlapped the left checklist -> lens shift instead of a target offset, frame width 1080.
+4. 16:9 gates overlapped the left checklist -> lens shift instead of a target offset; final layout gate frame width
+   1000 px at x 330, headline + checklist at x 110 (last 16:9-only fix, re-rendered 2026-12-08 18:05).
 5. Invented copy ("From alert to your own account", "1 device") removed -> kicker only, "One device".
 6. Outcome rate lines wrapped mid-figure ("1 51%") -> no-wrap spans.
 7. 9:16 overlaps: S3 kicker vs nodes (kicker hides while tracking), small print vs last node (overview dist 1350,
@@ -104,5 +105,10 @@ Fixes made during review (all re-rendered):
 8. Frame 0 was almost empty -> the core, field and kicker are visible from frame 0 (thumbnail hook).
 9. S2 end framing cut cards at the edge -> orbit end yaw 144 (16:9) / 200 (9:16); cards fade as they leave frame left.
 10. S3 tracking paused on a half-cut node -> pull-back starts at 24.05 s.
+
+Final review (2026-12-08): 16:9 re-rendered with fix 4 and re-checked at 2 s (47 frames) -> clean (cards that touch
+the frame edge only do so while the camera orbits or tracks past them, never at rest). 9:16 unchanged since its clean
+2 s review. Both finals: 93.0 s, H.264 + AAC. Stills taken at 4.5 / 13 / 30.5 / 47 / 71 / 91 s (9:16 still 02 at 12 s,
+so no card is mid-orbit at the edge).
 
 Final pass: FINAL_PASS
