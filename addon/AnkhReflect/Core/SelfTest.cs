@@ -57,7 +57,7 @@ namespace AnkhReflect.Core
             return a;
         }
 
-        int Net(AccountSnapshot a) { return a.Positions.Where(p => p.Contract == _contract).Sum(p => p.NetPos); }
+        int Net(AccountSnapshot a) { return a.Positions.Where(p => p.Contract == _contract || p.Symbol == "MNQ").Sum(p => p.NetPos); }
 
         async Task<AccountSnapshot> WaitFor(Func<AccountSnapshot, bool> cond)
         {
