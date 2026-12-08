@@ -8,6 +8,8 @@ app does not report healthy. paytience-data is never touched by the swap. The to
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -21,10 +23,16 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric import ed25519
 
 REPO = "paysh-wrap/opogabuuga"
 TAG = "desktop-latest"
 ASSET = "Paytience-Windows.zip"
+SIG_ASSET = ASSET + ".sig"  # detached Ed25519 signature over the zip bytes (raw 64 bytes or base64)
+# Audit #2: base64 raw 32-byte Ed25519 PUBLIC key (docs/results/final_mission/security/SIGNING_HOWTO.md).
+# EMPTY = signatures are not checked (today's behaviour). Once set, a missing/invalid .sig refuses the install.
+UPDATE_SIGNING_PUBLIC_KEY = ""
 RELEASE_URL = f"https://api.github.com/repos/{REPO}/releases/tags/{TAG}"
 HEALTHY_FLAG = "healthy.flag"
 FAILED_FLAG = "update-failed.txt"
@@ -126,7 +134,9 @@ async def check(http: httpx.AsyncClient, token: str | None, current: Version) ->
     published = str(rel.get("updated_at") or rel.get("published_at") or "")
     if asset is not None:
         published = str(asset.get("updated_at") or published)
+    sig = next((a for a in rel.get("assets", []) if a.get("name") == SIG_ASSET), None)
     return {
+        "sig_asset": {k: sig.get(k) for k in ("url", "size", "name")} if sig else None,
         "available": asset is not None and is_newer(current, commit, published),
         "commit": commit,
         "published_at": published,
@@ -140,7 +150,52 @@ def _expected_sha(asset: dict[str, Any]) -> str | None:
     return d.split(":", 1)[1].lower() if d.lower().startswith("sha256:") else None
 
 
-async def download(http: httpx.AsyncClient, token: str, asset: dict[str, Any], dest: Path) -> Path:
+def _decode_sig(raw: bytes) -> bytes:
+    if len(raw) == 64:
+        return raw
+    try:
+        sig = base64.b64decode(raw.strip(), validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise UpdateError("Update signature is malformed — install refused") from e
+    if len(sig) != 64:
+        raise UpdateError("Update signature is malformed — install refused")
+    return sig
+
+
+def verify_signature(zip_path: Path, sig_raw: bytes | None, public_key_b64: str | None = None) -> None:
+    """Raise UpdateError unless sig_raw is a valid Ed25519 signature of the zip. No key configured = no check."""
+    key_b64 = UPDATE_SIGNING_PUBLIC_KEY if public_key_b64 is None else public_key_b64
+    if not key_b64.strip():
+        return
+    if not sig_raw:
+        raise UpdateError("Update has no signature (.sig) — install refused")
+    try:
+        pub = ed25519.Ed25519PublicKey.from_public_bytes(base64.b64decode(key_b64.strip(), validate=True))
+    except (binascii.Error, ValueError) as e:
+        raise UpdateError("Update signing key in this app is invalid — install refused") from e
+    try:
+        pub.verify(_decode_sig(sig_raw), zip_path.read_bytes())
+    except InvalidSignature as e:
+        raise UpdateError("Update signature is invalid — install refused") from e
+
+
+async def _fetch_sig(http: httpx.AsyncClient, token: str, sig_asset: dict[str, Any] | None) -> bytes | None:
+    if not sig_asset or not sig_asset.get("url"):
+        return None
+    try:
+        r = await http.get(
+            str(sig_asset["url"]), headers=_headers(token, "application/octet-stream"), follow_redirects=True
+        )
+    except httpx.HTTPError as e:
+        raise UpdateError(f"Signature download failed ({type(e).__name__})") from e
+    if r.status_code != 200 or len(r.content) > 4096:
+        raise UpdateError(f"Signature download failed (HTTP {r.status_code})")
+    return r.content
+
+
+async def download(
+    http: httpx.AsyncClient, token: str, asset: dict[str, Any], dest: Path, sig_asset: dict[str, Any] | None = None
+) -> Path:
     dest.mkdir(parents=True, exist_ok=True)
     out = dest / ASSET
     h = hashlib.sha256()
@@ -170,6 +225,12 @@ async def download(http: httpx.AsyncClient, token: str, asset: dict[str, Any], d
     if exp is not None and h.hexdigest() != exp:
         out.unlink(missing_ok=True)
         raise UpdateError("Checksum mismatch (sha256) — download discarded")
+    if UPDATE_SIGNING_PUBLIC_KEY.strip():  # audit #2: only when the owner has set a key; otherwise unchanged
+        try:
+            verify_signature(out, await _fetch_sig(http, token, sig_asset))
+        except UpdateError:
+            out.unlink(missing_ok=True)
+            raise
     return out
 
 

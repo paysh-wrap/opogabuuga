@@ -157,7 +157,7 @@ async def _perform_install(request: Request, db: Session, actor: str) -> dict[st
         if not res["available"] or not res["asset"]:
             raise updater.UpdateError("No newer version available")
         log.info("update.download", commit=res["commit"], size=res["asset"].get("size"))
-        zip_path = await updater.download(st.http, token, res["asset"], updates)
+        zip_path = await updater.download(st.http, token, res["asset"], updates, res.get("sig_asset"))
         log.info("update.verified", sha256_checked=res["asset"].get("digest") is not None)
         new_dir = updater.extract(zip_path, updates / "staging")
         backup = updates / f"old-{int(time.time())}"

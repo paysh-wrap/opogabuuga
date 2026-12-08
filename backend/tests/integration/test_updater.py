@@ -330,3 +330,90 @@ def test_stale_expected_commit_is_cleared_without_a_false_banner(tmp_path):
     exp.write_text("1234567890abcdef")  # fresh: a real update in progress is still checked (D97)
     assert updater.expected_is_stale(tmp_path, exp) is False
     assert updater.expected_is_stale(tmp_path, exp, now=exp.stat().st_mtime + updater.EXPECTED_STALE_S + 1)
+
+
+# --- Security audit #2: signed updates ---------------------------------------------------------------------------
+def _keypair():
+    import base64
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    k = ed25519.Ed25519PrivateKey.generate()
+    pub = k.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return k, base64.b64encode(pub).decode()
+
+
+def _sig_handler(data: bytes, sig: bytes | None):
+    def h(r):
+        if r.url.path.endswith("/2"):
+            return httpx.Response(200, content=sig) if sig is not None else httpx.Response(404)
+        return httpx.Response(200, content=data)
+
+    return h
+
+
+_SIG_ASSET = {"url": "https://api.github.com/repos/paysh-wrap/opogabuuga/releases/assets/2", "name": updater.SIG_ASSET}
+
+
+async def _dl(tmp_path, data, sig, sig_asset=_SIG_ASSET):
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_sig_handler(data, sig))) as http:
+        return await updater.download(http, TOKEN, _release(data)["assets"][0], tmp_path, sig_asset)
+
+
+async def test_signature_valid_raw_and_base64(tmp_path, monkeypatch):
+    import base64
+
+    k, pub = _keypair()
+    monkeypatch.setattr(updater, "UPDATE_SIGNING_PUBLIC_KEY", pub)
+    data = _zip()
+    sig = k.sign(data)
+    assert (await _dl(tmp_path, data, sig)).is_file()
+    assert (await _dl(tmp_path, data, base64.b64encode(sig))).is_file()
+
+
+async def test_signature_wrong_refused(tmp_path, monkeypatch):
+    _k, pub = _keypair()
+    other, _ = _keypair()
+    monkeypatch.setattr(updater, "UPDATE_SIGNING_PUBLIC_KEY", pub)
+    data = _zip()
+    with pytest.raises(UpdateError, match="signature is invalid"):
+        await _dl(tmp_path, data, other.sign(data))
+    assert not (tmp_path / updater.ASSET).exists()
+    with pytest.raises(UpdateError, match="malformed"):
+        await _dl(tmp_path, data, b"short")
+
+
+async def test_signature_missing_refused(tmp_path, monkeypatch):
+    _, pub = _keypair()
+    monkeypatch.setattr(updater, "UPDATE_SIGNING_PUBLIC_KEY", pub)
+    data = _zip()
+    with pytest.raises(UpdateError, match="no signature"):
+        await _dl(tmp_path, data, None, sig_asset=None)  # no .sig asset in the release
+    with pytest.raises(UpdateError, match="Signature download failed"):
+        await _dl(tmp_path, data, None)  # asset listed but download 404
+    assert not (tmp_path / updater.ASSET).exists()
+
+
+async def test_bad_configured_key_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(updater, "UPDATE_SIGNING_PUBLIC_KEY", "not-a-key!")
+    data = _zip()
+    with pytest.raises(UpdateError, match="signing key"):
+        await _dl(tmp_path, data, b"x" * 64)
+
+
+async def test_empty_key_is_todays_behaviour(tmp_path):
+    assert updater.UPDATE_SIGNING_PUBLIC_KEY == ""
+    data = _zip()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=data))) as http:
+        z = await updater.download(http, TOKEN, _release(data)["assets"][0], tmp_path)
+    assert z.is_file()
+
+
+async def test_check_reports_sig_asset():
+    data = _zip()
+    rel = _release(data)
+    rel["assets"].append({"name": updater.SIG_ASSET, "url": "https://x/2", "size": 64})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=rel))) as http:
+        res = await updater.check(http, TOKEN, OLD)
+    assert res["sig_asset"]["url"] == "https://x/2"
