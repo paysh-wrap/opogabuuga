@@ -108,8 +108,8 @@ def apply_keystore(env_file: Path, ks=None, is_windows: bool | None = None) -> N
                     import ctypes
 
                     ctypes.windll.user32.MessageBoxW(0, msg, "Paytience", 0x10)  # type: ignore[attr-defined]
-                except Exception:  # noqa: BLE001 - the printed message is enough
-                    pass
+                except Exception as e:  # noqa: BLE001 - the printed message is enough
+                    print(f"  (message box unavailable: {type(e).__name__})", flush=True)
             sys.exit(3)
         return
     try:  # migrate (or finish an interrupted migration): the plaintext key wins
@@ -139,9 +139,9 @@ def ensure_env() -> None:
         keep_blob = (
             os.environ.get("PAYTIENCE_KEYSTORE", "").strip().lower() == "dpapi" and (DATA / "master.key.dpapi").exists()
         )  # a stored key exists: never create a new one
+        key_line = "" if keep_blob else f"PAYTIENCE_MASTER_KEY={new_master_key()}\n"
         env_file.write_text(
-            ("" if keep_blob else f"PAYTIENCE_MASTER_KEY={new_master_key()}\n") + "PAYTIENCE_WEBHOOK_SECRET={secrets.token_urlsafe(32)}\n"
-            "PAYTIENCE_COOKIE_SECURE=false\n",
+            f"{key_line}PAYTIENCE_WEBHOOK_SECRET={secrets.token_urlsafe(32)}\nPAYTIENCE_COOKIE_SECURE=false\n",
             encoding="utf-8",
         )
     restrict_env_acl(env_file)

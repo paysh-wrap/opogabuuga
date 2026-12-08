@@ -192,3 +192,14 @@ def test_keystore_module_unavailable_off_windows():
     if os.name != "nt":
         with pytest.raises(keystore.KeystoreUnavailable):
             keystore.protect(b"x")
+
+
+def test_fresh_env_gets_a_random_webhook_secret_and_a_master_key(launcher, monkeypatch, tmp_path):
+    """Regression: the DPAPI change once dropped the f-prefix and wrote the literal "{secrets...}" as the secret."""
+    monkeypatch.setattr(launcher, "DATA", tmp_path)
+    monkeypatch.delenv("PAYTIENCE_KEYSTORE", raising=False)
+    monkeypatch.setattr(launcher, "restrict_env_acl", lambda *a, **k: False)
+    launcher.ensure_env()
+    lines = dict(x.split("=", 1) for x in (tmp_path / ".env").read_text(encoding="utf-8").splitlines())
+    assert "{" not in lines["PAYTIENCE_WEBHOOK_SECRET"] and len(lines["PAYTIENCE_WEBHOOK_SECRET"]) >= 40
+    assert lines["PAYTIENCE_MASTER_KEY"] and lines["PAYTIENCE_COOKIE_SECURE"] == "false"
