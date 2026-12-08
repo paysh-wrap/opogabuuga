@@ -61,7 +61,37 @@ ffmpeg -i soundtrack_raw.wav -af "volume=3.9dB,alimiter=limit=0.83:attack=4:rele
 ```
 Deterministic: seeded PRNG (mulberry32), no `Date`, no unseeded `Math.random`, no network, local GSAP only.
 
-REVIEW_PLACEHOLDER
+## Brand-guardian review (9:16)
+Method: after each full render, one frame every 2 s (`select='not(mod(n\,60))'`, 47 frames) was pulled from the final MP4
+into contact sheets and read. Transition frames were spot-checked with `hyperframes snapshot --at ...`, and every fix
+was re-rendered and the 2 s review run again.
+
+| Check | Rule | Result |
+|-------|------|--------|
+| Clipping | No text or resting panel cut by the frame edge | PASS (rule cards touch the edge only while the scene-2 orbit carries them out of frame, as in v2) |
+| Overlap | Headlines, HUD text and panels never collide at rest | PASS |
+| Legibility / hold | Text still while it must be read (settles >= 1.5 s before it leaves); type sizes unchanged from v2 (headline 72 px, body 46 px, small 32 px, disclaimer 52 px) | PASS |
+| Motion | Eased camera and transitions (power2/power3/expo, sine drifts only), no pops between scenes, deterministic frames | PASS |
+| Brand colour | Navy; text blue (#93C5FD family) / gold (#D4AF37, #F2D27A); light FX gold and blue only; red/green only as tiny dots | PASS |
+| Wordmark | "Paytience" on the opening and end cards | PASS |
+| Copy | v2 copy word for word, no new claims; weekly figures rest exactly on $485/$302, $967/$681, $1,212/$907, $1,614/$1,117, "(simulated)", "if all 10 accounts get paid", footnote on screen | PASS |
+| Disclaimer | Verbatim, full screen, 52 px, fully static 74.3-81.2 s (same readable hold as v2) | PASS |
+| End lines | Risk line + non-affiliation line held from ~89.9 s to 93 s | PASS |
+| 9:16 | Re-laid out (vertical pipeline, 2x3 tiles, 2x2 outcome cards, stacked pricing), not cropped | PASS |
+| Audio | about -18 LUFS, true peak <= -1 dBTP, chimes warm and low | PASS (-18.1 LUFS, -1.6 dBTP measured on the final MP4) |
+
+Fixes made during review (all re-rendered or re-snapshotted):
+1. The faces share their HUD layer across scenes, so earlier headlines stayed on screen under later ones. Each HUD
+   block is now shown only inside its own scene's time window.
+2. Scene blocks set to `visibility: visible` leaked through a hidden face during the card flip. Inactive faces now
+   use `display: none`.
+3. The card-flip edge-on light bar read as a grey slab. It is now a narrower gold bar at half the strength.
+4. At 74.0 s the disclaimer faded in over the blurred outcome cards. The rack focus is now sequenced: cards and
+   headline out from 73.4 to 73.95 s, disclaimer in from 73.98 to 74.3 s (re-rendered, re-checked at 2 s).
+
+Stills (`stills/9x16-01..06.png`) at 4.5 / 14.75 (cube transition) / 30.5 / 58.9 (voxel shatter + particles) / 71 / 91 s.
+
+Final pass: FINAL_PASS
 
 ## Licences
 Rendered with HyperFrames (HeyGen, Apache-2.0) and GSAP (standard no-charge GSAP licence). Everything on screen and the

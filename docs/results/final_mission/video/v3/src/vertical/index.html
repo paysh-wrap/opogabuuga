@@ -1263,16 +1263,16 @@ html,body{background:#030817}
   wIn("#h8", 64.95);
   fi("#h8f", 66.0, .8, { opacity: 0 }, { opacity: 1 }, "power2.out");
   // rack focus into the disclaimer
-  fi("#h8 .wd", 73.5, .5, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in");
-  fi("#h8f", 73.5, .5, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in");
-  fi("#s8 .pnl", 73.5, .8, { opacity: 1, z: 0, filter: "blur(0px)" }, { opacity: 0, z: -500, filter: "blur(16px)", stagger: .03 }, "power2.in");
+  fi("#h8 .wd", 73.4, .45, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in");
+  fi("#h8f", 73.4, .45, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in");
+  fi("#s8 .pnl", 73.4, .55, { opacity: 1, z: 0, filter: "blur(0px)" }, { opacity: 0, z: -500, filter: "blur(16px)", stagger: .02 }, "power2.in");
 
   // ============================================================ S8b disclaimer 74-81.5 (face B, static)
   amb("SKY", 73.8, .6, .32);
   amb("FLOOR", 73.8, .6, .12);
   cut(74.3, { dist: 0, x: 0, y: 0, z: 0, pitch: 0, oy: 0 });
   cam(74.3, 7.7, { yaw: RB.cur.yaw + 5 }, "none");
-  fi("#h8d", 73.85, .45, { opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "blur(0px)" }, "power2.out");
+  fi("#h8d", 73.98, .32, { opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "blur(0px)" }, "power2.out");
 
   // ============================================================ S9 pricing 81.5-87 (face A)
   RG = RA;
