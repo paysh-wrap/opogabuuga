@@ -3,6 +3,23 @@ Restore: base64 -d paytience.bundle.b64.txt > p.bundle && git clone p.bundle pay
 git checkout phase-5 && make install. Futures data: futures/*.csv → data/futures/. Tests: 441 passed, 100% cov,
 lint + typecheck clean. Read CLAUDE.md, docs/DECISIONS.md (D1–D36), docs/LUCID_RULES.md, docs/GOLD.md.
 
+
+## 2026-12-08 evening — RELEASED + marketing (latest; GitHub branch ccr-b8332166-7u3hki is the source of truth)
+- Update button (desktop-latest) = e41af0d, desktop.yml run 48169511214, built 16:50 ET after the close, WITHOUT Part B.
+  Contains D217–D227 (reconcile acts on confirmed mismatch, failed-second-leg booking, HyperFrames UI, security fixes:
+  loopback proxy headers, .env lock, opt-in PAYTIENCE_BIND=local, opt-in DPAPI key store, updater signature check inert
+  until a public key is embedded). Zips NOT signed: owner has not created the UPDATE_SIGNING_KEY secret yet.
+  Tests at e41af0d: backend 1950 passed (100% cov gate), frontend 211 passed.
+- Part B re-applied on the branch after the build (8d19abb). Part B stays paused until the owner asks.
+- Marketing: landing $150/month or $10,000 one time + "Average week with 10 accounts (simulated)" (HIGH sizes, 5 funded +
+  5 live: 25K $485 / 50K $967 / 100K $1,212 / 150K $1,614, never-paid view and ever-paid/bust shown, disclaimer);
+  video v2 16:9 + 9:16 and v3 9:16 (docs/results/final_mission/video/). Owner asked to drop "simulated/not executed"
+  wording: refused as misleading; owner chose option 1 short disclaimer ("Figures are modelled on historical market data
+  under prop-firm account rules ... Hypothetical results have limitations ... Trading futures involves substantial risk
+  of loss.") — used in both videos. Landing page still carries the long CFTC 4.41 text (owner not asked yet).
+- Owner to-dos: install when flat (disarm → Update → attest → pre-flight → re-arm); create signing key + secret and send
+  the PUBLIC key; back up .env before trying DPAPI; reinstall add-on zip for the limits (Sim101 first).
+
 ## D122 (2026-11-11) dynamic trailing stop + cushion levels
 Per-strategy toggles on the Strategy page (default OFF, UNVERIFIED, tighten-only): management/dynamic_trail.py (BE at
 +1R, then max(k×ATR 5m, swing) with k 2.0/1.5/1.0 by R, low-vol ×0.75, min 8 ticks; also wires the D101 Order Flow

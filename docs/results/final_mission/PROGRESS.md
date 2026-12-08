@@ -49,7 +49,10 @@ Tests after each: backend 1890 → 1900 passed, frontend 202 passed, tsc clean, 
 RELEASED 2026-12-08 13:21 UTC (owner: "Publish now"): d8ab5db on the Update button (desktop.yml run 48068844601, no
 Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: disarm → Update → attest → pre-flight.
 
-## Built after that release (branch only, NOT released) — D217–D221
+## RELEASED 2026-12-08 16:50 ET: desktop-latest = e41af0d (run 48169511214, without Part B; zips not signed: no UPDATE_SIGNING_KEY secret yet)
+Everything in the table below up to 42cd133 is in this release (D217–D227, DPAPI opt-in, add-on limits code). Part B re-applied on the branch after the build (8d19abb).
+
+## Built before the 2026-12-08 release — D217–D221
 | Item | Change | Commit |
 |---|---|---|
 | Step 8 UI upgrade | phone-first Today hero (READY/BLOCKED + reasons), 5-item dock + More, AA contrast | 21d85d9 |
@@ -69,6 +72,8 @@ Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: dis
 | Audit #6 full (opt-in) | PAYTIENCE_KEYSTORE=dpapi keeps the master key in Windows DPAPI (verify-before-delete); untested on real Windows | 50cd3a4, b11ca6a |
 | Audit #2 CI | release job signs zips when the UPDATE_SIGNING_KEY secret exists (owner makes the key; secrets API not reachable here) | 6c2d977 |
 | Marketing | landing page at 2x + 9:16 phone screens | d4755f0 |
+| Marketing v2 | landing $150/month or $10,000 + 10-account weekly outcomes (simulated, disclaimer); uncut 9:16/16:9 screens; 3D video v2 (16:9 + 9:16, new short disclaimer, soft whooshes) | 3938ee3..42cd133 |
+| Marketing v3 | fancier 3D video, 9:16 only (9 transitions, warm low chimes) | 2b3e35e |
 
 ## Open (owner decision or later work)
 - Reconcile follow-up (owner decision): auto-flatten a position Paytience does not track on an armed account? Today it
