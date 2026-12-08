@@ -5,3 +5,5 @@ same-direction add-on +2 accepted, opposite add-on refused (no hedge), cancel_al
 bracket short -1, flatten short). Remaining before CrossTrade is dropped: one PAPER session on the real Lucid account.
 
 2026-12-08: Lucid account connected in NinjaTrader (NinjaTrader connection, Simulation env, Tradovate login) and listed on the Paytience AnkhReflect card. Left: one SEMI-AUTO session on the Lucid EVAL account (LIVE gates), then delete CrossTrade.
+
+2026-12-08 (user): build 752b7d4 installed; BIG SABALI (LTE100101997450001, EVAL) armed; top bar LIVE; Live-Readiness Checklist all green. Pending: 06:40 ET pre-flight + first real order through AnkhReflect.
