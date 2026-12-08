@@ -60,9 +60,9 @@ Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: dis
 | Review #5: phantom sibling after a flatten | every trade with a filled leg on the account waits in closing | d29b949 |
 | Review #10: unbookable trade tracked forever | dropped once with "Trade could not be booked" | d29b949 |
 | Review #11: delete beside an open position | under the controller lock; open broker position refuses | d29b949 |
-| Review #6: no in-session reconcile (D223) | watchdog every 30 s; same mismatch twice → alert + pause POSITION_MISMATCH | next commit |
-| Review #5 remainder (D224) | failed second leg: first leg's round trip booked + counted in day stats | next commit |
-| Early closes 2027 cross-check | 4 third-party calendars agree; cmegroup.com 503 → still UNVERIFIED | next commit |
+| Review #6: no in-session reconcile (D223) | watchdog every 30 s; same mismatch twice → alert + pause POSITION_MISMATCH | 4779b26 |
+| Review #5 remainder (D224) | failed second leg: first leg's round trip booked + counted in day stats | 4779b26 |
+| Early closes 2027 cross-check | 4 third-party calendars agree; cmegroup.com 503 → still UNVERIFIED | 4779b26 |
 
 ## Open (owner decision or later work)
 - Reconcile follow-up (owner decision): auto-flatten a position Paytience does not track on an armed account? Today it
