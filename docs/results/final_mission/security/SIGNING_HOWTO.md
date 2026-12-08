@@ -12,13 +12,12 @@ The app already knows how to check an Ed25519 signature. It is OFF until you put
    That build then checks signatures.
 3. Private key -> a GitHub Actions secret `UPDATE_SIGNING_KEY` (value: `base64 -w0 update_signing.key`). Keep an offline
    backup, then delete the local file.
-4. CI step (text only, NOT applied; run after the zip is built, then upload `Paytience-Windows.zip.sig` as a release
-   asset next to the zip):
-   ```
-   - run: echo "$KEY" | base64 -d > k.bin
-   - run: python -c "from cryptography.hazmat.primitives.asymmetric import ed25519 as e;k=e.Ed25519PrivateKey.from_private_bytes(open('k.bin','rb').read());open('Paytience-Windows.zip.sig','wb').write(k.sign(open('Paytience-Windows.zip','rb').read()))"
-   - run: rm k.bin
-     env: { KEY: "${{ secrets.UPDATE_SIGNING_KEY }}" }   # (set `env` on the first step)
-   ```
+4. CI step: APPLIED (2026-12-08) in `.github/workflows/desktop.yml` release job, "Sign update zips". It signs every
+   zip with `UPDATE_SIGNING_KEY` (base64 of the raw 32-byte private key) and uploads `<zip>.sig` (base64) next to it.
+   Without the secret it prints "zips are not signed" and the release is exactly as before.
+   Where to add the secret: GitHub → paysh-wrap/opogabuuga → Settings → Secrets and variables → Actions →
+   New repository secret → name `UPDATE_SIGNING_KEY`, value = output of `base64 -w0 update_signing.key`
+   (Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("update_signing.key"))`).
+5. Send Claude the PUBLIC key only (safe to share). Never paste the private key in a chat.
 Order: ship the CI signing first, then a build that carries the public key. A build with a key refuses any update that
 has no valid `.sig` (signature over the zip bytes, raw 64 bytes or base64), installs nothing, and shows the error banner.

@@ -72,13 +72,29 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
+      - name: Sign update zips (audit #2; skipped until the UPDATE_SIGNING_KEY secret exists)
+        env: { UPDATE_SIGNING_KEY: "${{ secrets.UPDATE_SIGNING_KEY }}" }
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then echo "no UPDATE_SIGNING_KEY secret: zips are not signed"; exit 0; fi
+          python3 -m pip install --quiet cryptography
+          python3 - <<'PY'
+          import base64, glob, os
+          from cryptography.hazmat.primitives.asymmetric import ed25519
+          k = ed25519.Ed25519PrivateKey.from_private_bytes(base64.b64decode(os.environ["UPDATE_SIGNING_KEY"]))
+          for z in sorted(glob.glob("out/*.zip")):
+              with open(z, "rb") as f, open(z + ".sig", "wb") as o:
+                  o.write(base64.b64encode(k.sign(f.read())))
+              print("signed", os.path.basename(z))
+          PY
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: desktop-latest
           name: Paytience desktop app (latest)
           prerelease: false
           make_latest: true
-          files: out/*.zip
+          files: |
+            out/*.zip
+            out/*.sig
           body: |
             commit: ${{ github.sha }}
             Download, unzip, double-click Paytience (Windows: Paytience.exe; Mac: Paytience, first time right-click → Open).
