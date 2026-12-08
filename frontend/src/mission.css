@@ -120,3 +120,20 @@ body {
   .mission-dock a.on { background: var(--m-navon); color: #F2D27A; }
 }
 @media (prefers-reduced-motion: reduce) { .mission-tile { animation: none; } }
+
+/* ---- UI upgrade 2026-12-08: phone nav, compact header, contrast, tap targets ---- */
+.mission-dock button { background: none; border: 0; color: #93C5FD; font: 600 .68rem var(--f-mono); padding: 8px; border-radius: 12px; }
+.mission-more { display: none; }
+@media (max-width: 767px) {
+  .mission .hide-phone { display: none; } /* top tab strip hidden: the bottom dock + More sheet carry every page */
+  .mission-dock a, .mission-dock button { min-height: 44px; display: inline-flex; align-items: center; }
+  .mission-more { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; position: fixed; left: 8px; right: 8px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 41;
+    padding: 10px; background: rgba(10, 18, 38, .98); border: 1px solid var(--m-line); border-radius: 14px; max-height: 60vh; overflow-y: auto; }
+  .mission-more a { color: #93C5FD; text-decoration: none; padding: 12px 10px; min-height: 44px; font-size: .9rem; border-radius: 10px; }
+  .mission-more a.active { color: #F2D27A; }
+  .mission main { font-size: 14px; }
+  .mission main .text-xs { font-size: .875rem; }
+  .mission main button.border-gold, .mission main button.border-blue { min-height: 44px; }
+  .mission main p.text-blue { color: #93C5FD; }
+}
+@media (max-width: 767px) { .mission main h1.today-h1 { display: none; } }

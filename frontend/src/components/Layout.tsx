@@ -34,7 +34,7 @@ export default function Layout() {
       <StaleUiBanner />
       <div className="app-chrome">
       <Header />
-      <nav aria-label="Main" className="border-b border-border bg-card/40 px-4">
+      <nav aria-label="Main" className="hide-phone border-b border-border bg-card/40 px-4">
         <ul className="nav-strip mx-auto flex max-w-6xl py-2 text-sm">
           {nav.map((n) => (
             <li key={n.to} className="shrink-0 whitespace-nowrap">
@@ -54,7 +54,7 @@ export default function Layout() {
         </Suspense>
       </main>
       <BuildFooter />
-      <MobileDock />
+      <MobileDock nav={nav} />
     </div>
   );
 }

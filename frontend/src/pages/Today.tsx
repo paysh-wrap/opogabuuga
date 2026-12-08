@@ -9,6 +9,7 @@ import HindsightNote from "../components/HindsightNote";
 import WhyNoTrade from "../components/WhyNoTrade";
 import { EvalPaceCard } from "../components/DashboardExtras";
 import { ApiError } from "../lib/api";
+import type { BentoAcct } from "../components/MissionBento";
 
 interface Sig { id: number; symbol: string; profile: string; direction: string; status: string; skip_reason: string | null; score: string | null; at: string }
 interface Tr { id: number; account_id: number; symbol: string; direction: string; qty: number; entry: string; exit: string | null; pnl: string | null; net_r: string | null; exit_reason: string | null; opened_at: string }
@@ -56,17 +57,65 @@ function ReadyToTrade({ plan }: { plan: Plan }) {
   );
 }
 
+
+const usd = (n: number) => `$${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const sgn = (n: number) => `${n > 0 ? "▲ +" : n < 0 ? "▼ −" : ""}${usd(n)}`;
+
+/** Phone-first hero: only data the app already fetches (/api/dashboard, /api/today/plan, /api/today). "—" when unknown. */
+export function TodayHero({ plan, net }: { plan: Plan | undefined; net: number }) {
+  const dash = useQuery({ queryKey: ["dashboard"], queryFn: () => api<{ accounts: BentoAcct[] }>("/api/dashboard"), refetchInterval: 5000 });
+  const accts = dash.data?.accounts;
+  const live = accts?.filter((a) => !a.error && a.armed) ?? [];
+  const pnl = live.length ? live.reduce((x, a) => x + Number(a.today_pnl ?? 0), 0) : null;
+  const withMll = live.filter((a) => a.to_mll != null).sort((a, b) => Number(a.to_mll) - Number(b.to_mll))[0];
+  const withDll = live.filter((a) => a.dll_left != null).sort((a, b) => Number(a.dll_left) - Number(b.dll_left))[0];
+  const reasons: string[] = [];
+  if (!plan) reasons.push("plan not loaded");
+  else {
+    if (!plan.attested_today) reasons.push("attestation needed");
+    if (!plan.preflight) reasons.push("pre-flight not run");
+    else if (!plan.preflight.ok) reasons.push(`pre-flight failed (${plan.preflight.failures.join(", ")})`);
+    if (!plan.calendar_loaded) reasons.push("calendar not loaded");
+  }
+  if (!accts) reasons.push(dash.isError ? "accounts not loaded" : "loading accounts");  // never READY before the data is in
+  if (accts?.some((a) => a.error)) reasons.push("account error");
+  // A paused account (kill switch, MLL, no live P&L, restart…) or a plan error blocks entries: never show READY then.
+  for (const a of accts ?? []) {
+    if (a.paused) reasons.push(`${a.label} paused (${a.paused})`);
+    if (a.plan_error) reasons.push(`${a.label}: plan error`);
+  }
+  if (accts && live.length === 0) reasons.push("no account armed");
+  const safe = reasons.length === 0;
+  return (
+    <section className="rounded-xl border border-gold bg-card p-4" data-testid="today-hero">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm text-blueLight">P&amp;L today</p>
+          <p className="text-3xl font-bold text-gold" data-testid="hero-pnl">{sgn(pnl ?? net)}</p>
+        </div>
+        <span data-testid="hero-chip" title={safe ? "" : reasons.join(" · ")}
+          className={`rounded-full border px-3 py-1 text-sm font-bold ${safe ? "border-gold text-gold" : "border-blue text-goldLight"}`}>{safe ? "READY" : "BLOCKED"}</span>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <div><dt className="text-blueLight">Cushion to MLL</dt><dd className="font-semibold text-gold" data-testid="hero-cushion">{withMll ? usd(Number(withMll.to_mll)) : "—"}</dd></div>
+        <div><dt className="text-blueLight">DLL left</dt><dd className="font-semibold text-gold" data-testid="hero-dll">{withDll ? usd(Number(withDll.dll_left)) : "—"}</dd></div>
+      </dl>
+      {!safe && <p className="mt-2 text-sm text-blueLight">Blocked: {reasons.join(" · ")}</p>}
+      <div className="mt-3">{plan ? <ReadyToTrade plan={plan} /> : <p className="text-sm text-blueLight">—</p>}</div>
+    </section>
+  );
+}
+
 function PlanPanel({ plan }: { plan: Plan }) {
   const pf = plan.preflight;
   return (
     <>
       <section className="rounded-xl border border-border bg-card p-4" data-testid="ready">
-        <h2 className="font-semibold text-gold">Ready to trade</h2>
+        <h2 className="font-semibold text-gold">Readiness details</h2>
         <p className="text-sm">Attestation: <b className="text-gold">{plan.attested_today ? "done today" : "needed"}</b> · Last pre-flight:{" "}
           <b className="text-gold">{pf ? `${pf.ok ? "passed" : `failed (${pf.failures.join(", ")})`} at ${etTime(pf.at)}` : "not run yet"}</b></p>
         <p className="text-sm">Armed / selected: {plan.accounts.length === 0 ? "none" : plan.accounts.map((a) => `${a.label} (${a.stage}${a.armed ? ", armed" : ""})`).join(" · ")}</p>
         <p className="text-sm">Cooldowns: {plan.cooldowns.length === 0 ? "none active" : plan.cooldowns.map((c) => `${c.symbol} ${c.profile}${c.until_session ? ` until ${c.until_session}` : ""}`).join(" · ")}</p>
-        <div className="mt-2"><ReadyToTrade plan={plan} /></div>
       </section>
 
       <section className="rounded-xl border border-border bg-card p-4" data-testid="blackouts">
@@ -109,8 +158,8 @@ export default function Today() {
   const net = d.trades.reduce((s, t) => s + Number(t.pnl ?? 0), 0);
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Today</h1>
-      <HindsightNote />
+      <h1 className="today-h1 text-2xl font-bold text-gold">Today</h1>
+      <TodayHero plan={plan.data} net={net} />
       <p className="text-sm">{d.signals.length} signals · {d.signals.filter((s) => s.status === "PASS").length} passed · {d.trades.length} trades · net{" "}
         <b className="text-gold">{net > 0 ? "▲ +" : net < 0 ? "▼ −" : ""}${Math.abs(net).toFixed(2)}</b></p>
 
@@ -124,7 +173,7 @@ export default function Today() {
           <button className="rounded-md border border-blue px-3 py-1 text-sm font-semibold text-blue disabled:opacity-50" disabled={runBias.isPending}
             onClick={() => runBias.mutate()}>{runBias.isPending ? "Running… (up to 10 min)" : "Run now"}</button>
         </div>
-        {bias.data?.decisions.length === 0 && <p className="text-sm">Not run yet (02:40 ET). No bias = no trading.</p>}
+        {bias.data?.decisions.length === 0 && <p className="text-sm">Not run yet (runs 05:30, 08:30 and 09:00 ET). Advice only: it never blocks a trade (D176).</p>}
         {bias.data?.decisions.map((b, i) => (
           <details key={i} className="text-sm" data-testid={`bias-${b.proxy}`}><summary>{b.proxy}: <b className="text-gold">{b.mapped}</b> ({b.raw})</summary>
             {b.blend && <p className="mt-1 text-blueLight">Blend: {b.blend}</p>}
@@ -132,9 +181,9 @@ export default function Today() {
         ))}
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-4">
+      {d.trades.length === 0 && <p className="text-sm text-blueLight" data-testid="trades-empty">Trades: none yet.</p>}
+      {d.trades.length > 0 && <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold text-gold">Trades</h2>
-        {d.trades.length === 0 && <p className="text-sm">No trades yet.</p>}
         <table className="mt-2 w-full text-sm"><tbody>
           {d.trades.map((t) => (
             <tr key={t.id} className="border-t border-border">
@@ -145,11 +194,11 @@ export default function Today() {
             </tr>
           ))}
         </tbody></table>
-      </section>
+      </section>}
 
-      <section className="rounded-xl border border-border bg-card p-4">
+      {d.signals.length === 0 && <p className="text-sm text-blueLight" data-testid="signals-empty">Signals: none yet.</p>}
+      {d.signals.length > 0 && <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold text-gold">Signals</h2>
-        {d.signals.length === 0 && <p className="text-sm">No signals yet.</p>}
         <table className="mt-2 w-full text-sm"><tbody>
           {d.signals.map((s) => (
             <tr key={s.id} className="border-t border-border">
@@ -158,7 +207,9 @@ export default function Today() {
             </tr>
           ))}
         </tbody></table>
-      </section>
+      </section>}
+
+      <details className="text-sm" data-testid="projection-details"><summary className="cursor-pointer text-blueLight">Projection notice</summary><div className="mt-2"><HindsightNote /></div></details>
     </div>
   );
 }

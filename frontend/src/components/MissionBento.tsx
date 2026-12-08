@@ -7,6 +7,7 @@ export interface BentoAcct {
   id: number; label: string; stage: string; armed: boolean; error?: string;
   balance?: string; today_pnl?: string; open_pnl?: string; to_mll?: string | null; max_loss?: string;
   dll_left?: string | null; dll_limit?: string | null; trades_today?: number; kill_at?: string;
+  paused?: string | null; plan_error?: string | null;
 }
 
 const money = (n: number) => `$${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
