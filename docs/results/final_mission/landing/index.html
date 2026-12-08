@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paytience · Rule-aware futures automation on your own accounts</title>
+<meta name="description" content="Paytience automates futures trading on your own prop-firm accounts through your own NinjaTrader 8 add-on, with firm-rule safeguards. Pre-launch.">
+<style>
+:root{--gold:#D4AF37;--goldL:#F2D27A;--blue:#3B82F6;--blueL:#93C5FD;--bg:#0A1020;--card:#111A33;--bd:#1E2A4A}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--blueL);font:17px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:1080px;margin:0 auto;padding:0 24px}
+h1,h2,h3{color:var(--gold);line-height:1.15}
+h1{font-size:clamp(2.2rem,6vw,4rem);margin-bottom:18px}
+h2{font-size:clamp(1.6rem,4vw,2.4rem);margin-bottom:12px}
+h3{font-size:1.15rem;margin-bottom:6px;color:var(--goldL)}
+nav{border-bottom:1px solid var(--bd);padding:16px 0}
+nav .w{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{color:var(--gold);font-weight:700;font-size:1.3rem;letter-spacing:.04em}
+nav a:not(.btn){color:var(--blueL);text-decoration:none;margin-left:18px;font-size:.95rem}
+.btn{display:inline-block;background:var(--gold);color:#0A1020;font-weight:700;padding:14px 28px;border-radius:8px;text-decoration:none}
+.btn:hover{background:var(--goldL)}
+.hero{padding:96px 0 80px;background:radial-gradient(ellipse at 70% 0,#16264d 0,transparent 60%)}
+.hero p{max-width:640px;font-size:1.2rem;margin-bottom:28px;color:var(--blueL)}
+.tag{display:inline-block;border:1px solid var(--bd);color:var(--blue);padding:4px 12px;border-radius:99px;font-size:.8rem;margin-bottom:18px}
+section{padding:72px 0;border-top:1px solid var(--bd)}
+.lead{max-width:680px;margin-bottom:32px}
+.steps{display:grid;gap:16px;counter-reset:s;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.steps div,.grid div,.price{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:22px}
+.steps div{counter-increment:s}
+.steps div:before{content:counter(s);display:block;color:var(--gold);font-size:2rem;font-weight:700}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.prices{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.price .amt{color:var(--gold);font-size:2.2rem;font-weight:700}
+.price small{color:var(--blue)}
+.note{color:var(--blue);font-size:.9rem;margin-top:16px}
+details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px 20px;margin-bottom:10px}
+summary{cursor:pointer;color:var(--goldL);font-weight:600}
+details p{margin-top:10px}
+footer{border-top:1px solid var(--bd);padding:40px 0;font-size:.85rem;color:var(--blue)}
+@media(max-width:600px){nav a:not(.btn){display:none}.hero{padding:56px 0}section{padding:48px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<nav><div class="w"><span class="logo">Paytience</span><div><a href="#how">How it works</a><a href="#safeguards">Safeguards</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a> <a class="btn" href="#waitlist" style="margin-left:18px;padding:8px 18px">Join the waitlist</a></div></div></nav>
+<header class="hero"><div class="w">
+<span class="tag">Pre-launch · paper trading by default</span>
+<h1>Futures automation that respects your prop firm's rules.</h1>
+<p>Paytience places trades on your own prop-firm accounts, through your own NinjaTrader 8 add-on, with built-in guardrails for the firm's rules. You stay in control.</p>
+<a class="btn" href="#waitlist">Join the waitlist</a>
+<p class="note">Works with Lucid Trading accounts through NinjaTrader 8. Not affiliated with either.</p>
+</div></header>
+
+<section id="how"><div class="w"><h2>How it works</h2><p class="lead">Five steps, and nothing goes live until you say so.</p>
+<div class="steps">
+<div><h3>Install the add-on</h3>Add the Paytience add-on to your own NinjaTrader 8.</div>
+<div><h3>Pick your own account</h3>Choose from the accounts your add-on reports. No typing account IDs.</div>
+<div><h3>Rule guardrails</h3>Select your plan; limits come from the rule profile for that account.</div>
+<div><h3>Paper first</h3>Everything starts in paper mode. Watch it behave before risking anything.</div>
+<div><h3>Live, only on purpose</h3>Live needs a readiness checklist and a typed confirmation from you.</div>
+</div></div></section>
+
+<section id="safeguards"><div class="w"><h2>Safeguards built in</h2><p class="lead">Checks run before every entry and can only make a trade smaller or skip it, never bigger.</p>
+<div class="grid">
+<div><h3>Drawdown awareness</h3>Tracks distance to your account's maximum loss limit and sizes to it.</div>
+<div><h3>Daily loss limit</h3>Stops new entries when the day's remaining room is too small.</div>
+<div><h3>Consistency rule</h3>Keeps a single day from exceeding the firm's consistency cap.</div>
+<div><h3>News blackout</h3>Stays flat around scheduled high-impact news where the plan requires it.</div>
+<div><h3>No hedging</h3>Blocks opposite-direction positions across your accounts.</div>
+<div><h3>One position</h3>One open position per account, with narrow, documented, off-by-default exceptions.</div>
+<div><h3>Kill switch</h3>Flattens and pauses when an account nears its limit. It does not auto-resume.</div>
+<div><h3>No silent failures</h3>Any error blocks new entries and tells you on screen.</div>
+</div></div></section>
+
+<section id="control"><div class="w"><h2>You stay in control</h2>
+<div class="grid">
+<div><h3>Your accounts</h3>You trade only accounts you own. Paytience never takes custody of funds.</div>
+<div><h3>Your NinjaTrader</h3>Orders go through the add-on running on your own PC.</div>
+<div><h3>Nothing disguised</h3>Automation is never presented as manual trading. Check your firm's policy on automation before you use it.</div>
+<div><h3>No password storage</h3>Paytience does not store your passwords.</div>
+</div></div></section>
+
+<section id="pricing"><div class="w"><h2>Pricing <small style="color:var(--blue);font-size:.5em">(proposed, subject to change)</small></h2>
+<p class="lead">Simple tiers by number of accounts. Final prices are set at launch.</p>
+<div class="prices">
+<div class="price"><h3>Starter</h3><div class="amt">$79<small>/mo</small></div><p>1 account</p></div>
+<div class="price"><h3>Pro</h3><div class="amt">$149<small>/mo</small></div><p>Up to 3 accounts</p></div>
+<div class="price"><h3>Team</h3><div class="amt">$219<small>/mo</small></div><p>Up to 5 accounts</p></div>
+</div><p class="note">Proposed pricing, not an offer. Taxes and any setup fee to be confirmed.</p></div></section>
+
+<section id="faq"><div class="w"><h2>FAQ</h2>
+<details><summary>Is Paytience affiliated with my prop firm or NinjaTrader?</summary><p>No. It is independent software.</p></details>
+<details><summary>Does it start trading real money?</summary><p>No. It starts in paper mode. Live needs a readiness checklist and a typed confirmation.</p></details>
+<details><summary>Can I use it on someone else's account?</summary><p>No. Only accounts you own.</p></details>
+<details><summary>Will my firm allow automation?</summary><p>Rules differ and change. You are responsible for checking and following your firm's rules.</p></details>
+<details><summary>Is it investment advice?</summary><p>No. It is software. You decide whether to use it.</p></details>
+<details><summary>When does it launch?</summary><p>Not announced. Join the waitlist to hear first.</p></details>
+</div></section>
+
+<section id="waitlist"><div class="w" style="text-align:center"><h2>Join the waitlist</h2>
+<p class="lead" style="margin:0 auto 24px">Waitlist signup opens soon. This page collects no data yet.</p>
+<a class="btn" href="#waitlist">Join the waitlist</a></div></section>
+
+<footer><div class="w">Not affiliated with Lucid Trading or NinjaTrader. Trading futures involves substantial risk of loss and is not suitable for everyone. Paytience is software, not investment advice.</div></footer>
+<script>document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const t=document.querySelector(a.getAttribute('href'));if(t){e.preventDefault();t.scrollIntoView()}}))</script>
+</body></html>
