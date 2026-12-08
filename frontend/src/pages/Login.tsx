@@ -71,13 +71,14 @@ export default function Login() {
     <>
     <StaleUiBanner />
     <div className="flex min-h-screen items-center justify-center p-4">
-      {upd?.required ? (
+      {upd?.required && !upd.blocked ? (  // D207: a BLOCKED update never locks you out — sign in to fix the block
         <UpdateWall info={upd} />
       ) : (
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-7 shadow-[0_0_40px_-12px_#D4AF37]">
         <div className="text-center">
           <h1 className="text-3xl font-bold tracking-wide text-gold">Paytience</h1>
           <p className="mt-1 text-sm">Automated confluence trading · Lucid accounts</p>
+          {upd?.required && upd.blocked && <p data-testid="login-update-blocked" className="mt-2 text-sm text-goldLight">Update {upd.commit?.slice(0, 7)} is waiting but blocked: {upd.blocked}. Sign in and fix it (disarm / correct the account), then update.</p>}
         </div>
         <label className="block text-sm">Username
           <input className="mt-1 w-full" value={username} onChange={(e) => setU(e.target.value)} autoComplete="username" />
