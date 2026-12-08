@@ -103,12 +103,9 @@ PLANS = [("25K", 485, 302, "62%", "51%"), ("50K", 967, 681, "70%", "44%"),
 FOOT = ("Simulated: one license, 10 accounts = 5 funded + 5 live (the household maximum), each plan's own fast-pass "
         "sizes, payout requested at the close of each eligible session, first year, 1,003 start dates, net of the 10% "
         "split, eval fees not subtracted, live-account rules unverified.")
-DISC = ("HYPOTHETICAL OR SIMULATED PERFORMANCE RESULTS HAVE CERTAIN LIMITATIONS. UNLIKE AN ACTUAL PERFORMANCE RECORD, "
-        "SIMULATED RESULTS DO NOT REPRESENT ACTUAL TRADING. ALSO, SINCE THE TRADES HAVE NOT BEEN EXECUTED, THE RESULTS MAY "
-        "HAVE UNDER-OR-OVER COMPENSATED FOR THE IMPACT, IF ANY, OF CERTAIN MARKET FACTORS, SUCH AS LACK OF LIQUIDITY. "
-        "SIMULATED TRADING PROGRAMS IN GENERAL ARE ALSO SUBJECT TO THE FACT THAT THEY ARE DESIGNED WITH THE BENEFIT OF "
-        "HINDSIGHT. NO REPRESENTATION IS BEING MADE THAT ANY ACCOUNT WILL OR IS LIKELY TO ACHIEVE PROFIT OR LOSSES SIMILAR TO "
-        "THOSE SHOWN.")
+DISC = ("Figures are modelled on historical market data under prop-firm account rules (drawdown, daily loss limit, "
+        "consistency, payouts). Hypothetical results have limitations, including the benefit of hindsight, and are not a "
+        "promise of future results. Trading futures involves substantial risk of loss.")
 
 # ---------------------------------------------------------------- 3D sets
 sets = []
@@ -342,7 +339,7 @@ if not V:
   <div class="hl" style="font-size:{hh - 6}px"><span class="ph blk" id="h7a">{words("Sign in with your license number.")}</span><span class="ph" id="h7b">{words("One device.")}</span> <span class="ph" id="h7c">{words("Up to 10 accounts.")}</span></div></div>
 <div id="h8" class="hblock center" style="top:92px"><div class="hl" style="font-size:{hh - 8}px">{words("Average week with 10 accounts (simulated)")}</div></div>
 <div id="h8f" class="hblock center foot" style="top:902px;width:1640px;left:140px"><div class="small" style="font-size:24px">{esc(FOOT)}</div></div>
-<div id="h8d" class="disc" style="left:150px;width:1620px;top:0;height:1080px;font-size:36px"><p>{esc(DISC)}</p></div>
+<div id="h8d" class="disc" style="left:150px;width:1620px;top:0;height:1080px;font-size:46px"><p>{esc(DISC)}</p></div>
 <div id="h9" class="hblock center" style="top:150px"><div class="kick mono" style="font-size:{kk + 2}px">PRICING</div></div>
 {lockup(10, 300)}
 <div id="h10" class="hblock center" style="top:700px">
@@ -366,7 +363,7 @@ else:
   <div class="hl" style="font-size:{hh - 8}px;line-height:1.18"><span class="ph blk" id="h7a">{words("Sign in with your license number.")}</span><span class="ph blk" id="h7b">{words("One device.")}</span><span class="ph blk" id="h7c">{words("Up to 10 accounts.")}</span></div></div>
 <div id="h8" class="hblock center" style="top:250px;left:90px;width:900px"><div class="hl" style="font-size:{hh - 10}px">{words("Average week with 10 accounts (simulated)")}</div></div>
 <div id="h8f" class="hblock center foot" style="top:1470px;left:90px;width:900px"><div class="small" style="font-size:27px">{esc(FOOT)}</div></div>
-<div id="h8d" class="disc" style="left:80px;width:920px;top:0;height:1920px;font-size:36px"><p>{esc(DISC)}</p></div>
+<div id="h8d" class="disc" style="left:80px;width:920px;top:0;height:1920px;font-size:52px"><p>{esc(DISC)}</p></div>
 <div id="h9" class="hblock center" style="top:390px;left:90px;width:900px"><div class="kick mono" style="font-size:{kk + 4}px">PRICING</div></div>
 {lockup(10, 600)}
 <div id="h10" class="hblock center" style="top:1060px;left:90px;width:900px">
