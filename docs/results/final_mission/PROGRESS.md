@@ -46,11 +46,23 @@ Clones (read-only, untrusted): scratchpad/tools/{hyperframes,gstack,scroll-craft
 | Noise: 648 unread | dedup per day, bell = warn+error, No-P&L once | 908376c |
 | Speed: /api/strategies 443 ms | YAML parse cache → 19 ms | 908376c |
 Tests after each: backend 1890 → 1900 passed, frontend 202 passed, tsc clean, add-on 51/51 + NT8check build.
+RELEASED 2026-12-08 13:21 UTC (owner: "Publish now"): d8ab5db on the Update button (desktop.yml run 48068844601, no
+Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: disarm → Update → attest → pre-flight.
+
+## Built after that release (branch only, NOT released) — D217–D221
+| Item | Change | Commit |
+|---|---|---|
+| Step 8 UI upgrade | phone-first Today hero (READY/BLOCKED + reasons), 5-item dock + More, AA contrast | 21d85d9 |
+| W6 last-30-days scan | early closes 2027-01-01 closed, 2027-01-18 13:00 ET (UNVERIFIED) | fd8206d |
+| Step 9 sales drafts | HyperFrames video 16:9 + 9:16, landing page, EULA / risk / privacy drafts | 24585c1 |
+| Review #9: live fills carry no fee | live exit fill with fee 0 gets fee_rt × qty; every fill path via _apply_fill | this commit |
+| Review #7: no check the stop exists | watchdog: stop listed 5 s after the fill, else flatten + pause STOP_MISSING | this commit |
 
 ## Open (owner decision or later work)
-- Review #5 leg-B failure flattens the whole account; #6 periodic reconcile; #7 verify the stop exists after a market
-  ack; #9 Ankh fills carry no fee (P&L overstated by commission; broker NetLiq kill switch unaffected); #10, #11.
+- Review #5 leg-B failure flattens the whole account (siblings left tracked; the new stop check already marks every
+  trade on the account closing when IT flattens); #6 periodic reconcile (the stop check now catches a stopless or
+  phantom live trade within ~10–15 s); #10, #11.
 - Audit #1/#2 (copy protection + update integrity): separate release repo with no source token, Ed25519-signed
   update zips (needs a CI secret from the owner), thin client for customers (security/RESULTS.md §B).
 - Audit #4 LAN bind (phone app depends on it), #6 master key → OS keychain (needs a migration), #9 dev hash in builds.
-- Step 3 Part B (multi-week), Step 8 UI upgrade (ui/RESULTS.md plan), Hyperframes demo video, W3/W5 data.
+- Step 3 Part B (multi-week, never on the Update button without the owner's go-ahead), W3/W5 data.

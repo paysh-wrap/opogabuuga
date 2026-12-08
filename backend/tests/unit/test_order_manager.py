@@ -645,3 +645,135 @@ async def test_flatten_after_a_partial_tp_books_only_the_contracts_still_open():
     assert [e.kind for e in ev] == ["CLOSED"] and t.trade_id not in om.trades
     assert t.legs[0].exit == (D(20070) + 2 * D(20010)) / 3 and t.legs[0].fee == D(3)
     assert t.pnl() == (D(70) + 2 * D(10)) / T * TV - D(3)
+
+
+# ---------- code review 2026-12-08 #7: the protective stop must exist at the broker after the entry fill ----------
+def _drop_stop(sim, t):
+    """The broker lost / never got the protective stop (the add-on acks a market bracket after 3 s regardless)."""
+    o = sim._acct(t.account).orders[t.legs[0].stop_order_id]
+    sim._acct(t.account).orders[o.order_id] = replace(o, status="CANCELLED")
+
+
+async def test_stop_check_waits_after_the_fill_then_verifies_a_listed_stop_once(env):
+    sim, om, _ = env
+    t, _ = await opened(sim, om, build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False)
+    calls = {"n": 0}
+    orig = sim.get_orders
+
+    async def counting(acct):
+        calls["n"] += 1
+        return await orig(acct)
+
+    sim.get_orders = counting
+    assert await om.verify_stops(set(), AT + timedelta(seconds=60)) == [] and calls["n"] == 0  # paper: never read
+    assert await om.verify_stops({"A"}, AT) == [] and calls["n"] == 0  # first sight: due in 5 s
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=4)) == [] and calls["n"] == 0
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=5)) == [] and calls["n"] == 1
+    assert t.stops_ok == {"ONLY"} and not t.closing
+    _drop_stop(sim, t)  # verified once: later checks do not read again (stop moves have their own §8 check)
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=10)) == [] and calls["n"] == 1
+
+
+async def test_missing_stop_with_the_position_open_flattens_and_pauses(env):
+    sim, om, _ = env
+    plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    t, _ = await opened(sim, om, plan, 2, True)
+    other = await om.open_trade(
+        "A", "MNQ", build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False, T, TV, AT, WIN
+    )  # a sibling trade on the same account (D181-style)
+    for f in sim.drain_fills():
+        await om.on_fill(f)
+    _drop_stop(sim, t)
+    await om.verify_stops({"A"}, AT)
+    ev = await om.verify_stops({"A"}, AT + timedelta(seconds=5))
+    assert [(e.kind, e.detail) for e in ev] == [("PAUSE", "STOP_MISSING")]
+    assert await sim.get_positions("A") == []  # a protective exit: flattened at once
+    # the flatten is account-wide: every tracked trade there waits for its exit fill (never a phantom position)
+    assert t.closing == "STOP_MISSING" and other.closing == "STOP_MISSING"
+
+
+async def test_missing_stop_on_a_flat_position_is_an_exit_in_flight(env):
+    sim, om, _ = env
+    t, _ = await opened(sim, om, build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False)
+    _drop_stop(sim, t)
+
+    async def flat(acct):
+        return []
+
+    sim.get_positions = flat  # the stop filled; its fill frame is still on the way
+    await om.verify_stops({"A"}, AT)
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=5)) == []
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=10)) == []
+    assert not t.closing and t.stops_ok == set()  # checked again on the next tick
+    # still tracked, flat and stopless 10 s on (fills are applied every 2 s): the add-on flattened after a protective
+    # failure, or the exit fill was lost → wait in closing (retry_closing books it, P&L unverified) + pause
+    ev = await om.verify_stops({"A"}, AT + timedelta(seconds=15))
+    assert [(e.kind, e.detail) for e in ev] == [("PAUSE", "STOP_MISSING")] and t.closing == "STOP_MISSING"
+
+
+async def test_position_open_again_without_a_stop_flattens_and_clears_the_flat_spell(env):
+    sim, om, _ = env
+    t, _ = await opened(sim, om, build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False)
+    _drop_stop(sim, t)
+    orig = sim.get_positions
+    state = {"flat": True}
+
+    async def maybe_flat(acct):
+        return [] if state["flat"] else await orig(acct)
+
+    sim.get_positions = maybe_flat
+    await om.verify_stops({"A"}, AT)
+    await om.verify_stops({"A"}, AT + timedelta(seconds=5))  # flat since +5 s
+    state["flat"] = False
+    ev = await om.verify_stops({"A"}, AT + timedelta(seconds=10))  # open again, no stop → flatten + pause
+    assert [(e.kind, e.detail) for e in ev] == [("PAUSE", "STOP_MISSING")] and t.stop_flat_since is None
+
+
+async def test_missing_stop_and_unreadable_position_counts_as_open(env):
+    sim, om, _ = env
+    t, _ = await opened(sim, om, build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False)
+    _drop_stop(sim, t)
+    sim.fail_next.add("get_positions")
+    await om.verify_stops({"A"}, AT)
+    ev = await om.verify_stops({"A"}, AT + timedelta(seconds=5))
+    assert [(e.kind, e.detail) for e in ev] == [("PAUSE", "STOP_MISSING")] and t.closing == "STOP_MISSING"
+
+
+async def test_unreadable_orders_pause_once_after_six_failed_checks_without_flattening(env):
+    sim, om, _ = env
+    t, _ = await opened(sim, om, build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False)
+
+    async def down(acct):
+        raise BrokerError("add-on not answering")
+
+    sim.get_orders = down
+    await om.verify_stops({"A"}, AT)
+    kinds = []
+    for i in range(8):
+        kinds += [(e.kind, e.detail) for e in await om.verify_stops({"A"}, AT + timedelta(seconds=5 + 5 * i))]
+    assert kinds == [("PAUSE", "STOP_UNVERIFIED")]  # the 6th failed read, once
+    assert not t.closing and await sim.get_positions("A") != []  # the stop may well be there: no flatten
+
+
+async def test_closing_or_unfilled_trades_are_not_stop_checked(env):
+    sim, om, _ = env
+    t, _ = await open_limit(sim, om, build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False)
+    calls = {"n": 0}
+
+    async def counting(acct):
+        calls["n"] += 1
+        return []
+
+    sim.get_orders = counting
+    await om.verify_stops({"A"}, AT)
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=30)) == [] and calls["n"] == 0  # no entry fill yet
+    t.legs[0].entry, t.closing = D(20000), "KILL_SWITCH"
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=60)) == [] and calls["n"] == 0  # already closing
+
+
+async def test_leg_without_a_stop_id_accepts_any_working_stop_on_its_symbol(env):
+    sim, om, _ = env
+    t, _ = await opened(sim, om, build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False)
+    t.legs[0].stop_order_id = ""  # e.g. a damaged snapshot: never a false flatten while a stop is working
+    await om.verify_stops({"A"}, AT)
+    assert await om.verify_stops({"A"}, AT + timedelta(seconds=5)) == [] and t.stops_ok == {"ONLY"}

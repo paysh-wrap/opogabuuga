@@ -1293,3 +1293,40 @@ Kept (safety-required): modify_stop 1 s verify wait, add-on 6 s flatten budget, 
 
 ## D216 (research 2026-12-08): no win-rate / pass-rate change ships
 W4 regime skips reverse between pick and judge or cut profit (permutation p 0.56). W2/W3/W5 need the 1-minute MNQ.v.0 / MGC.v.0 cache (gone; Databento locked) — the pre-registered study is in docs/results/final_mission/winrate/RESULTS.md.
+
+## D217 (final mission 2026-12-08, step 8 UI upgrade): phone-first Today hero, phone dock, AA contrast
+Today opens with one READY / BLOCKED line and its reasons (plan not loaded, attestation, pre-flight, calendar, accounts
+loading / not loaded / error, paused, plan error, no account armed), the worst MLL room and DLL left among ARMED
+accounts and today's net with ▲/▼ + sign; the readiness checklist moved into "Readiness details". Phones: 5-item bottom
+dock + "More" sheet (the same nav list), compact header, 44 px targets, 14 px text, blueLight on dark. Blue/gold fonts
+only; no mock data. Commit 21d85d9. NOT released (next release needs the owner's OK).
+
+## D218 (W6 last-30-days scan 2026-12-08): early closes 2027-01-01 closed, 2027-01-18 (MLK) 13:00 ET — UNVERIFIED
+Added to config/early_closes.yaml (editable); D179 behaviour unchanged (no entries from close−45 min, flatten close−20).
+Confirm against the CME holiday calendar before those dates. Commit fd8206d.
+
+## D219 (final mission step 9): sales material is DRAFT only
+HyperFrames demo video (42 s, 16:9 + 9:16), landing page, EULA / risk disclosure / privacy drafts and the lawyer
+question list (docs/legal/, docs/results/final_mission/{video,landing,business}). Nothing published, sent or sold:
+CFTC/NFA status, hypothetical-performance disclaimers and Lucid's written OK come first. Commit 24585c1.
+
+## D220 (code review #9): live exit fills without a commission get the plan's round-trip fee
+AnkhReflect executions carry no commission, so booked P&L, day profit, DLL room and consistency were overstated by the
+round turn. A LIVE exit fill with fee 0 gets fee_rt × qty from the account's plan (MNQ 1.00, MGC 1.60; the simulator's
+convention: the whole round trip on the exit). Entry fills, fills that carry a fee and paper fills are unchanged. Every
+fill path (live pump, heartbeat bar, flatten, strategy exit, …) goes through Controller._apply_fill. The broker NetLiq
+kill switch / MLL watch were never affected (they read the broker's numbers).
+
+## D221 (code review #7): the watchdog verifies every live stop order exists after the entry fill
+The add-on submits the protective OCO only once the entry filled and acks a market bracket after 3 s even if that is
+still running; Paytience never checked. Now (OrderManager.verify_stops, watchdog every 5 s, LIVE accounts only):
+- each filled, open leg's stop order must be listed WORKING at the broker from 5 s after Paytience first saw the fill;
+  seen once = verified (stop moves keep the order id and have their own §8 check); a restart checks again;
+- missing while the position is open (or unreadable) → every trade on that account waits for its exit fill, the account
+  is flattened at once (protective exit, never waits) and paused STOP_MISSING;
+- missing on a flat position = an exit fill on its way; still tracked, flat and stopless after 10 s (fills are applied
+  every 2 s: the add-on flattened after a protective failure, or the fill was lost) → closing (retry_closing books it,
+  P&L unverified, streak unchanged per D213) + pause STOP_MISSING;
+- order reads failing 6 checks in a row (~30 s) → pause STOP_UNVERIFIED once, no flatten (the stop may well be there).
+STOP_MISSING / STOP_UNVERIFIED never auto-resume. Paper accounts are not checked (the simulator places fill + stop
+together). Not released yet.

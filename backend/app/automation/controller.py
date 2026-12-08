@@ -33,7 +33,7 @@ from app.engine.lucid_fit import trade_risk_usd as fit_trade_risk
 from app.engine.noise import stop_pts_for_usd
 from app.engine.trade_plan import Direction, TradePlan, fee_cover_ticks
 from app.execution import trade_state
-from app.execution.adapters.base import BrokerError, conservative_mode
+from app.execution.adapters.base import BrokerError, Fill, conservative_mode
 from app.execution.adapters.router import RoutingAdapter
 from app.execution.order_manager import Event, OpenTrade, OrderManager, OrphanedPosition
 from app.indicators.bars import Bar as PriceBar
@@ -1210,7 +1210,7 @@ class Controller:
         st.day_stats(s, a, now).trades += 1
         a.last_trade_at = now
         for f in self.adapter.drain_fills():
-            await self._handle_events(s, await self.om.on_fill(f))
+            await self._apply_fill(s, f)
         return AccountResult(a.id, True, None, pt.contracts, t.trade_id, pt.checks)
 
     @staticmethod
@@ -1253,7 +1253,7 @@ class Controller:
                     done += 1
                     await self._handle_events(s, ev)
                 for f in self.adapter.drain_fills():
-                    await self._handle_events(s, await self.om.on_fill(f))
+                    await self._apply_fill(s, f)
                 self._commit(s)
         return done
 
@@ -1269,7 +1269,7 @@ class Controller:
                     moved += sum(1 for e in ev if e.kind == "STOP_MOVED")
                     await self._handle_events(s, ev)
                 for f in self.adapter.drain_fills():
-                    await self._handle_events(s, await self.om.on_fill(f))
+                    await self._apply_fill(s, f)
                 self._commit(s)
         return moved
 
@@ -1529,7 +1529,7 @@ class Controller:
         async with self.lock:
             with self.sessionmaker() as s:
                 for f in self.adapter.on_bar(symbol, o, h, low, c, at):
-                    await self._handle_events(s, await self.om.on_fill(f))
+                    await self._apply_fill(s, f)
                 await self._handle_events(s, await self.om.expire_unfilled(self.clock.now()))
                 await self._handle_events(s, await self.om.on_bar(symbol, h, low, c, bar))
                 await self._retry_strategy_exits(s)
@@ -1547,9 +1547,24 @@ class Controller:
                 return
             with self.sessionmaker() as s:
                 for f in fills:
-                    await self._handle_events(s, await self.om.on_fill(f))
+                    await self._apply_fill(s, f)
                 await self._monitor(s)
                 self._commit(s)
+
+    async def _apply_fill(self, s: Session, f: Fill) -> None:
+        """Every fill (simulator or live, from any drain path) goes through here exactly once."""
+        await self._handle_events(s, await self.om.on_fill(self._with_fee(s, f)))
+
+    def _with_fee(self, s: Session, f: Fill) -> Fill:
+        """Code review 2026-12-08 #9: live executions (AnkhReflect) carry no commission. A LIVE exit fill with fee 0
+        gets the plan's round-trip fee_rt × qty (the simulator books the round trip on the exit too); entries, fills
+        that already carry a fee and simulator fills (they book their own fee) are unchanged, so booked P&L, DLL room
+        and consistency are not overstated."""
+        if f.fee != 0 or f.role == "ENTRY" or f.qty <= 0 or f.account_id not in self.adapter.live_accounts:
+            return f
+        a = self._acct(s, f.account_id)
+        inst = self.rules.rules_for(a).instruments.get(f.symbol) if a is not None else None
+        return f if inst is None else replace(f, fee=inst.fee_rt * f.qty)
 
     async def _scalp_time_stop(self, s: Session, symbol: str) -> None:
         """Scalp mode: a quick trade still open after max_hold_s is closed at market (app exit, ≥ 6 s hold)."""
@@ -1590,7 +1605,7 @@ class Controller:
                 e.trade.closing = e.trade.closing or e.detail
                 # P&L is booked when the exit fill arrives (immediately on the simulator, later on CrossTrade)
                 for f in self.adapter.drain_fills():
-                    await self._handle_events(s, await self.om.on_fill(f))
+                    await self._apply_fill(s, f)
 
     def _acct(self, s: Session, ext: str) -> Account | None:
         return s.execute(select(Account).where(Account.broker_account_id == ext)).scalar_one_or_none()
@@ -1829,7 +1844,7 @@ class Controller:
             t.closing = t.closing or reason
             t.closing_since = t.closing_since or now
         for f in self.adapter.drain_fills():
-            await self._handle_events(s, await self.om.on_fill(f))
+            await self._apply_fill(s, f)
         for t in [t for t in self.om.trades.values() if t.account == ext]:
             if not any(x.entry is not None for x in t.legs) and ext not in self.adapter.live_accounts:
                 self._close_trade(s, t, reason)  # simulator: never filled → cancelled, nothing to wait for
@@ -1926,6 +1941,22 @@ class Controller:
         async with self.lock:
             with self.sessionmaker() as s:
                 await self._monitor(s)
+                self._commit(s)
+
+    async def verify_stops(self) -> None:
+        """Code review 2026-12-08 #7: every filled leg on a LIVE account must show its protective stop at the broker a
+        few seconds after the fill (OrderManager.verify_stops): missing → flatten + pause STOP_MISSING, unreadable
+        orders → pause STOP_UNVERIFIED. Paper accounts are skipped (the simulator places stop and fill together)."""
+        live = self.adapter.live_accounts if self.adapter.live is not None else set()
+        if not any(t.account in live for t in self.om.trades.values()):
+            return
+        async with self.lock:
+            with self.sessionmaker() as s:
+                for e in (ev := await self.om.verify_stops(set(live), self.clock.now())):
+                    audit.record(s, self.clock, "automation", "trade.stop_check", e.trade.account, {"result": e.detail})
+                await self._handle_events(s, ev)
+                for f in self.adapter.drain_fills():  # the emergency flatten's exit fills, when already reported
+                    await self._apply_fill(s, f)
                 self._commit(s)
 
     async def retry_closing(self) -> None:
@@ -2219,6 +2250,7 @@ class Controller:
             ("closing", self.retry_closing()),
             ("limit_timeout", self.limit_timeout_check()),
             ("exits", self.exit_watchdog()),
+            ("stops", self.verify_stops()),
             ("feed", self.feed_guard()),
             ("recovery", self.retry_recovery()),
         ]
@@ -2260,7 +2292,7 @@ class Controller:
                         audit.record(s, self.clock, "automation", "trade.half_off", t.account, {"detail": e.detail})
                         self.notify("warn", "Half-off defence", f"{t.symbol}: {e.detail}")
                     for f in self.adapter.drain_fills():
-                        await self._handle_events(s, await self.om.on_fill(f))
+                        await self._apply_fill(s, f)
                 self._commit(s)
 
     def entries_blocked_by_time(self) -> bool:

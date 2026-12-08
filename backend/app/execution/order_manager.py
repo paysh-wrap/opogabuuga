@@ -7,14 +7,16 @@ Safety rules enforced here:
 - limit_cisd mode: every leg is a LIMIT bracket at the planned entry (stop + TP attached); an entry still unfilled
   after the timeout is cancelled (LIMIT_TIMEOUT) and is never booked as a trade; a failed cancel pauses the
   account and is retried, a working order is never left behind silently;
-- a failed stop modification → flatten + pause (§8), never left at the old stop silently.
+- a failed stop modification → flatten + pause (§8), never left at the old stop silently;
+- a live leg whose protective stop is not listed at the broker a few seconds after its entry filled → flatten +
+  pause (STOP_MISSING); order reads that keep failing → pause (STOP_UNVERIFIED) (code review 2026-12-08 #7).
 """
 
 from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
@@ -29,6 +31,16 @@ from app.management.trade_manage import ManageCfg, managed_stop
 
 if TYPE_CHECKING:
     from app.risk.holder import RulesHolder
+
+# Code review 2026-12-08 #7: the AnkhReflect add-on submits the protective stop only once the entry has filled and
+# acks a market bracket after 3 s even if that is still running. A filled leg's stop must be listed WORKING at the
+# broker this many seconds after Paytience first sees the fill; order reads failing this many checks in a row
+# (about 30 s of 5 s watchdog ticks) pause the account, never silent.
+STOP_VERIFY_AFTER_S = 5
+STOP_VERIFY_READ_FAILS = 6
+# Flat + no stop + still tracked this long (live fills are applied every 2 s): the add-on flattened after a protective
+# failure, or the exit fill was lost — no longer "a fill on its way".
+STOP_FLAT_GRACE_S = 10
 
 
 @dataclass
@@ -86,6 +98,11 @@ class OpenTrade:
     dyn_trail: TrailParams | None = (
         None  # D122: dynamic trailing stop (management/dynamic_trail.py), toggle per strategy
     )
+    # Code review 2026-12-08 #7 (not persisted: after a restart the stops are checked again)
+    stops_ok: set[str] = field(default_factory=set)  # legs whose protective stop was seen WORKING at the broker
+    stop_due: dict[str, datetime] = field(default_factory=dict)  # leg → from when its stop must be listed
+    stop_read_fails: int = 0  # consecutive failed order reads while a stop check was due
+    stop_flat_since: datetime | None = None  # first check that found no stop AND no position
 
     @property
     def d(self) -> Direction:
@@ -268,6 +285,72 @@ class OrderManager:
         except BrokerError:
             return False
         return True
+
+    async def verify_stops(self, accounts: set[str], now: datetime) -> list[Event]:
+        """Code review 2026-12-08 #7: every filled, open leg of a trade on `accounts` (the live accounts) must show its
+        protective stop order WORKING at the broker from STOP_VERIFY_AFTER_S after Paytience first saw the fill.
+        Seen once → that leg is verified (stop moves keep the order id and have their own §8 check). Missing while the
+        position is still open (or unreadable) → every trade on the account waits for its exit fill, the account is
+        flattened at once (a protective exit, never waits) and PAUSE STOP_MISSING. Missing on a flat position = the
+        stop / target filled and its fill is on the way: checked again; still flat, stopless and tracked after
+        STOP_FLAT_GRACE_S (the add-on flattened after a protective failure, or the exit fill was lost) → the trade
+        waits in closing (retry_closing books it, P&L unverified, unless the fill turns up) and PAUSE STOP_MISSING.
+        Order reads failing STOP_VERIFY_READ_FAILS checks in a row → PAUSE STOP_UNVERIFIED once, no flatten (the
+        stop may well be there)."""
+        due: dict[str, list[tuple[OpenTrade, list[Leg]]]] = {}
+        for t in self.trades.values():
+            if t.account not in accounts or t.closing or t.orphan:
+                continue
+            legs = []
+            for leg in t.legs:
+                if leg.entry is None or leg.closed or leg.name in t.stops_ok:
+                    continue
+                if now >= t.stop_due.setdefault(leg.name, now + timedelta(seconds=STOP_VERIFY_AFTER_S)):
+                    legs.append(leg)
+            if legs:
+                due.setdefault(t.account, []).append((t, legs))
+        out: list[Event] = []
+        for acct, items in due.items():
+            try:
+                orders = [o for o in await self.adapter.get_orders(acct) if o.status == "WORKING"]
+            except BrokerError:
+                for t, _ in items:
+                    t.stop_read_fails += 1
+                    if t.stop_read_fails == STOP_VERIFY_READ_FAILS:
+                        out.append(Event("PAUSE", t, "STOP_UNVERIFIED"))
+                continue
+            ids = {o.order_id for o in orders}
+            stop_symbols = {o.symbol for o in orders if o.role == "STOP" or o.kind == "STOP"}
+            for t, legs in items:
+                t.stop_read_fails = 0
+                # a leg without a known stop id (never expected) accepts any working stop on its symbol
+                missing = [
+                    x for x in legs if (x.stop_order_id not in ids if x.stop_order_id else t.symbol not in stop_symbols)
+                ]
+                t.stops_ok.update(x.name for x in legs if x not in missing)
+                if not missing or t.closing:
+                    t.stop_flat_since = None
+                    continue
+                if not await self._position_open(t):
+                    t.stop_flat_since = t.stop_flat_since or now
+                    if (now - t.stop_flat_since).total_seconds() >= STOP_FLAT_GRACE_S:
+                        t.closing = "STOP_MISSING"
+                        out.append(Event("PAUSE", t, "STOP_MISSING"))
+                    continue
+                t.stop_flat_since = None
+                for o in self.trades.values():  # the flatten is account-wide: no sibling is left as a phantom
+                    if o.account == acct:
+                        o.closing = o.closing or "STOP_MISSING"
+                await self._emergency_flatten(t)  # a failed flatten: the trades stay closing, the watchdog retries
+                out.append(Event("PAUSE", t, "STOP_MISSING"))
+        return out
+
+    async def _position_open(self, t: OpenTrade) -> bool:
+        """True when the broker shows a position on the trade's symbol, or when it cannot be read (fail safe)."""
+        try:
+            return any(p.symbol == t.symbol and p.qty != 0 for p in await self.adapter.get_positions(t.account))
+        except BrokerError:
+            return True
 
     def restore(self, t: OpenTrade) -> None:
         """Restart recovery: put a rebuilt trade back under management."""

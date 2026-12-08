@@ -302,3 +302,44 @@ def test_unconfirmed_place_pauses_account_and_never_places_twice(authed, clock):
     res = asyncio.run(ctl.execute(sid, "automation"))  # next heartbeat: the paused account is not tried again
     assert len(calls) == 1
     sim.place_bracket = orig
+
+
+def _stop_check(ctl, clock):
+    """Two watchdog checks 5 s apart: the first sees the filled leg, the second is due (code review 2026-12-08 #7)."""
+    asyncio.run(ctl.verify_stops())
+    clock.advance(timedelta(seconds=5))
+    asyncio.run(ctl.verify_stops())
+
+
+def test_live_stop_listed_at_the_broker_is_verified_and_nothing_else_happens(authed, clock):
+    from app.execution.adapters.base import Order
+
+    aid, ref, qty = make_live_row(authed, clock)
+    fake = FakeLive([Position("LIVE1", "MNQ", qty, D(20000))])
+    _app2, ctl, cm = recover_with(authed, clock, fake)
+    try:
+        t = ctl.om.trades[ref]
+        fake.orders = [
+            Order(x.stop_order_id, "LIVE1", "MNQ", "SELL", x.qty, "STOP", x.stop, "WORKING", x.bracket_id, "STOP")
+            for x in t.legs
+        ]
+        _stop_check(ctl, clock)
+        assert t.stops_ok == {x.name for x in t.legs} and not t.closing and fake.flattened == []
+        with _app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason is None
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_live_position_without_its_stop_is_flattened_and_paused(authed, clock):
+    aid, ref, qty = make_live_row(authed, clock)
+    fake = FakeLive([Position("LIVE1", "MNQ", qty, D(20000))])  # the position is open, no stop order is working
+    _app2, ctl, cm = recover_with(authed, clock, fake)
+    try:
+        _stop_check(ctl, clock)
+        assert fake.flattened == ["LIVE1"] and ctl.om.trades[ref].closing == "STOP_MISSING"
+        with _app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason == "STOP_MISSING" and not s.get(Account, aid).armed
+        assert [n["title"] for n in ctl.notices].count("Account paused") == 1
+    finally:
+        cm.__exit__(None, None, None)
