@@ -777,3 +777,69 @@ async def test_leg_without_a_stop_id_accepts_any_working_stop_on_its_symbol(env)
     t.legs[0].stop_order_id = ""  # e.g. a damaged snapshot: never a false flatten while a stop is working
     await om.verify_stops({"A"}, AT)
     assert await om.verify_stops({"A"}, AT + timedelta(seconds=5)) == [] and t.stops_ok == {"ONLY"}
+
+
+# ---------- code review 2026-12-08 #5: an account-wide emergency flatten leaves no sibling tracked as open ----------
+class _NoFillFlatten:
+    """Live-like flatten: accepted, positions gone, the exit fills only arrive later (no bracket id)."""
+
+    def __init__(self, sim):
+        self.sim, self.calls = sim, 0
+
+    async def __call__(self, acct):
+        self.calls += 1
+
+
+async def _sibling(sim, om):
+    s = await om.open_trade(
+        "A", "MNQ", build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), 1, False, T, TV, AT, WIN
+    )
+    for f in sim.drain_fills():
+        await om.on_fill(f)
+    return s
+
+
+async def test_second_leg_failure_flatten_puts_the_sibling_in_closing(env):
+    from app.execution.adapters.base import Fill
+
+    sim, om, _ = env
+    sib = await _sibling(sim, om)
+    orig = sim.place_bracket
+    calls = {"n": 0}
+
+    async def flaky(acct, req):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise BrokerError("reject")
+        return await orig(acct, req)
+
+    sim.place_bracket, sim.flatten = flaky, _NoFillFlatten(sim)
+    plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    with pytest.raises(BrokerError):
+        await om.open_trade("A", "MNQ", plan, 2, True, T, TV, AT, WIN)
+    assert sim.flatten.calls == 1 and sib.closing == "EMERGENCY_FLATTEN"
+    # the flatten's exit fill (no bracket id) now books the sibling instead of being dropped as "not ours"
+    ev = await om.on_fill(Fill("A", "x", None, "EXTERNAL", "MNQ", "SELL", 1, D(19995), AT))
+    assert [e.kind for e in ev] == ["CLOSED"] and sib.trade_id not in om.trades
+
+
+async def test_stop_modify_failure_flatten_puts_the_sibling_in_closing(env):
+    sim, om, _ = env
+    sib = await _sibling(sim, om)
+    plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    t, _ = await opened(sim, om, plan, 2, True)
+    sim.flatten = _NoFillFlatten(sim)
+    sim.fail_next.add("modify_stop")
+    await om._move_stop(t, t.legs[1], D(20001), "TEST")
+    assert t.closing == "STOP_MODIFY_FAILED" and sib.closing == "STOP_MODIFY_FAILED"
+
+
+async def test_unfilled_limit_sibling_is_left_to_its_own_timeout(env):
+    sim, om, _ = env
+    lim, _ = await open_limit(
+        sim, om, build_trade_plan(Direction.LONG, D(19990), D(19981), D(20070), T, 4, 20), 1, False
+    )
+    t = await _sibling(sim, om)
+    sim.flatten = _NoFillFlatten(sim)
+    assert await om._emergency_flatten(t)
+    assert t.closing == "EMERGENCY_FLATTEN" and lim.closing is None  # never filled: LIMIT_TIMEOUT cancels it

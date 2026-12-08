@@ -306,3 +306,48 @@ def test_unverified_close_never_counts_as_a_win(authed, clock):
     with authed.app.state.sessionmaker() as s:
         ds = stt.day_stats(s, s.get(Account, aid), clock.now())
         assert (ds.consecutive_losses, ds.win_streak) == (1, 0)
+
+
+def _closing_flat_trade(authed, clock):
+    """A trade waiting in 'closing' whose exit fill never comes (flat at the broker)."""
+    aid, _ = run(authed, clock, "EVAL")
+    ctl = authed.app.state.controller
+    sim = _defer_flatten(ctl)
+    asyncio.run(ctl.flatten(aid, "tester"))
+
+    async def flat(acct):
+        return []
+
+    sim.get_positions = flat
+    asyncio.run(ctl.retry_closing())
+    clock.set(clock.now() + timedelta(seconds=61))
+    return aid, ctl
+
+
+def test_close_without_a_trade_row_stops_tracking_and_says_so_once(authed, clock):
+    """Code review 2026-12-08 #10: _close_trade returned early when the Trade row (or the account) was gone and left the
+    trade tracked forever: retry_closing re-alerted every watchdog tick and the account stayed blocked."""
+    _, ctl = _closing_flat_trade(authed, clock)
+    with authed.app.state.sessionmaker() as s:
+        s.query(Trade).delete()
+        s.commit()
+    for _ in range(3):
+        asyncio.run(ctl.retry_closing())
+    assert not ctl.om.trades
+    titles = [n["title"] for n in ctl.notices]
+    assert titles.count("Exit fill missing — P&L unverified") == 1
+    assert titles.count("Trade could not be booked") == 1
+
+
+def test_close_of_an_already_booked_trade_only_stops_tracking(authed, clock):
+    _, ctl = _closing_flat_trade(authed, clock)
+    with authed.app.state.sessionmaker() as s:
+        row = s.query(Trade).one()
+        row.closed_at, row.exit_reason = clock.now(), "TP"
+        s.commit()
+    for _ in range(3):
+        asyncio.run(ctl.retry_closing())
+    assert not ctl.om.trades
+    titles = [n["title"] for n in ctl.notices]
+    assert titles.count("Exit fill missing — P&L unverified") == 1 and "Trade could not be booked" not in titles
+    assert trade_row(authed).exit_reason == "TP"  # the booked result is never overwritten

@@ -284,7 +284,16 @@ class OrderManager:
             await self.adapter.flatten(t.account)
         except BrokerError:
             return False
+        self._account_closing(t.account, t.closing or "EMERGENCY_FLATTEN")
         return True
+
+    def _account_closing(self, account: str, reason: str) -> None:
+        """Code review 2026-12-08 #5: a flatten is account-wide, so every tracked trade there with a filled leg waits
+        for its exit fill (a sibling left open-tracked became a phantom: its no-bracket exit fill was dropped as "not
+        ours" and the account stayed blocked). Never-filled limit trades are left to their own LIMIT_TIMEOUT."""
+        for o in self.trades.values():
+            if o.account == account and any(x.entry is not None and not x.closed for x in o.legs):
+                o.closing = o.closing or reason
 
     async def verify_stops(self, accounts: set[str], now: datetime) -> list[Event]:
         """Code review 2026-12-08 #7: every filled, open leg of a trade on `accounts` (the live accounts) must show its
@@ -338,10 +347,9 @@ class OrderManager:
                         out.append(Event("PAUSE", t, "STOP_MISSING"))
                     continue
                 t.stop_flat_since = None
-                for o in self.trades.values():  # the flatten is account-wide: no sibling is left as a phantom
-                    if o.account == acct:
-                        o.closing = o.closing or "STOP_MISSING"
-                await self._emergency_flatten(t)  # a failed flatten: the trades stay closing, the watchdog retries
+                t.closing = "STOP_MISSING"
+                self._account_closing(acct, "STOP_MISSING")  # also when the flatten fails: the watchdog retries it
+                await self._emergency_flatten(t)
                 out.append(Event("PAUSE", t, "STOP_MISSING"))
         return out
 
@@ -419,6 +427,7 @@ class OrderManager:
                 except BrokerError as e:
                     out.append(Event("PAUSE", t, f"RR_INVALID_FLATTEN_FAILED: {e}"))
                 else:
+                    self._account_closing(t.account, "RR_INVALID_AFTER_FILL")
                     out.append(Event("FLATTENED", t, "RR_INVALID_AFTER_FILL"))
         out.append(Event("OPENED", t))
         return out

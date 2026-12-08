@@ -55,13 +55,15 @@ Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: dis
 | Step 8 UI upgrade | phone-first Today hero (READY/BLOCKED + reasons), 5-item dock + More, AA contrast | 21d85d9 |
 | W6 last-30-days scan | early closes 2027-01-01 closed, 2027-01-18 13:00 ET (UNVERIFIED) | fd8206d |
 | Step 9 sales drafts | HyperFrames video 16:9 + 9:16, landing page, EULA / risk / privacy drafts | 24585c1 |
-| Review #9: live fills carry no fee | live exit fill with fee 0 gets fee_rt × qty; every fill path via _apply_fill | this commit |
-| Review #7: no check the stop exists | watchdog: stop listed 5 s after the fill, else flatten + pause STOP_MISSING | this commit |
+| Review #9: live fills carry no fee | live exit fill with fee 0 gets fee_rt × qty; every fill path via _apply_fill | b09867a |
+| Review #7: no check the stop exists | watchdog: stop listed 5 s after the fill, else flatten + pause STOP_MISSING | b09867a |
+| Review #5: phantom sibling after a flatten | every trade with a filled leg on the account waits in closing | this commit |
+| Review #10: unbookable trade tracked forever | dropped once with "Trade could not be booked" | this commit |
+| Review #11: delete beside an open position | under the controller lock; open broker position refuses | this commit |
 
 ## Open (owner decision or later work)
-- Review #5 leg-B failure flattens the whole account (siblings left tracked; the new stop check already marks every
-  trade on the account closing when IT flattens); #6 periodic reconcile (the stop check now catches a stopless or
-  phantom live trade within ~10–15 s); #10, #11.
+- Review #5 remainder: a failed second leg's round trip (leg A filled then flattened) is not booked in day stats;
+  #6 periodic reconcile (the stop check now catches a stopless or phantom live trade within ~10–15 s).
 - Audit #1/#2 (copy protection + update integrity): separate release repo with no source token, Ed25519-signed
   update zips (needs a CI secret from the owner), thin client for customers (security/RESULTS.md §B).
 - Audit #4 LAN bind (phone app depends on it), #6 master key → OS keychain (needs a migration), #9 dev hash in builds.

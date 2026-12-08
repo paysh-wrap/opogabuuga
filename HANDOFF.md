@@ -765,7 +765,7 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 ### 2026-12-08 — LIVE + final mission (branch ccr-b8332166-7u3hki)
 - Owner LIVE on Lucid BIG SABALI (LTE100101997450001, EVAL, lucid_pro_100k) on FULL-AUTO through AnkhReflect (CrossTrade
   replaced). Last release on the Update button: d8ab5db (2026-12-08 13:21 UTC, no Part B, carries D211–D215; owner
-  said "Publish now"). D199–D221 this day (see DECISIONS.md).
+  said "Publish now"). D199–D222 this day (see DECISIONS.md).
 - Final mission plan docs/superpowers/plans/2026-12-08-final-mission-plan.md; ledger docs/results/final_mission/PROGRESS.md.
   Reports: security/, code_review/, speed_noise/, ui/ (+shots), winrate/, business/.
 - Built on the branch, NOT released (needs owner OK, accounts disarmed, outside 06:40–16:45 ET), D211–D216:
@@ -776,6 +776,8 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - Nothing ships for win/pass rate (W4 noise; W2/W3/W5 need the 1-min MNQ.v.0/MGC.v.0 cache back).
 - After the d8ab5db release, on the branch, NOT released: D217 UI upgrade (phone-first Today hero, dock, contrast),
   D218 early closes 2027 (UNVERIFIED), D219 sales drafts (video, landing, legal drafts — nothing published), D220 live
-  exit fills get the plan fee, D221 watchdog verifies every live stop order exists (missing → flatten + pause).
+  exit fills get the plan fee, D221 watchdog verifies every live stop order exists (missing → flatten + pause),
+  D222 no phantom sibling after an account flatten, unbookable trades stop being tracked, delete refuses an open
+  broker position.
 - Publish flow (no Part B): revert the latest "Re-apply Part B" commit → full tests → push → dispatch desktop.yml
   (build_type=full) → check desktop-latest body commit → revert the revert ("Re-apply Part B …") → push.

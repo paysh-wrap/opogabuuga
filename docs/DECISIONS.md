@@ -1330,3 +1330,16 @@ still running; Paytience never checked. Now (OrderManager.verify_stops, watchdog
 - order reads failing 6 checks in a row (~30 s) → pause STOP_UNVERIFIED once, no flatten (the stop may well be there).
 STOP_MISSING / STOP_UNVERIFIED never auto-resume. Paper accounts are not checked (the simulator places fill + stop
 together). Not released yet.
+
+## D222 (code review #5, #10, #11): no phantom trades after an account flatten; unbookable trades stop being tracked; delete refuses an open broker position
+- #5: every flatten the order manager sends is account-wide, so every tracked trade on that account with a filled leg
+  now waits in closing for its exit fill (leg failure, stop-modify failure, RR invalid after fill, missing stop). A
+  sibling used to stay open-tracked: its no-bracket exit fill was dropped as "not ours" and the account stayed blocked
+  until 16:40. Never-filled limit trades are left to their LIMIT_TIMEOUT. Still open from #5: a failed second leg's
+  round trip (leg A filled then flattened) is not booked in day stats (the broker NetLiq kill switch sees it).
+- #10: a trade whose row or account is gone is no longer tracked forever (it re-alerted every 5 s): it is dropped once
+  with "Trade could not be booked"; a trade already booked is dropped silently and its booked result is kept.
+- #11: deleting an account runs under the controller lock; a real account showing an open broker position is refused
+  (its MLL / kill-switch watch would end). Not readable / not visible in NinjaTrader (old or wrong id, D206) still
+  deletes — real accounts with history were already refused.
+

@@ -341,14 +341,30 @@ async def delete_account(
     acct_id: int, request: Request, p: Principal = Depends(current_user), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     """D202: remove an account. Only disarmed, with no open trade; an account with trade/order/payout history is kept
-    (SAVE RULE: records are never lost) and the refusal says so."""
+    (SAVE RULE: records are never lost) and the refusal says so. Code review 2026-12-08 #11: runs under the controller
+    lock (never beside an order being placed) and a real account with an open broker position is refused (its MLL /
+    kill-switch watch would end); one NinjaTrader cannot read or does not show (old / wrong id, D206) still deletes."""
+    ctl = _ctl(request)
+    async with ctl.lock:
+        return await _delete_account(acct_id, request, p, db)
+
+
+async def _delete_account(acct_id: int, request: Request, p: Principal, db: Session) -> dict[str, Any]:
     from app.models import AccountStageHistory, DailyAccountStats, Fill, Order, Payout, Trade
 
+    ctl = _ctl(request)
     a = db.get(Account, acct_id)
     if a is None:
         raise HTTPException(404, "no such account")
-    if a.armed or any(t.account == a.broker_account_id for t in _ctl(request).om.trades.values()):
+    if a.armed or any(t.account == a.broker_account_id for t in ctl.om.trades.values()):
         raise HTTPException(409, "disarm the account and close its open trade first")
+    if not a.is_sim and a.broker_account_id in ctl.adapter.accounts:
+        try:
+            held = await ctl.adapter.get_positions(a.broker_account_id)
+        except BrokerError:
+            held = []  # not readable / not visible: nothing of ours can be there (no history is checked below)
+        if held:
+            raise HTTPException(409, "the account holds an open position at the broker - close it in NinjaTrader first")
     hist = [(m, list(db.execute(select(m).where(m.account_id == a.id)).scalars())) for m in (Trade, Order, Payout)]
     if any(rows for _, rows in hist) and not a.is_sim:
         raise HTTPException(409, "real account has trade history (kept for your records) - cannot delete")

@@ -1644,7 +1644,17 @@ class Controller:
     def _close_trade(self, s: Session, t: OpenTrade, reason: str, unverified: bool = False) -> None:
         row = self._trade_row(s, t.trade_id, t.account)
         a = self._acct(s, t.account)
-        if row is None or a is None or row.closed_at is not None:
+        if row is None or a is None:
+            # Code review 2026-12-08 #10: never keep tracking a trade that cannot be booked (it re-alerted every
+            # watchdog tick and kept the account blocked). An already booked (closed) row is left exactly as it is.
+            self.om.trades.pop(t.trade_id, None)
+            self._pending_exits.pop(t.trade_id, None)
+            self._exit_alerted.discard(t.trade_id)
+            done = select(Trade.id).where(Trade.trade_ref == t.trade_id, Trade.closed_at.is_not(None))
+            if a is None or s.execute(done.where(Trade.account_id == a.id)).first() is None:
+                log.error("trade.close_unbooked", trade=t.trade_id, account=t.account, reason=reason)
+                detail = f"{t.account}: {t.trade_id} ({reason}) has no trade row or account"
+                self.notify("error", "Trade could not be booked", detail)
             return
         pnl = money(t.pnl())
         risk = t.risk_usd()
