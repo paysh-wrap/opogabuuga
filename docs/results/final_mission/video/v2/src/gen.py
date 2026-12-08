@@ -68,7 +68,7 @@ if not V:
         hudHead=64, hudBody=40, hudSmall=28, kick=24,
         s2=dict(R=P, step=32, y=60, cw=580, ch=330, yaw0=-40, yaw1=144, lab=50),
         s3=dict(gap=900, nw=600, nh=330, rail=230, dist=300, yaw=-22, lab=50),
-        s4=dict(sp=1400, fw=1080, fh=700, fx=250, fy=40, stop=1150, plate=40),
+        s4=dict(sp=1400, fw=1000, fh=700, fx=330, fy=40, stop=1150, plate=40),
         s5=dict(cols=3, tw=520, th=270, gx=40, gy=40, y=70, d0=1300, d1=230, t=34),
         s6=dict(pw=470, ph=820, ox=420, oy=10, dist=110),
         s7=dict(),
@@ -331,8 +331,8 @@ if not V:
 <div id="h2" class="hblock center" style="top:120px"><div class="hl" style="font-size:{hh}px">{words("Prop-firm rules are easy to break by hand.")}</div></div>
 <div id="h3" class="hblock center" style="top:120px"><div class="kick mono" style="font-size:{kk + 4}px">HOW IT WORKS</div></div>
 <div id="h3s" class="hblock center" style="top:900px"><div class="small" style="font-size:{hs + 2}px">{words("You connect only accounts you own.")}</div></div>
-<div id="h4" class="hblock" style="top:110px;left:150px;width:700px;text-align:left"><div class="hl" style="font-size:{hh - 4}px;line-height:1.1">{words("Eight gates before every order.")}</div></div>
-<div id="h4list" class="glist" style="left:150px;top:330px;font-size:30px">{"".join(f'<div class="gi" id="h4i{k}"><span class="gck">{ico("check", 30, "#F2D27A")}</span><span class="gnum mono">{k+1}</span><span class="gname">{esc(g)}</span></div>' for k, g in enumerate(GATES))}</div>
+<div id="h4" class="hblock" style="top:110px;left:110px;width:620px;text-align:left"><div class="hl" style="font-size:{hh - 4}px;line-height:1.1">{words("Eight gates before every order.")}</div></div>
+<div id="h4list" class="glist" style="left:110px;top:330px;font-size:30px">{"".join(f'<div class="gi" id="h4i{k}"><span class="gck">{ico("check", 30, "#F2D27A")}</span><span class="gnum mono">{k+1}</span><span class="gname">{esc(g)}</span></div>' for k, g in enumerate(GATES))}</div>
 <div id="h5" class="hblock center" style="top:96px"><div class="hl" style="font-size:{hh - 4}px">{words("Protection while a trade is live.")}</div></div>
 <div id="h6" class="hblock" style="top:330px;left:150px;width:760px;text-align:left">
   <div class="kick mono" style="font-size:{kk}px">YOU STAY IN CONTROL</div>
