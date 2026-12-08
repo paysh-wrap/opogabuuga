@@ -9,6 +9,8 @@ saved bridge keeps protecting open positions (never cut a live safety path off b
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import secrets
 from decimal import Decimal
 from typing import Any
 
@@ -21,7 +23,6 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.api.deps import Principal, current_user, get_db
 from app.auth import RateLimiter
-from app.automation import state as stt
 
 router = APIRouter(prefix="/api/dev")
 
@@ -31,8 +32,38 @@ _limiter = RateLimiter(5, 300)
 _ph = PasswordHasher()
 
 
-def ankh_unlocked(db: Session) -> bool:
-    return bool(stt.get_setting(db, UNLOCK_KEY, False))
+# D201 (user 2026-12-08): developer mode is per browser tab and per app run. Unlock hands the tab a random token
+# (kept in sessionStorage, gone when the tab/window closes); the server keeps tokens in memory only, so every restart
+# of Paytience locks again. The request's X-Dev-Token header is checked by DevTokenMiddleware into _dev_ok.
+DEV_HEADER = "x-dev-token"
+_dev_ok: contextvars.ContextVar[bool] = contextvars.ContextVar("dev_ok", default=False)
+
+
+def dev_tokens(app: Any) -> set[str]:
+    if not hasattr(app.state, "dev_tokens"):
+        app.state.dev_tokens = set()
+    return app.state.dev_tokens  # type: ignore[no-any-return]
+
+
+class DevTokenMiddleware:
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        tok = dict(scope.get("headers") or []).get(DEV_HEADER.encode(), b"").decode("latin-1")
+        ok = bool(tok) and tok in dev_tokens(scope["app"])
+        reset = _dev_ok.set(ok)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _dev_ok.reset(reset)
+
+
+def ankh_unlocked(db: Session | None = None) -> bool:  # db kept for the old call sites
+    return _dev_ok.get()
 
 
 def check_password(pw: str) -> bool:
@@ -63,15 +94,16 @@ def unlock(
         audit.record(db, request.app.state.clock, p.user.username, "dev.ankhreflect_unlock_failed")
         db.commit()
         raise HTTPException(403, "wrong developer password")
-    stt.set_setting(db, UNLOCK_KEY, True, request.app.state.clock.now())
+    tok = secrets.token_urlsafe(32)
+    dev_tokens(request.app).add(tok)
     audit.record(db, request.app.state.clock, p.user.username, "dev.ankhreflect_unlocked")
     db.commit()
-    return {"unlocked": True}
+    return {"unlocked": True, "token": tok}
 
 
 @router.post("/ankhreflect/lock")
 def lock(request: Request, p: Principal = Depends(current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
-    stt.set_setting(db, UNLOCK_KEY, False, request.app.state.clock.now())
+    dev_tokens(request.app).discard(request.headers.get(DEV_HEADER, ""))
     audit.record(db, request.app.state.clock, p.user.username, "dev.ankhreflect_locked")
     db.commit()
     return {"unlocked": False}

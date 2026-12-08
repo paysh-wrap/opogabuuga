@@ -1262,3 +1262,6 @@ URL cards (ngrok, tunnel); Live-readiness mode switch (read-only text when locke
 stage (supersedes the §13 warm-up and D185). Unchanged: starts OFF, FULL refused in conservative mode (no position read-back),
 LIVE needs the Settings toggle + "I ACCEPT LIVE RISK" + the full Live-Readiness Checklist; every risk/Lucid check still applies.
 The code path stays (a value > 0 brings the warm-up back).
+
+## D201 (user 2026-12-08): developer mode re-locks on every app restart and when the page/tab closes
+Unlock gives the tab a random token (sessionStorage, X-Dev-Token header); the server keeps tokens in memory only (api/dev.py DevTokenMiddleware). The old saved setting is no longer read. A saved bridge is never cut by the lock (D195 unchanged).

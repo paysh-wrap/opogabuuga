@@ -83,11 +83,8 @@ def authed(client: TestClient) -> TestClient:
 @pytest.fixture
 def dev_unlocked(authed):
     """D198/D199: developer mode on (cards / switches that are developer-only)."""
-    from app.api.dev import UNLOCK_KEY
-    from app.automation import state as stt
+    from app.api.dev import DEV_HEADER, dev_tokens
 
-    st = authed.app.state
-    with st.sessionmaker() as s:
-        stt.set_setting(s, UNLOCK_KEY, True, st.clock.now())
-        s.commit()
+    dev_tokens(authed.app).add("test-dev-token")
+    authed.headers[DEV_HEADER] = "test-dev-token"
     return authed

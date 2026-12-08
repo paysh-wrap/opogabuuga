@@ -196,13 +196,10 @@ def _unlocked(request):
 
 
 def _dev_unlock(authed) -> None:
-    from app.api.dev import UNLOCK_KEY
-    from app.automation import state as stt
+    from app.api.dev import DEV_HEADER, dev_tokens
 
-    st = authed.app.state
-    with st.sessionmaker() as s:
-        stt.set_setting(s, UNLOCK_KEY, True, st.clock.now())
-        s.commit()
+    dev_tokens(authed.app).add("test-dev-token")
+    authed.headers[DEV_HEADER] = "test-dev-token"
 
 
 def test_dev_only_cards_hidden_and_refused_when_locked(authed, mock_http):

@@ -18,6 +18,12 @@ SECRET = "s" * 40
 DEV_PW = "test-dev-password-123"  # the real developer password is NOT in the repo; only its hash is
 
 
+def _unlock(authed) -> None:
+    r = authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW})
+    assert r.status_code == 200 and r.json()["unlocked"] is True
+    authed.headers["x-dev-token"] = r.json()["token"]
+
+
 @pytest.fixture(autouse=True)
 def _test_dev_hash(monkeypatch):
     import app.api.dev as dev
@@ -54,7 +60,7 @@ def _wait(cond, timeout: float = 2.0) -> bool:
 
 def test_pairing_secret_must_be_long_and_is_saved_never_tested(authed, mock_http):
     mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
-    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code == 200
+    _unlock(authed)
     r = authed.put("/api/connections/ankhreflect", json={"values": {"token": "short"}})
     assert r.status_code == 422 and "32" in r.text
     r = authed.put("/api/connections/ankhreflect", json={"values": {"token": SECRET}})
@@ -154,11 +160,18 @@ def test_d195_developer_password_gates_the_ankhreflect_option(authed, mock_http)
     r = authed.put("/api/connections/ankhreflect", json={"values": {"token": SECRET}})
     assert r.status_code == 403 and "developer password" in r.text
     assert authed.post("/api/dev/ankhreflect/unlock", json={"password": "wrong-password"}).status_code == 403
-    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).json() == {"unlocked": True}
+    _unlock(authed)
     assert "ankhreflect" in ids()
     assert authed.put("/api/connections/ankhreflect", json={"values": {"token": SECRET}}).status_code == 200
     assert authed.post("/api/dev/ankhreflect/lock").json() == {"unlocked": False}  # one click
     assert "ankhreflect" not in ids()
+    # D201: the old tab token is dead after lock; a restart (new app) forgets every token
+    assert authed.get("/api/dev/ankhreflect").json() == {"unlocked": False}
+    _unlock(authed)
+    authed.app.state.dev_tokens.clear()  # what a restart does (tokens live in memory only)
+    assert authed.get("/api/dev/ankhreflect").json() == {"unlocked": False}
+    del authed.headers["x-dev-token"]  # a closed tab (sessionStorage gone) sends no token
+    assert authed.get("/api/dev/ankhreflect").json() == {"unlocked": False}
 
 
 def test_d195_wrong_passwords_are_rate_limited_and_only_a_hash_is_stored(authed):
@@ -181,14 +194,14 @@ def test_d195_needs_login(client):
 def test_d197_bridge_test_endpoint_is_gated(authed):
     url, body = "/api/dev/ankhreflect/bridge-test", {"account": "Playback101", "ref_price": "27000"}
     assert authed.post(url, json=body).status_code == 403  # developer options locked
-    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code == 200
+    _unlock(authed)
     assert authed.post(url, json={**body, "account": "LTP100K1"}).status_code == 422  # never a Lucid account
     assert authed.post(url, json=body).status_code == 409  # add-on not connected
 
 
 def test_d197_card_shows_the_live_addon_state(authed, mock_http):
     mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
-    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code == 200
+    _unlock(authed)
     _save(authed.app.state, "ankhreflect", SECRET)
     card = next(c for c in authed.get("/api/connections").json()["connections"] if c["id"] == "ankhreflect")
     assert card["status"] == "saved" and "NOT connected" in card["detail"]

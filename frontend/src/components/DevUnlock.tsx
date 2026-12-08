@@ -10,11 +10,11 @@ export default function DevUnlock() {
   const st = useQuery({ queryKey: ["dev-ankh"], queryFn: () => api<{ unlocked: boolean }>("/api/dev/ankhreflect") });
   const done = () => { setPw(""); setErr(""); void qc.invalidateQueries({ queryKey: ["dev-ankh"] }); void qc.invalidateQueries({ queryKey: ["connections"] }); };
   const unlock = useMutation({
-    mutationFn: (password: string) => api("/api/dev/ankhreflect/unlock", { method: "POST", body: JSON.stringify({ password }) }),
+    mutationFn: async (password: string) => { const r = await api<{ token?: string }>("/api/dev/ankhreflect/unlock", { method: "POST", body: JSON.stringify({ password }) }); if (r.token) sessionStorage.setItem("pt_dev", r.token); return r; },
     onSuccess: done,
     onError: (e) => setErr(e instanceof ApiError ? e.message : "unlock failed"),
   });
-  const lock = useMutation({ mutationFn: () => api("/api/dev/ankhreflect/lock", { method: "POST" }), onSuccess: done });
+  const lock = useMutation({ mutationFn: async () => { const r = await api("/api/dev/ankhreflect/lock", { method: "POST" }); sessionStorage.removeItem("pt_dev"); return r; }, onSuccess: done });
   const submit = (e: FormEvent) => { e.preventDefault(); if (pw) unlock.mutate(pw); };
   if (!st.data) return null;
   return (

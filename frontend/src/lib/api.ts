@@ -27,6 +27,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json");
   if (method !== "GET") headers.set("x-csrf-token", csrfToken());
+  const dev = sessionStorage.getItem("pt_dev"); // D201: dev mode per tab, gone when the tab/app closes
+  if (dev) headers.set("x-dev-token", dev);
   const res = await fetch(path, { ...init, method, headers, credentials: "same-origin" });
   const text = await res.text();
   const body: unknown = text ? JSON.parse(text) : null;
