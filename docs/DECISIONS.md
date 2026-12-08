@@ -1238,3 +1238,12 @@ marks `BracketRequest.add_on` (order_manager: legs after the first, or a new tra
 same account + symbol); the adapter sends `addOn: true`; the add-on (Core/BracketGuard.cs) allows it only beside a
 same-direction position and its own AR- orders. Opposite position / opposite working entry / foreign order → refused.
 Paytience's own risk, hedge-lock and max-position rules are unchanged; this only stops the bridge blocking what they approved.
+
+## D197 (user 2026-12-07): Paytience-driven AnkhReflect bridge test + live card status
+Developer options (dev password) get a "Bridge test" button: POST /api/dev/ankhreflect/bridge-test {account, ref_price}
+drives the REAL AnkhReflectAdapter over the relay to the add-on (app/execution/bridge_test.py): accounts visible, flat
+start, long bracket + fill + stop/target, stop move read back, D196 same-direction add-on accepted, opposite add-on
+refused (an accepted hedge FAILS the test), cancel_all keeps stops, flatten, short bracket, flatten; any failure flattens.
+Only NinjaTrader Sim*/Playback101 accounts (refused before anything is sent); one run at a time; audited.
+The Connections AnkhReflect card now shows the add-on's live state (connected + accounts / NOT connected) instead of "Saved".
+

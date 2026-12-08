@@ -16,6 +16,8 @@ function setup(unlocked: boolean, unlockStatus = 200) {
       state = true;
     }
     if (url.endsWith("/lock")) state = false;
+    if (url.endsWith("/bridge-test"))
+      return new Response(JSON.stringify({ account: "Playback101", passed: true, steps: ["PASS 1. account visible", "ALL 1 STEPS PASSED"] }), { status: 200, headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify({ unlocked: state }), { status: 200, headers: { "content-type": "application/json" } });
   });
   render(<QueryClientProvider client={new QueryClient()}><DevUnlock /></QueryClientProvider>);
@@ -43,4 +45,14 @@ test("unlocked: one-click lock", async () => {
   setup(true);
   fireEvent.click(await screen.findByText("Lock"));
   await screen.findByLabelText("Developer password");
+});
+
+test("unlocked: bridge test sends account + price and shows the result", async () => {
+  const calls = setup(true);
+  fireEvent.change(await screen.findByLabelText("MNQ price now"), { target: { value: "27000" } });
+  fireEvent.click(screen.getByText("Run bridge test"));
+  expect((await screen.findByTestId("bridge-result")).textContent).toMatch(/PASS/);
+  const c = calls.find((x) => x.url.endsWith("/api/dev/ankhreflect/bridge-test"));
+  expect(c?.body).toContain('"account":"Playback101"');
+  expect(c?.body).toContain('"ref_price":"27000"');
 });

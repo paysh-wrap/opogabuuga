@@ -8,6 +8,8 @@ saved bridge keeps protecting open positions (never cut a live safety path off b
 
 from __future__ import annotations
 
+import asyncio
+from decimal import Decimal
 from typing import Any
 
 from argon2 import PasswordHasher
@@ -73,3 +75,52 @@ def lock(request: Request, p: Principal = Depends(current_user), db: Session = D
     audit.record(db, request.app.state.clock, p.user.username, "dev.ankhreflect_locked")
     db.commit()
     return {"unlocked": False}
+
+
+# ---------- D197: Paytience-driven bridge test (Sim / Playback accounts only) ----------
+class BridgeTestIn(BaseModel):
+    account: str = Field(min_length=1, max_length=64)
+    ref_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+_bridge_lock = asyncio.Lock()
+
+
+@router.post("/ankhreflect/bridge-test")
+async def bridge_test(
+    body: BridgeTestIn, request: Request, p: Principal = Depends(current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    from app.clock import session_date
+    from app.contracts import order_contract
+    from app.execution.adapters.ankhreflect import AnkhReflectAdapter
+    from app.execution.adapters.base import BrokerError
+    from app.execution.bridge_test import account_allowed, run_bridge_test
+
+    st = request.app.state
+    if not ankh_unlocked(db):
+        raise HTTPException(403, "unlock the developer options first")
+    if not account_allowed(body.account):
+        raise HTTPException(
+            422, "the bridge test only runs on a NinjaTrader Sim/Playback account (Sim101, Playback101)"
+        )
+    link = getattr(st, "ankh_link", None)
+    if link is None or not link.connected:
+        raise HTTPException(409, "the AnkhReflect add-on is not connected")
+    if _bridge_lock.locked():
+        raise HTTPException(409, "a bridge test is already running")
+
+    def contract_for(sym: str) -> str:
+        inst = st.rules.rules.instruments[sym]
+        c = order_contract(sym, inst.contract, session_date(st.clock.now()))
+        if c is None:
+            raise BrokerError(f"{sym}: no futures contract configured")
+        return c
+
+    async with _bridge_lock:
+        audit.record(db, st.clock, p.user.username, "dev.bridge_test_started", body.account)
+        db.commit()
+        ad = AnkhReflectAdapter(link, {"MNQ": "MNQ"}, contract_for=contract_for)
+        r = await run_bridge_test(ad, body.account, body.ref_price, stamp=f"BT{st.clock.now():%H%M%S}")
+        audit.record(db, st.clock, p.user.username, "dev.bridge_test_done", body.account, {"passed": r.passed})
+        db.commit()
+    return {"account": r.account, "passed": r.passed, "steps": r.steps}

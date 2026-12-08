@@ -176,3 +176,26 @@ def test_d195_wrong_passwords_are_rate_limited_and_only_a_hash_is_stored(authed)
 def test_d195_needs_login(client):
     assert client.get("/api/dev/ankhreflect").status_code == 401
     assert client.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code in (401, 403)
+
+
+def test_d197_bridge_test_endpoint_is_gated(authed):
+    url, body = "/api/dev/ankhreflect/bridge-test", {"account": "Playback101", "ref_price": "27000"}
+    assert authed.post(url, json=body).status_code == 403  # developer options locked
+    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code == 200
+    assert authed.post(url, json={**body, "account": "LTP100K1"}).status_code == 422  # never a Lucid account
+    assert authed.post(url, json=body).status_code == 409  # add-on not connected
+
+
+def test_d197_card_shows_the_live_addon_state(authed, mock_http):
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
+    assert authed.post("/api/dev/ankhreflect/unlock", json={"password": DEV_PW}).status_code == 200
+    _save(authed.app.state, "ankhreflect", SECRET)
+    card = next(c for c in authed.get("/api/connections").json()["connections"] if c["id"] == "ankhreflect")
+    assert card["status"] == "saved" and "NOT connected" in card["detail"]
+
+    async def send(_: str) -> None:
+        return None
+
+    assert authed.app.state.ankh_link.attach(send, "1.2", ["Playback101", "Sim101"])
+    card = next(c for c in authed.get("/api/connections").json()["connections"] if c["id"] == "ankhreflect")
+    assert card["status"] == "connected" and "Playback101, Sim101" in card["detail"]

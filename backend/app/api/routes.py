@@ -159,6 +159,7 @@ async def list_connections(
     views = conn.list_views(db, st.clock, await _extras(request))
     if not ankh_unlocked(db):  # D195: AnkhReflect option hidden until the developer password is entered
         views = [v for v in views if v["id"] != "ankhreflect"]
+    views = [_ankh_live(v, st) for v in views]
     required = [v for v in views if v["required"]]
     return {
         "connections": views,
@@ -171,6 +172,18 @@ async def list_connections(
         "webhook_path": "/api/webhook/tradingview",
         "master_key_set": bool(st.settings.master_key.get_secret_value()),
     }
+
+
+def _ankh_live(v: dict[str, Any], st: Any) -> dict[str, Any]:
+    """D197: the AnkhReflect card shows the add-on's LIVE connection, not just "Saved" (no secrets)."""
+    if v["id"] != "ankhreflect" or v["status"] not in ("saved", "connected"):
+        return v
+    link = getattr(st, "ankh_link", None)
+    if link is not None and link.connected:
+        accts = ", ".join(link.accounts) or "none reported"
+        return {**v, "status": "connected", "detail": f"Add-on connected (v{link.version}) · accounts: {accts}"}
+    detail = "Saved · add-on NOT connected: start NinjaTrader, tick Enabled, Save and apply"
+    return {**v, "status": "saved", "detail": detail}
 
 
 class SaveIn(BaseModel):
