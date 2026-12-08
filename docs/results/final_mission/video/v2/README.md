@@ -36,7 +36,7 @@ Pure-code, 3D-camera marketing film in two cuts. Storyboard: `STORYBOARD.md`.
 | 6 | 51.0-59.0 | You stay in control: phone Today screen, "Paper mode first." / readiness checklist + typed confirmation | Orbit around the phone (yaw -32 -> +24 deg) |
 | 7 | 59.0-65.0 | Your license: license number, one device, up to 10 accounts | Rack focus across three depth planes + slow dolly |
 | 8a | 65.0-74.0 | Average week with 10 accounts (simulated), four cards with count-ups + assumptions footnote | Slow push-in with a small arc; cards swing in |
-| 8b | 74.0-81.5 | Hypothetical-performance disclaimer, full screen, 36 px, readable 74.3-81.2 s | Locked off; only the far sky drifts |
+| 8b | 74.0-81.5 | Hypothetical-performance disclaimer, full screen, 46 px (16:9) / 52 px (9:16), readable 74.3-81.2 s | Locked off; only the far sky drifts |
 | 9 | 81.5-87.0 | Pricing: $150 / month, $10,000 one time (lifetime license) | Truck + swing-in |
 | 10 | 87.0-93.0 | End card: lockup, risk line, non-affiliation line (held from ~89.9 s to 93 s) | Pull-back / crane-up |
 
@@ -63,7 +63,8 @@ itself, so copy them to `index.html` / `vertical/index.html` or run from a build
 - Weekly figures are exactly the brief's simulated numbers, labelled "(simulated)", with "if all 10 accounts get paid",
   the never-paid figure at >= 60 % of the headline number size (16:9: 37/60 px = 62 %; 9:16: 41/66 px = 62 %), the
   ever-paid / busted rates, and the full assumptions footnote on screen.
-- The full hypothetical-performance disclaimer is held full-screen 7.5 s at 36 px in both cuts.
+- The hypothetical-performance disclaimer is held full-screen 7.5 s at 46 px (16:9) / 52 px (9:16), sentence case, verbatim:
+  "Figures are modelled on historical market data under prop-firm account rules (drawdown, daily loss limit, consistency, payouts). Hypothetical results have limitations, including the benefit of hindsight, and are not a promise of future results. Trading futures involves substantial risk of loss."
 - The phone shows no dollar P&L: values are "—"; the only amount is the rule amount "DLL $600".
 - End card: "Trading futures involves substantial risk of loss. Software, not advice." and "Not affiliated with Lucid
   Trading, NinjaTrader or TradingView."
@@ -82,12 +83,12 @@ fixes. Each fix was re-rendered and the 2 s review run again.
 |-------|------|--------|
 | Clipping | No text or resting panel cut by the frame edge, in either cut | PASS_CLIP |
 | Overlap | Headlines, HUD text and 3D panels never collide | PASS_OVL |
-| Legibility | Headlines 64 / 72 px, HUD body 40 / 46 px, small print 28 / 32 px (16:9 / 9:16); card captions, rates and the assumptions footnote 24-28 px (smallest, read at full resolution); disclaimer 36 px in both (brief: >= 30 / >= 34) | PASS_LEG |
+| Legibility | Headlines 64 / 72 px, HUD body 40 / 46 px, small print 28 / 32 px (16:9 / 9:16); card captions, rates and the assumptions footnote 24-28 px (smallest, read at full resolution); disclaimer 46 / 52 px (brief: >= 34 / >= 40) | PASS_LEG |
 | Motion | Eased camera on every move, no stutter or pops between scenes, deterministic frames | PASS_MOT |
 | Brand colour | Navy background; text only blue (#93C5FD family) / gold (#D4AF37, #F2D27A); red/green only as tiny dots; Inter | PASS_COL |
 | Wordmark | "Paytience" on the opening and end cards | PASS |
 | Copy | Only the brief's copy; weekly figures verbatim, "(simulated)", "if all 10 accounts get paid", never-paid at 62 % of headline size | PASS |
-| Disclaimer | Full screen, held 7.5 s (>= 6 s) | PASS (see concern: ~91 words cannot all be read in 7.5 s) |
+| Disclaimer | Full screen, held 7.5 s (>= 6 s) | PASS (41 words, readable in 7.5 s) |
 | End lines | Risk line + non-affiliation line, held >= 3 s | PASS |
 | 9:16 | Re-laid out (2x3 tiles, 2x2 outcome cards, vertical pipeline, stacked pricing), not cropped | PASS |
 | Audio | about -18 LUFS, true peak <= -1 dBTP, AAC 192k | PASS (-18.3 LUFS, -1.2 dBTP) |

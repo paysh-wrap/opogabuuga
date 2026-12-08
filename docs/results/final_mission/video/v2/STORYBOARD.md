@@ -109,8 +109,9 @@ under `perspective: 1200px`. Roll never exceeds 4 deg. Every scene uses a differ
 - 16:9: four cards in a row. 9:16: 2 x 2 grid.
 
 ### 8b. Disclaimer (74.0-81.5)
-- Full screen, flat, 36 px (16:9) / 36 px (9:16), light blue on a dimmed sky, verbatim HYPOTHETICAL OR SIMULATED
-  PERFORMANCE RESULTS ... SIMILAR TO THOSE SHOWN. Held 7.5 s; only the far sky drifts.
+- Full screen, flat, 46 px (16:9) / 52 px (9:16), light blue on a dimmed sky, sentence case, verbatim:
+  "Figures are modelled on historical market data under prop-firm account rules (drawdown, daily loss limit, consistency, payouts). Hypothetical results have limitations, including the benefit of hindsight, and are not a promise of future results. Trading futures involves substantial risk of loss."
+  Held 7.5 s; only the far sky drifts.
 
 ### 9. Pricing (81.5-87.0)
 - Kicker **PRICING**. Two glass cards swing in from left and right with a truck move:
