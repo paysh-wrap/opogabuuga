@@ -158,6 +158,11 @@ export default function Automation() {
                 {a.drawdown_check && <span data-testid={`dd-check-${a.id}`} className="text-goldLight">⚠ {a.drawdown_check}</span>}
                 {p && a.armed && <span>bal {p.balance} · open {p.open_pnl} · MLL {p.mll} {p.positions.map((x) => `· ${x.symbol} ${x.qty}`).join(" ")}</span>}
                 {a.paused_reason && <span className="text-goldLight">paused: {a.paused_reason}</span>}
+                {a.paused_reason && <button data-testid={`resume-${a.id}`} className={`${btn} border-gold text-gold`} onClick={() => {
+                  // D208: pauses never auto-resume; the user clears one after checking the account at Lucid/NinjaTrader
+                  const t = window.prompt(`Paused: ${a.paused_reason}. Check the account in NinjaTrader first (flat, no orders). Type RESUME to clear the pause:`);
+                  if (t === "RESUME") run.mutate(() => api(`/api/accounts/${a.id}`, { method: "PATCH", body: JSON.stringify({ clear_pause: "RESUME" }) }));
+                }}>Resume…</button>}
                 {p?.error && <span className="text-goldLight">⚠ {p.error}</span>}
                 {p?.payout && <PayoutLine p={p.payout} />}
                 <label className="ml-auto flex items-center gap-1"><input type="checkbox" checked={a.selected}

@@ -105,6 +105,10 @@ export default function Accounts() {
                 {a.eval_mode_effective && <span className="rounded border border-gold px-1 text-xs text-goldLight">EVAL MODE</span>}
                 <CushionChip c={dash.data?.accounts.find((x) => x.id === a.id)?.cushion} />
                 {a.paused_reason && <span className="text-goldLight">paused: {a.paused_reason}</span>}
+                {a.paused_reason && <button data-testid={`resume-${a.id}`} className={`${btn} border-gold text-gold`} onClick={() => {
+                  const t = window.prompt(`Paused: ${a.paused_reason}. Check the account in NinjaTrader first (flat, no working orders). Type RESUME to clear the pause:`);
+                  if (t === "RESUME") patch(a.id, { clear_pause: "RESUME" });
+                }}>Resume…</button>}
                 <span className="ml-auto text-xs">priority #{i + 1}</span>
                 <button aria-label={`Move ${a.label} up`} className={`${btn} border-border text-blue`} disabled={i === 0 || run.isPending} onClick={() => move(i, -1)}>↑</button>
                 <button aria-label={`Move ${a.label} down`} className={`${btn} border-border text-blue`} disabled={i === list.length - 1 || run.isPending} onClick={() => move(i, 1)}>↓</button>
