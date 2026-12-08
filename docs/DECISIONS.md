@@ -1256,3 +1256,9 @@ Behind the D195 developer unlock (hidden + server 403 while locked): Backtest pa
 the D180 FUNDED/LIVE fast-pass switches (an already-ON lesser strategy is still named); data/research connection cards (Databento,
 Alpha Vantage, FRED, OpenBB, Fincept, TradingAgents, Vibe Trading, Trading-R1); TradingView indicator scripts card; tunnel / public
 URL cards (ngrok, tunnel); Live-readiness mode switch (read-only text when locked). No safety check changed; stored values kept.
+
+## D200 (user 2026-12-08): first-sessions SEMI warm-up removed
+`automation.semi_auto_sessions_per_stage` 5 → 0 in every rule plan: real accounts may go FULL-AUTO from the first session of a
+stage (supersedes the §13 warm-up and D185). Unchanged: starts OFF, FULL refused in conservative mode (no position read-back),
+LIVE needs the Settings toggle + "I ACCEPT LIVE RISK" + the full Live-Readiness Checklist; every risk/Lucid check still applies.
+The code path stays (a value > 0 brings the warm-up back).

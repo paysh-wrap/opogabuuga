@@ -101,11 +101,8 @@ def test_arming_a_new_stage_account_downgrades_full_to_semi(authed, clock):
     body = {"label": "E9", "stage": "EVAL", "tradovate_account": "REAL9"}
     aid = authed.post("/api/accounts", json=body).json()["id"]
     assert authed.patch(f"/api/accounts/{aid}", json={"armed": True}).status_code == 200
-    assert ctl.mode == "SEMI" and authed.get("/api/automation").json()["mode"] == "SEMI"
-    with authed.app.state.sessionmaker() as s:
-        from app.models import AuditLog
-
-        assert s.query(AuditLog).filter(AuditLog.action == "automation.mode", AuditLog.entity == "SEMI").count() == 1
+    # D200 (user 2026-12-08): warm-up removed (semi_auto_sessions_per_stage 0) -> a new real account keeps FULL
+    assert ctl.mode == "FULL" and authed.get("/api/automation").json()["mode"] == "FULL"
 
 
 def test_paper_account_skips_the_semi_warm_up(authed, clock):
@@ -121,7 +118,7 @@ def test_paper_account_skips_the_semi_warm_up(authed, clock):
     body = {"label": "R1", "stage": "EVAL", "tradovate_account": "REAL1"}
     rid = authed.post("/api/accounts", json=body).json()["id"]
     assert authed.patch(f"/api/accounts/{rid}", json={"armed": True}).status_code == 200
-    assert ctl.mode == "SEMI"  # the real account still needs its SEMI sessions
+    assert ctl.mode == "FULL"  # D200: no SEMI warm-up for real accounts either
 
 
 def test_flat_time_blocks_entries(authed, clock):

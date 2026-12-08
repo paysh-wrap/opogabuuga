@@ -89,7 +89,7 @@ export default function Settings() {
       <Section title="Mode" loading={health.isLoading || auto.isLoading} error={!!(health.error || auto.error)}>
         <p data-testid="settings-mode" className="mt-1 text-sm">
           Trading mode <b className="text-gold">{health.data?.mode}</b> · Automation <b className="text-gold">{auto.data?.mode}</b>
-          {r && <> · default {r.automation.default_mode} · first {r.automation.semi_auto_sessions_per_stage} sessions per stage OFF/SEMI only on real accounts (paper may go FULL at once)</>}
+          {r && <> · default {r.automation.default_mode} · {r.automation.semi_auto_sessions_per_stage > 0 ? <>first {r.automation.semi_auto_sessions_per_stage} sessions per stage OFF/SEMI only on real accounts</> : <>no first-sessions warm-up (D200)</>}</>}
         </p>
       </Section>
 

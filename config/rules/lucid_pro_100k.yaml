@@ -486,7 +486,7 @@ automation:
   default_mode: "OFF"
   accounts_to_trade: 5
   selection_mode: priority
-  semi_auto_sessions_per_stage: 5
+  semi_auto_sessions_per_stage: 0  # D200 (user 2026-12-08): first-sessions SEMI warm-up removed
   auto_arm_new_accounts: false
   require_external_attestation: true
   auto_resume_after_recovery: {paper: true, live: false}
