@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.api.deps import Principal, current_user, get_db
 from app.automation import state as stt
-from app.risk import household
 from app.automation.preflight import PreflightInput
 from app.automation.preflight import run as run_preflight
 from app.clock import session_date
@@ -22,6 +21,7 @@ from app.execution.adapters.base import BrokerError, conservative_mode
 from app.models import Account, Attestation, Trade
 from app.phases.payout_clock import payout_clock
 from app.phases.phase_engine import stage_rules
+from app.risk import household
 
 router = APIRouter(prefix="/api")
 KILL_PHRASE = "KILL"
@@ -243,6 +243,7 @@ class AccountPatch(BaseModel):
         None  # D89: when the Lucid account was bought / last reset (consistency limit 40 vs 35)
     )
     clear_purchased_at: bool = False
+    tradovate_account: str | None = Field(default=None, min_length=1, max_length=64)  # D202: fix a real account's id
 
 
 @router.patch("/accounts/{acct_id}")
@@ -266,6 +267,15 @@ async def patch_account(
         if a.closed_by_firm:
             raise HTTPException(409, "account was closed by the firm — never re-enter")
     replan = False
+    if body.tradovate_account is not None and body.tradovate_account.strip() != a.broker_account_id:
+        new_id = body.tradovate_account.strip()
+        if a.is_sim:
+            raise HTTPException(422, "paper accounts have no Tradovate account")
+        if a.armed or any(t.account == a.broker_account_id for t in _ctl(request).om.trades.values()):
+            raise HTTPException(409, "disarm the account and close its open trade first")
+        if db.execute(select(Account).where(Account.broker_account_id == new_id)).scalar_one_or_none():
+            raise HTTPException(409, f"another account already uses {new_id}")
+        a.broker_account_id = new_id
     if body.drawdown_type is not None and body.drawdown_type != a.drawdown_type:
         if any(t.account == a.broker_account_id for t in _ctl(request).om.trades.values()):
             raise HTTPException(409, "close the open trade before changing drawdown type")
@@ -320,6 +330,32 @@ async def patch_account(
         "paused": a.paused_reason,
         "mode_override": a.mode_override or "inherit",
     }
+
+
+@router.delete("/accounts/{acct_id}")
+async def delete_account(
+    acct_id: int, request: Request, p: Principal = Depends(current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """D202: remove an account. Only disarmed, with no open trade; an account with trade/order/payout history is kept
+    (SAVE RULE: records are never lost) and the refusal says so."""
+    from app.models import AccountStageHistory, DailyAccountStats, Order, Payout, Trade
+
+    a = db.get(Account, acct_id)
+    if a is None:
+        raise HTTPException(404, "no such account")
+    if a.armed or any(t.account == a.broker_account_id for t in _ctl(request).om.trades.values()):
+        raise HTTPException(409, "disarm the account and close its open trade first")
+    for m in (Trade, Order, Payout):
+        if db.execute(select(m).where(m.account_id == a.id).limit(1)).first():
+            raise HTTPException(409, "account has trade history (kept for your records) - cannot delete")
+    for m in (AccountStageHistory, DailyAccountStats):
+        for row in db.execute(select(m).where(m.account_id == a.id)).scalars():
+            db.delete(row)
+    audit.record(db, request.app.state.clock, p.user.username, "account.deleted", a.broker_account_id)
+    db.delete(a)
+    db.commit()
+    await request.app.state.hub.broadcast("account.updated", {"id": acct_id})
+    return {"deleted": acct_id}
 
 
 class SelectionIn(BaseModel):

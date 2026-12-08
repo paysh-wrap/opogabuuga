@@ -1265,3 +1265,6 @@ The code path stays (a value > 0 brings the warm-up back).
 
 ## D201 (user 2026-12-08): developer mode re-locks on every app restart and when the page/tab closes
 Unlock gives the tab a random token (sessionStorage, X-Dev-Token header); the server keeps tokens in memory only (api/dev.py DevTokenMiddleware). The old saved setting is no longer read. A saved bridge is never cut by the lock (D195 unchanged).
+
+## D202 (user 2026-12-08): edit a real account's Tradovate account + delete an account (Automation page)
+Edit: real accounts only, disarmed, no open trade, id unique. Delete: disarmed, no open trade, refused when the account has trade/order/payout history (records never lost).

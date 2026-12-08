@@ -165,6 +165,13 @@ export default function Automation() {
                 <label className="flex items-center gap-1"><input type="checkbox" checked={a.armed}
                   onChange={(e) => { const armed = e.target.checked; run.mutate(() => api(`/api/accounts/${a.id}`, { method: "PATCH", body: JSON.stringify({ armed }) })); }} />armed</label>
                 <button className={`${btn} border-border text-blue`} onClick={() => run.mutate(() => api(`/api/accounts/${a.id}/flatten`, { method: "POST" }))}>Flatten</button>
+                {!a.paper && <button data-testid={`edit-tv-${a.id}`} className={`${btn} border-border text-blue`} onClick={() => {
+                  const v = window.prompt(`New Tradovate account for ${a.label || a.id} (copy it from the Connections card):`);
+                  if (v && v.trim()) run.mutate(() => api(`/api/accounts/${a.id}`, { method: "PATCH", body: JSON.stringify({ tradovate_account: v.trim() }) }));
+                }}>Edit Tradovate account</button>}
+                <button data-testid={`delete-${a.id}`} className={`${btn} border-border text-blue`} onClick={() => {
+                  if (window.confirm(`Delete account ${a.label || a.id}? This cannot be undone.`)) run.mutate(() => api(`/api/accounts/${a.id}`, { method: "DELETE" }));
+                }}>Delete</button>
               </li>
             );
           })}
