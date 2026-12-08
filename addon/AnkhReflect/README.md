@@ -44,6 +44,9 @@ dotnet build addon/AnkhReflect/NT8check               # compile check of the Nin
 - **Pairing secret**: at least 32 random characters, the same one you saved on the Paytience **Connections -> AnkhReflect** card.
   Stored encrypted with Windows DPAPI (current Windows user) in `Documents\NinjaTrader 8\AnkhReflect\settings.json`; never plain text, never logged. The field is write-only: empty = keep the saved one.
 - **Enabled** toggle: connect while NinjaTrader runs. Off = no connection at all.
+- **Allowed accounts** (`allowedAccounts` in `settings.json`, comma separated in the window): a `place_bracket` for an account that is not on a NON-EMPTY list is refused (`ok:false, unknown:false`, nothing sent to NinjaTrader; Paytience treats it as an order failure). **Empty = all accounts = the old behaviour.**
+- **Max orders per account per day** (`maxOrdersPerAccountPerDay`): the (N+1)th `place_bracket` for one account on the same PC-local day is refused the same way. **0 = no cap = the old behaviour.** Only orders that passed validation are counted; the count resets at local midnight and on restart.
+- These two limits apply to new entries only. `flatten`, `cancel_all`, `cancel_order` and `modify_stop` are never blocked by them. The per-order quantity limit (100) is unchanged.
 - The status line shows why it is not connected. Close codes **4401** (wrong secret), **4403** (Paytience has no secret saved) and **4409** (another add-on already connected) stop reconnecting on purpose. Everything else reconnects with backoff (1 s up to 30 s).
 - Log: NinjaTrader Output tab 1 and `Documents\NinjaTrader 8\AnkhReflect\ankhreflect.log`.
 

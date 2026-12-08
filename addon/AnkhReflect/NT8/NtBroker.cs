@@ -51,6 +51,14 @@ namespace NinjaTrader.NinjaScript.AddOns
         public string ServerUrl = "";
         public bool Enabled;
         public string SecretProtected = ""; // base64(DPAPI(secret))
+        // Audit #5 safety limits. Empty list / 0 = off = today's behaviour.
+        public List<string> AllowedAccounts = new List<string>();
+        public int MaxOrdersPerAccountPerDay;
+
+        public SafetyLimits Limits()
+        {
+            return new SafetyLimits { AllowedAccounts = AllowedAccounts, MaxOrdersPerAccountPerDay = MaxOrdersPerAccountPerDay };
+        }
 
         static readonly byte[] Entropy = Encoding.UTF8.GetBytes("AnkhReflect/v1");
 
@@ -72,6 +80,11 @@ namespace NinjaTrader.NinjaScript.AddOns
                 s.SecretProtected = Json.Str(o, "secretProtected", false) ?? "";
                 object en;
                 s.Enabled = o.TryGetValue("enabled", out en) && en is bool && (bool)en;
+                object al;
+                if (o.TryGetValue("allowedAccounts", out al) && al is List<object>)
+                    foreach (object x in (List<object>)al) { var t = (x as string ?? "").Trim(); if (t.Length > 0) s.AllowedAccounts.Add(t); }
+                object mx;
+                if (o.TryGetValue("maxOrdersPerAccountPerDay", out mx) && mx is long && (long)mx > 0 && (long)mx < 100000) s.MaxOrdersPerAccountPerDay = (int)(long)mx;
             }
             catch (Exception) { /* unreadable file = defaults (disabled); the settings window shows the empty state */ }
             return s;
@@ -83,6 +96,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             string json = Json.Write(new Dictionary<string, object>
             {
                 { "serverUrl", ServerUrl }, { "enabled", Enabled }, { "secretProtected", SecretProtected },
+                { "allowedAccounts", new List<object>(AllowedAccounts) }, { "maxOrdersPerAccountPerDay", (long)MaxOrdersPerAccountPerDay },
             });
             File.WriteAllText(FilePath, json, Encoding.UTF8);
         }

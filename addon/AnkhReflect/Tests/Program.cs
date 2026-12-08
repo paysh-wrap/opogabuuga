@@ -341,6 +341,57 @@ namespace AnkhReflect.Tests
 
         static void RegisterSafety()
         {
+            T("limits: default (empty allow-list, cap 0) changes nothing", async () =>
+            {
+                var fb = new FakeBroker("A1", "A2");
+                var d = new CommandDispatcher(fb, null, null, new SafetyLimits());
+                for (int i = 0; i < 3; i++)
+                {
+                    await Send(d, "flatten", "{\"account\":\"A1\"}");
+                    var r = await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A2").Replace("abc123", "d" + i));
+                    Eq(r["ok"], true);
+                    await Send(d, "flatten", "{\"account\":\"A2\"}");
+                }
+            });
+            T("limits: account not on a non-empty allow-list is refused (not unknown), flatten/cancel still work", async () =>
+            {
+                var fb = new FakeBroker("A1", "A2");
+                var lim = new SafetyLimits { AllowedAccounts = new List<string> { "a1" } };
+                var d = new CommandDispatcher(fb, null, null, lim);
+                var bad = await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A2"));
+                Eq(bad["ok"], false); Eq(bad["unknown"], false); True(((string)bad["error"]).Contains("allow-list"));
+                Eq(fb.PlaceCalls, 0);
+                var good = await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1"));
+                Eq(good["ok"], true);
+                Eq((await Send(d, "flatten", "{\"account\":\"A2\"}"))["ok"], true);
+                Eq((await Send(d, "cancel_all", "{\"account\":\"A2\"}"))["ok"], true);
+                Eq(fb.FlattenCalls, 1);
+            });
+            T("limits: daily cap refuses the next place, never flatten/cancel, resets next day", async () =>
+            {
+                var fb = new FakeBroker("A1", "A2");
+                var day = new DateTime(2026, 12, 8, 10, 0, 0);
+                var d = new CommandDispatcher(fb, null, null, new SafetyLimits { MaxOrdersPerAccountPerDay = 2 }, () => day);
+                Eq((await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1").Replace("abc123", "p1")))["ok"], true);
+                await Send(d, "flatten", "{\"account\":\"A1\"}");
+                Eq((await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1").Replace("abc123", "p2")))["ok"], true);
+                await Send(d, "flatten", "{\"account\":\"A1\"}");
+                var over = await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1").Replace("abc123", "p3"));
+                Eq(over["ok"], false); Eq(over["unknown"], false); True(((string)over["error"]).Contains("daily order cap"));
+                Eq(fb.PlaceCalls, 2);
+                Eq((await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A2").Replace("abc123", "q1")))["ok"], true); // per account
+                Eq((await Send(d, "flatten", "{\"account\":\"A1\"}"))["ok"], true);
+                Eq((await Send(d, "cancel_all", "{\"account\":\"A1\"}"))["ok"], true);
+                day = day.AddDays(1);
+                Eq((await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1").Replace("abc123", "p4")))["ok"], true);
+            });
+            T("limits: a malformed order is not counted against the cap", async () =>
+            {
+                var fb = new FakeBroker("A1");
+                var d = new CommandDispatcher(fb, null, null, new SafetyLimits { MaxOrdersPerAccountPerDay = 1 });
+                Eq((await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1").Replace("\"qty\":2", "\"qty\":0")))["ok"], false);
+                Eq((await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1")))["ok"], true);
+            });
             T("safety: cancel_all keeps protectives of an open position, cancels a pending entry", async () =>
             {
                 var fb = new FakeBroker("A1", "A2");

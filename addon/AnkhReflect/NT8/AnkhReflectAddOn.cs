@@ -1,6 +1,7 @@
 // AnkhReflect, part 2 of 2: the NinjaScript AddOn entry point, the menu item (New -> AnkhReflect) and a small settings
 // window. Order logic: NtBroker.cs. Protocol: Core/*.cs. VERIFY: comments mark NinjaScript names to confirm on compile.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -65,7 +66,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 try
                 {
                     _broker = new NtBroker(Log);
-                    var disp = new CommandDispatcher(_broker);
+                    var disp = new CommandDispatcher(_broker, null, null, s.Limits());
                     var opt = new RelayOptions { Url = url, Token = secret, Version = Version };
                     _relay = new RelayClient(opt, _broker, disp, Log);   // refuses ws:// to non-local hosts
                     _relay.StatusChanged += (st, text) => SetStatus(text);
@@ -151,6 +152,8 @@ namespace NinjaTrader.NinjaScript.AddOns
         readonly TextBox _url = new TextBox();
         readonly PasswordBox _secret = new PasswordBox();
         readonly CheckBox _enabled = new CheckBox { Content = "Enabled (connect to Paytience while NinjaTrader runs)" };
+        readonly TextBox _allowed = new TextBox();
+        readonly TextBox _maxPerDay = new TextBox { Width = 60, HorizontalAlignment = HorizontalAlignment.Left };
         readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         readonly TextBlock _secretHint = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
         readonly TextBlock _msg = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -173,6 +176,10 @@ namespace NinjaTrader.NinjaScript.AddOns
             p.Children.Add(_secretHint);
             _enabled.Margin = new Thickness(0, 10, 0, 0);
             p.Children.Add(_enabled);
+            p.Children.Add(new TextBlock { Text = "Allowed accounts (comma separated; empty = all accounts)", Margin = new Thickness(0, 10, 0, 0) });
+            p.Children.Add(_allowed);
+            p.Children.Add(new TextBlock { Text = "Max new orders per account per day (0 = no cap; flatten/cancel are never blocked)", Margin = new Thickness(0, 10, 0, 0) });
+            p.Children.Add(_maxPerDay);
             var save = new Button { Content = "Save and apply", Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
             save.Click += OnSave;
             p.Children.Add(save);
@@ -191,6 +198,8 @@ namespace NinjaTrader.NinjaScript.AddOns
             _s = AnkhSettings.Load();
             _url.Text = _s.ServerUrl;
             _enabled.IsChecked = _s.Enabled;
+            _allowed.Text = string.Join(", ", _s.AllowedAccounts.ToArray());
+            _maxPerDay.Text = _s.MaxOrdersPerAccountPerDay.ToString();
             _secretHint.Text = _s.HasSecret ? "A secret is saved (encrypted for this Windows user). Leave empty to keep it." : "No secret saved yet.";
             _hook = () => Dispatcher.BeginInvoke(new Action(ShowStatus));
             AnkhController.Instance.StatusChanged += _hook;
@@ -257,8 +266,15 @@ namespace NinjaTrader.NinjaScript.AddOns
             string typed = _secret.Password;
             if (typed.Length > 0 && typed.Length < 32) { _msg.Text = "The pairing secret must be at least 32 characters."; return; }
             if (typed.Length == 0 && !_s.HasSecret && _enabled.IsChecked == true) { _msg.Text = "Enter the pairing secret first."; return; }
+            int maxPerDay;
+            if (!int.TryParse(_maxPerDay.Text.Trim().Length == 0 ? "0" : _maxPerDay.Text.Trim(), out maxPerDay) || maxPerDay < 0 || maxPerDay > 99999)
+            { _msg.Text = "Max orders per day must be a whole number (0 = no cap)."; return; }
             try
             {
+                var allowed = new List<string>();
+                foreach (string part in _allowed.Text.Split(',')) { string t = part.Trim(); if (t.Length > 0) allowed.Add(t); }
+                _s.AllowedAccounts = allowed;
+                _s.MaxOrdersPerAccountPerDay = maxPerDay;
                 _s.ServerUrl = url;
                 _s.Enabled = _enabled.IsChecked == true;
                 if (typed.Length > 0) _s.SetSecret(typed);

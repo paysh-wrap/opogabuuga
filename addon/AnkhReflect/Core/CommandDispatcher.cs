@@ -8,6 +8,14 @@ using System.Threading.Tasks;
 
 namespace AnkhReflect.Core
 {
+    /// <summary>Audit #5 add-on side limits. Defaults = today's behaviour: empty allow-list = every account, 0 = no daily cap.
+    /// Only place_bracket is limited; flatten / cancel / modify_stop are NEVER blocked by these.</summary>
+    public sealed class SafetyLimits
+    {
+        public IList<string> AllowedAccounts = new List<string>();
+        public int MaxOrdersPerAccountPerDay;
+    }
+
     public sealed class CommandDispatcher
     {
         readonly IBroker _broker;
@@ -18,8 +26,17 @@ namespace AnkhReflect.Core
         // Largest Lucid cap is 100 micros (150K); anything above is a bug upstream (security audit 2026-12-08 #5).
         public const int MaxQty = 100;
 
-        public CommandDispatcher(IBroker broker, TimeSpan? commandTimeout = null, Func<int> yearProvider = null)
+        readonly SafetyLimits _limits;
+        readonly Func<DateTime> _now;
+        readonly object _limitLock = new object();
+        readonly Dictionary<string, int> _placed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        DateTime _placedDay = DateTime.MinValue;
+
+        public CommandDispatcher(IBroker broker, TimeSpan? commandTimeout = null, Func<int> yearProvider = null,
+            SafetyLimits limits = null, Func<DateTime> nowProvider = null)
         {
+            _limits = limits ?? new SafetyLimits();
+            _now = nowProvider ?? (() => DateTime.Now);
             _broker = broker;
             _timeout = commandTimeout ?? TimeSpan.FromSeconds(8); // Paytience waits 10 s
             _year = yearProvider ?? (() => DateTime.UtcNow.Year);
@@ -61,6 +78,12 @@ namespace AnkhReflect.Core
             catch (JsonException e) { return Fail(id, "bad args: " + e.Message, false); }
             catch (ArgumentException e) { return Fail(id, "bad args: " + e.Message, false); }
 
+            if (op == "place_bracket")
+            {
+                string refusal = CheckLimits(Account(args)); // args were validated by Prepare above
+                if (refusal != null) return Fail(id, refusal, false); // nothing reached the broker
+            }
+
             bool locked = false;
             bool handOver = false; // true: the broker call outlived the timeout; its completion releases the mutex
             try
@@ -95,6 +118,32 @@ namespace AnkhReflect.Core
             finally
             {
                 if (locked && !handOver) _mutex.Release();
+            }
+        }
+
+        /// <summary>Null = allowed (and counted). Counts attempts that reach the broker, per account, per local day.</summary>
+        string CheckLimits(string acct)
+        {
+            lock (_limitLock)
+            {
+                if (_limits.AllowedAccounts != null && _limits.AllowedAccounts.Count > 0)
+                {
+                    bool ok = false;
+                    foreach (string a in _limits.AllowedAccounts)
+                        if (string.Equals((a ?? "").Trim(), acct.Trim(), StringComparison.OrdinalIgnoreCase)) { ok = true; break; }
+                    if (!ok) return "account " + Trunc(acct) + " is not on the add-on allow-list; order refused, nothing was sent to the broker";
+                }
+                int cap = _limits.MaxOrdersPerAccountPerDay;
+                if (cap > 0)
+                {
+                    DateTime day = _now().Date;
+                    if (day != _placedDay) { _placed.Clear(); _placedDay = day; }
+                    int n;
+                    _placed.TryGetValue(acct.Trim(), out n);
+                    if (n >= cap) return "daily order cap (" + cap + ") reached for " + Trunc(acct) + "; order refused, nothing was sent to the broker";
+                    _placed[acct.Trim()] = n + 1;
+                }
+                return null;
             }
         }
 
