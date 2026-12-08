@@ -33,9 +33,9 @@ function ReadyToTrade({ plan }: { plan: Plan }) {
   const run = useMutation({
     mutationFn: async () => {
       if (!plan.attested_today) await api("/api/attestation", { method: "POST", body: JSON.stringify({ confirm: true }) });
-      return api<{ ok: boolean; failures: string[] }>("/api/automation/preflight", { method: "POST" });
+      return api<{ ok: boolean; failures: string[]; checks?: { check: string; ok: boolean; detail: string; optional?: boolean }[] }>("/api/automation/preflight", { method: "POST" });
     },
-    onSuccess: (r) => setMsg(r.ok ? "Pre-flight passed. Arm accounts on the Automation page." : `Pre-flight failed: ${r.failures.join(", ")}`),
+    onSuccess: (r) => setMsg(r.ok ? "Pre-flight passed. Arm accounts on the Automation page." : `Pre-flight failed: ${r.failures.map((f) => { const d = r.checks?.find((c) => c.check === f)?.detail; return d ? `${f} (${d})` : f; }).join(" · ")}`),
     onError: (e) => setMsg(e instanceof ApiError ? e.message : "Request failed"),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["plan"] }),
   });
