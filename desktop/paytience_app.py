@@ -51,6 +51,84 @@ def say(msg: str) -> None:
     print(f"\n▶ {msg}", flush=True)
 
 
+def _keystore():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import keystore
+
+    return keystore
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def _read_env_lines(env_file: Path) -> list[str]:
+    return env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
+
+
+def _env_value(lines: list[str], name: str) -> str | None:
+    for line in lines:
+        if "=" in line and not line.startswith("#"):
+            k, v = line.split("=", 1)
+            if k.strip() == name:
+                return v.strip()
+    return None
+
+
+def apply_keystore(env_file: Path, ks=None, is_windows: bool | None = None) -> None:
+    """Audit #6 (opt-in, PAYTIENCE_KEYSTORE=dpapi): keep the master key in a Windows DPAPI blob instead of plain text.
+    Unset / any other value / non-Windows = no change at all. Never logs the key. If the blob cannot be unlocked the app
+    stops (a new key would orphan every saved token)."""
+    if not (WIN if is_windows is None else is_windows):
+        return
+    lines = _read_env_lines(env_file)
+    from_env = os.environ.get("PAYTIENCE_KEYSTORE")
+    setting = (from_env if from_env is not None else _env_value(lines, "PAYTIENCE_KEYSTORE") or "").strip().lower()
+    if setting != "dpapi":
+        return
+    ks = ks or _keystore()
+    blob_file = DATA / "master.key.dpapi"
+    plain = _env_value(lines, "PAYTIENCE_MASTER_KEY")
+    if not plain:
+        if not blob_file.exists():
+            return  # nothing to migrate and nothing stored
+        try:
+            os.environ["PAYTIENCE_MASTER_KEY"] = ks.unprotect(blob_file.read_bytes()).decode("utf-8")
+        except Exception:  # noqa: BLE001 - fail closed, never create a new key
+            msg = (
+                "The Paytience master key could not be unlocked for this Windows user. It is tied to the Windows account "
+                "that enabled PAYTIENCE_KEYSTORE=dpapi. Sign in as that user, or restore the key from your offline .env "
+                "backup (see docs/DEPLOY.md). Paytience will not start without it."
+            )
+            print(f"\n✗ {msg}", flush=True)
+            if WIN:
+                try:
+                    import ctypes
+
+                    ctypes.windll.user32.MessageBoxW(0, msg, "Paytience", 0x10)  # type: ignore[attr-defined]
+                except Exception:  # noqa: BLE001 - the printed message is enough
+                    pass
+            sys.exit(3)
+        return
+    try:  # migrate (or finish an interrupted migration): the plaintext key wins
+        key = plain.encode("utf-8")
+        if ks.unprotect(ks.protect(key)) != key:
+            raise ValueError("round trip mismatch")
+        _atomic_write(blob_file, ks.protect(key))
+        if ks.unprotect(blob_file.read_bytes()) != key:
+            raise ValueError("read-back mismatch")
+        kept = [ln for ln in lines if not (not ln.startswith("#") and ln.split("=", 1)[0].strip() == "PAYTIENCE_MASTER_KEY")]
+        if from_env is not None and _env_value(lines, "PAYTIENCE_KEYSTORE") is None:
+            kept.append("PAYTIENCE_KEYSTORE=dpapi")
+        _atomic_write(env_file, ("\n".join(kept) + "\n").encode("utf-8"))
+        os.environ["PAYTIENCE_MASTER_KEY"] = plain
+        say("Master key moved to the Windows DPAPI store (paytience-data/master.key.dpapi).")
+    except Exception as e:  # noqa: BLE001 - keep .env untouched, continue as today
+        print(f"  note: DPAPI migration skipped ({type(e).__name__}); .env left unchanged")
+
+
 def ensure_env() -> None:
     DATA.mkdir(exist_ok=True)
     env_file = DATA / ".env"
@@ -58,12 +136,16 @@ def ensure_env() -> None:
         say("Creating your secret keys (paytience-data/.env — keep this folder private)…")
         from app.crypto import new_master_key
 
+        keep_blob = (
+            os.environ.get("PAYTIENCE_KEYSTORE", "").strip().lower() == "dpapi" and (DATA / "master.key.dpapi").exists()
+        )  # a stored key exists: never create a new one
         env_file.write_text(
-            f"PAYTIENCE_MASTER_KEY={new_master_key()}\nPAYTIENCE_WEBHOOK_SECRET={secrets.token_urlsafe(32)}\n"
+            ("" if keep_blob else f"PAYTIENCE_MASTER_KEY={new_master_key()}\n") + "PAYTIENCE_WEBHOOK_SECRET={secrets.token_urlsafe(32)}\n"
             "PAYTIENCE_COOKIE_SECURE=false\n",
             encoding="utf-8",
         )
     restrict_env_acl(env_file)
+    apply_keystore(env_file)
     for line in env_file.read_text(encoding="utf-8").splitlines():
         if "=" in line and not line.startswith("#"):
             k, v = line.split("=", 1)

@@ -64,6 +64,19 @@ live gate (§1.5), exactly as on the PC.
 Keep a copy of `.env` somewhere safe (password manager). Without `PAYTIENCE_MASTER_KEY` the stored keys cannot be read.
 The desktop app's "Update available" button only works in the Windows app; the server updates with `make server-update`.
 
+## Desktop app: master key in Windows DPAPI (optional, audit #6)
+
+Default: the desktop app keeps `PAYTIENCE_MASTER_KEY` in `paytience-data/.env` (restricted to your Windows user). Anyone
+with a copy of the folder can decrypt your saved tokens. Opt in with `PAYTIENCE_KEYSTORE=dpapi` (a line in
+`paytience-data/.env` or a Windows environment variable). On the next start the key is checked, stored in
+`paytience-data/master.key.dpapi` (encrypted by Windows for this user), verified, and only then removed from `.env`.
+Nothing changes while the setting is unset.
+
+- **Keep an offline copy of `.env` BEFORE enabling** (password manager / USB). The key is tied to this Windows user on
+  this PC: a new PC or a new Windows user cannot unlock it, and the app then stops instead of creating a new key.
+- **Turn off**: put the `PAYTIENCE_MASTER_KEY=...` line back into `.env` from your backup, delete
+  `paytience-data/master.key.dpapi`, and remove the `PAYTIENCE_KEYSTORE` setting.
+
 ## Moving your history from the PC (optional)
 
 Stop the PC app. Copy its `paytience.db` to the server, then:

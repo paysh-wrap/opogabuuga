@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -95,3 +97,98 @@ def test_acl_failures_never_raise(launcher, monkeypatch):
     assert launcher.restrict_env_acl(Path("e"), run=boom, is_windows=True) is False
     monkeypatch.delenv("USERNAME")
     assert launcher.restrict_env_acl(Path("e"), run=boom, is_windows=True) is False
+
+
+# ---- opt-in DPAPI key store (audit #6) ----
+class FakeKs:
+    """Reversible fake of DPAPI."""
+
+    def __init__(self, bad_roundtrip=False, fail_unprotect=False):
+        self.bad, self.fail = bad_roundtrip, fail_unprotect
+
+    def protect(self, b):
+        return b"ENC:" + b[::-1]
+
+    def unprotect(self, b):
+        if self.fail:
+            raise OSError("wrong user")
+        out = b[4:][::-1]
+        return out + b"x" if self.bad else out
+
+
+@pytest.fixture
+def ks_env(launcher, tmp_path, monkeypatch):
+    monkeypatch.setattr(launcher, "DATA", tmp_path)
+    monkeypatch.delenv("PAYTIENCE_KEYSTORE", raising=False)
+    monkeypatch.delenv("PAYTIENCE_MASTER_KEY", raising=False)
+    env = tmp_path / ".env"
+    env.write_text("PAYTIENCE_MASTER_KEY=K123\nOTHER=1\nPAYTIENCE_KEYSTORE=dpapi\n", encoding="utf-8")
+    yield env
+    os.environ.pop("PAYTIENCE_MASTER_KEY", None)
+
+
+def test_ks_migrates(launcher, ks_env, tmp_path):
+    launcher.apply_keystore(ks_env, ks=FakeKs(), is_windows=True)
+    assert ks_env.read_text() == "OTHER=1\nPAYTIENCE_KEYSTORE=dpapi\n"
+    assert (tmp_path / "master.key.dpapi").read_bytes() == FakeKs().protect(b"K123")
+    assert os.environ["PAYTIENCE_MASTER_KEY"] == "K123"
+
+
+def test_ks_setting_from_environment_is_added(launcher, ks_env, monkeypatch):
+    ks_env.write_text("PAYTIENCE_MASTER_KEY=K123\nOTHER=1\n", encoding="utf-8")
+    monkeypatch.setenv("PAYTIENCE_KEYSTORE", "dpapi")
+    launcher.apply_keystore(ks_env, ks=FakeKs(), is_windows=True)
+    assert ks_env.read_text() == "OTHER=1\nPAYTIENCE_KEYSTORE=dpapi\n"
+
+
+def test_ks_verify_mismatch_aborts(launcher, ks_env, tmp_path):
+    before = ks_env.read_text()
+    launcher.apply_keystore(ks_env, ks=FakeKs(bad_roundtrip=True), is_windows=True)
+    assert ks_env.read_text() == before
+    assert not (tmp_path / "master.key.dpapi").exists()
+
+
+def test_ks_later_start_loads_blob(launcher, ks_env, tmp_path):
+    ks_env.write_text("OTHER=1\nPAYTIENCE_KEYSTORE=dpapi\n", encoding="utf-8")
+    (tmp_path / "master.key.dpapi").write_bytes(FakeKs().protect(b"K123"))
+    launcher.apply_keystore(ks_env, ks=FakeKs(), is_windows=True)
+    assert os.environ["PAYTIENCE_MASTER_KEY"] == "K123"
+    assert ks_env.read_text() == "OTHER=1\nPAYTIENCE_KEYSTORE=dpapi\n"
+
+
+def test_ks_unprotect_failure_stops_without_new_key(launcher, ks_env, tmp_path):
+    ks_env.write_text("OTHER=1\nPAYTIENCE_KEYSTORE=dpapi\n", encoding="utf-8")
+    (tmp_path / "master.key.dpapi").write_bytes(b"ENC:zzz")
+    with pytest.raises(SystemExit):
+        launcher.apply_keystore(ks_env, ks=FakeKs(fail_unprotect=True), is_windows=True)
+    assert "PAYTIENCE_MASTER_KEY" not in os.environ
+    assert "MASTER_KEY" not in ks_env.read_text()
+
+
+def test_ks_interrupted_migration_finishes(launcher, ks_env, tmp_path):
+    (tmp_path / "master.key.dpapi").write_bytes(b"ENC:stale")  # blob exists AND plaintext exists
+    launcher.apply_keystore(ks_env, ks=FakeKs(), is_windows=True)
+    assert "MASTER_KEY" not in ks_env.read_text()
+    assert (tmp_path / "master.key.dpapi").read_bytes() == FakeKs().protect(b"K123")
+
+
+def test_ks_unset_touches_nothing(launcher, ks_env, tmp_path):
+    ks_env.write_text("PAYTIENCE_MASTER_KEY=K123\n", encoding="utf-8")
+    launcher.apply_keystore(ks_env, ks=FakeKs(), is_windows=True)
+    assert ks_env.read_text() == "PAYTIENCE_MASTER_KEY=K123\n"
+    assert not (tmp_path / "master.key.dpapi").exists()
+
+
+def test_ks_non_windows_noop(launcher, ks_env, tmp_path):
+    before = ks_env.read_text()
+    launcher.apply_keystore(ks_env, ks=FakeKs(), is_windows=False)
+    assert ks_env.read_text() == before and not (tmp_path / "master.key.dpapi").exists()
+
+
+def test_keystore_module_unavailable_off_windows():
+    sys.path.insert(0, str(_P.parent))
+    import keystore
+
+    if os.name != "nt":
+        with pytest.raises(keystore.KeystoreUnavailable):
+            keystore.protect(b"x")
