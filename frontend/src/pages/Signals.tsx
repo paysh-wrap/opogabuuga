@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -39,7 +40,7 @@ export default function Signals() {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-gold">Signals</h1>
+      <TitleLockup wordmark="Signals" />
       <p className="text-sm">Every strategy decision and why it was taken or skipped. Each strategy's own gates are on the Strategy page.</p>
       {q.isLoading && <p role="status">Loading…</p>}
       {q.error && <p role="alert" className="text-goldLight">⚠ Could not load signals: {String(q.error.message)}</p>}

@@ -47,6 +47,7 @@ test("hero: a paused account, a plan error or no armed account shows BLOCKED wit
 test("hero: attestation and failed pre-flight are blocking reasons", async () => {
   dashboard([{ id: 1, label: "BIG SABALI", stage: "EVAL", armed: true, today_pnl: "0" }]);
   wrap(<TodayHero plan={{ ...PLAN, attested_today: false, preflight: { ok: false, failures: ["heartbeat_fresh"], at: "x" } }} net={0} />);
-  expect(await screen.findByText(/attestation needed · pre-flight failed \(heartbeat_fresh\)/)).toBeInTheDocument();
+  expect(await screen.findByText("attestation needed")).toBeInTheDocument();  // one list item per reason (Assemble list)
+  expect(screen.getByText(/pre-flight failed \(heartbeat_fresh\)/)).toBeInTheDocument();
   expect(screen.getByTestId("hero-chip")).toHaveTextContent("BLOCKED");
 });

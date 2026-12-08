@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
@@ -60,7 +61,7 @@ export default function Risk() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Risk management</h1>
+      <TitleLockup wordmark="Risk management" />
       {err && <p role="alert" className="rounded-lg border border-gold p-3 text-sm text-goldLight">⚠ {err}</p>}
       {s.error && <p role="alert" className="text-goldLight">⚠ {s.error}</p>}
 

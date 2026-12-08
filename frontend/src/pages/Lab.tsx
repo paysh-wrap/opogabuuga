@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { usePageTitle } from "../components/usePageTitle";
@@ -47,7 +48,7 @@ export default function LabPage() {
   const pending = new Set(d.proposals.map((p) => p.text));
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Self-Learning Lab</h1>
+      <TitleLockup wordmark="Self-Learning Lab" />
       <p className="text-sm">Every session the app measures itself, backtests and suggests improvements. Nothing changes your rules until you approve it, and firm rules / safety pillars can never be touched.</p>
 
       <section className={card}>

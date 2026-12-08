@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { money } from "../lib/money";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -52,7 +53,7 @@ export default function Dashboard() {
   if (!d) return <p role="status">Loading…</p>;
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Dashboard</h1>
+      <TitleLockup wordmark="Dashboard" />
       <NowRunning />
       <AiAdviceCard advice={d.ai_advice} compact />
       <MissionBento accounts={d.accounts} mode={d.mode} />

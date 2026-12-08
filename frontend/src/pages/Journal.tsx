@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -39,7 +40,7 @@ export default function Journal() {
   const inp = "rounded border border-border bg-bg px-2 py-1 text-sm text-blueLight";
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-gold">Journal &amp; Logs</h1>
+      <TitleLockup wordmark="Journal &amp; Logs" />
       <TradeJournal />
       <h2 className="text-lg font-semibold text-gold">Audit log</h2>
       <p className="text-sm">Append-only audit log of everything the app and you did. Hash chain:{" "}

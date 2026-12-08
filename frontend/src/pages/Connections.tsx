@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useState, type FormEvent } from "react";
 import AiPricing from "../components/AiPricing";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -231,7 +232,7 @@ export default function Connections() {
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="text-2xl font-bold text-gold">Connections &amp; API keys</h1>
+        <TitleLockup wordmark="Connections &amp; API keys" />
         <p className="mt-1 text-sm">Where to log in, where to get each key, and live status. Keys are encrypted, never shown again, and each card turns gold once its live test passes.</p>
         <div className="mt-4 rounded-xl border border-border bg-card p-3">
           <div className="flex items-center justify-between text-sm">

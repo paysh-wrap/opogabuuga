@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
@@ -26,7 +27,7 @@ export default function OrderFlow() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold text-gold">Order Flow</h1>
+        <TitleLockup wordmark="Order Flow" />
         {d && <EstimatedBadge d={d} />}
       </div>
       <section className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm">

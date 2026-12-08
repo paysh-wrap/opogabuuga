@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
@@ -23,7 +24,7 @@ export default function Replay() {
   const d = q.data;
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Trade Replay</h1>
+      <TitleLockup wordmark="Trade Replay" />
       <section className="rounded-xl border border-border bg-card p-4">
         <label className="flex flex-col text-sm">Trade
           <select aria-label="Trade" value={tid ?? ""} onChange={(e) => setParams({ trade: e.target.value })}>

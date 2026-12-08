@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useCountUp } from "../lib/useCountUp";
+import { Assemble, CountUp } from "../motion";
 import { theme, mission } from "../lib/theme";
 
 /** D93 "mission control" hero for the Dashboard. Real /api/dashboard numbers only; empty states when absent. */
@@ -13,10 +13,7 @@ export interface BentoAcct {
 const money = (n: number) => `$${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const signed = (n: number) => `${n > 0 ? "▲ +" : n < 0 ? "▼ −" : ""}${money(n)}`;
 
-function Num({ n, fmt }: { n: number; fmt: (n: number) => string }) {
-  const v = useCountUp(n);
-  return <>{fmt(Math.abs(v - n) < 0.005 ? n : Math.round(v * 100) / 100)}</>;
-}
+const Num = ({ n, fmt, as }: { n: number; fmt: (n: number) => string; as?: "span" | "tspan" }) => <CountUp value={n} format={fmt} as={as} />;
 
 function Gauge({ value, max, label }: { value: number; max: number; label: string }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (100 * value) / max)) : 0;
@@ -29,7 +26,7 @@ function Gauge({ value, max, label }: { value: number; max: number; label: strin
       <path d="M25 125 A85 85 0 0 1 195 125" fill="none" stroke="url(#mission-g)" strokeWidth="16" strokeLinecap="round"
         pathLength={100} strokeDasharray={`${pct} 100`} />
       <g className="lx-needle" style={{ transform: `rotate(${-90 + 1.8 * pct}deg)` }}><line x1="110" y1="30" x2="110" y2="52" stroke={theme.goldLight} strokeWidth="3" strokeLinecap="round" /></g>
-      <text x="110" y="100" textAnchor="middle" fill={theme.goldLight} fontSize="32" fontWeight="700" className="mission-num-svg"><Num n={value} fmt={money} /></text>
+      <text x="110" y="100" textAnchor="middle" fill={theme.goldLight} fontSize="32" fontWeight="700" className="mission-num-svg"><Num n={value} fmt={money} as="tspan" /></text>
       <text x="110" y="120" textAnchor="middle" fill={theme.blueLight} fontSize="10" className="mission-mono-svg">OF {money(max)}</text>
     </svg>
   );
@@ -51,7 +48,7 @@ export default function MissionBento({ accounts, mode }: { accounts: BentoAcct[]
   const barPct = dllLimit ? Math.max(0, Math.min(100, 50 + (50 * fToday) / dllLimit)) : 50;
 
   return (
-    <div className="mission-bento" data-testid="dash-hero">
+    <div className="mission-bento" data-testid="dash-hero"><Assemble step={90}>
       <section className="mission-tile mission-span-2 mission-rows-2 rounded-xl border bg-card p-4" data-testid="tile-cushion">
         <h2 className="font-semibold text-gold">Cushion to drawdown {focus && <span className="tile-aside">{focus.label} · {focus.stage}</span>}</h2>
         {focus ? (
@@ -93,6 +90,6 @@ export default function MissionBento({ accounts, mode }: { accounts: BentoAcct[]
         <div className="mission-num"><Num n={balance} fmt={money} /></div>
         <p className="tile-sub">{accounts.length === 0 ? "No accounts yet — add one on the Automation page." : `${accounts.length} account(s)`}</p>
       </section>
-    </div>
+    </Assemble></div>
   );
 }

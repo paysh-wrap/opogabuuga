@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
@@ -70,7 +71,7 @@ export default function Accounts() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Accounts</h1>
+      <TitleLockup wordmark="Accounts" />
       {err && <p role="alert" className="rounded-lg border border-gold p-3 text-sm text-goldLight">⚠ {err}</p>}
       <section className="rounded-xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center gap-3 text-sm">

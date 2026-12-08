@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api, type ConnectionsResponse, type Health } from "../lib/api";
 import { useLive } from "../app/live";
+import { Ticker } from "../motion";
 import HeaderStatus from "./HeaderStatus";
 import NowRunning from "./NowRunning";
 import { AlertsBell, JobsIndicator } from "./HeaderAlerts";
@@ -65,6 +66,7 @@ export default function Header() {
             {s.required_ready ? " · ready" : " · required missing"}
           </span>
         )}
+        <Ticker />
         <HeaderStatus />
         <span className="ml-auto font-mono text-sm text-goldLight" aria-label="Eastern time">{clock} ET</span>
         <button type="button" className="hdr-more-btn rounded border border-blue px-2 py-1 text-xs" aria-expanded={more}

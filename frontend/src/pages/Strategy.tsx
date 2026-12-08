@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
@@ -32,7 +33,7 @@ export default function Strategy() {
   const ta = s.tradingagents;
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Strategy</h1>
+      <TitleLockup wordmark="Strategy" />
       <p className="text-xs" data-testid="real-volume-note">Strategies use real CME volume (VWAP-based ones) when the TradingView feed provides it.</p>
       <NowRunning />
       <StrategyButtons />

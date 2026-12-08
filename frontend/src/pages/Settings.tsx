@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { browserNotifyEnabled, disableBrowserNotify, enableBrowserNotify, notifySupported } from "../lib/notify";
@@ -81,7 +82,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Settings</h1>
+      <TitleLockup wordmark="Settings" />
       <p className="text-sm">Read-only summary. Change values on the <Link to="/risk" className="text-blue underline">Risk</Link>, <Link to="/automation" className="text-blue underline">Automation</Link> and <Link to="/connections" className="text-blue underline">Connections</Link> pages.</p>
 
       <UpdatePanel />

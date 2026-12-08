@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
@@ -25,7 +26,7 @@ export default function Payouts() {
     run.mutate(() => api(`/api/payouts/${id}/status`, { method: "POST", body: JSON.stringify({ status }) }));
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Payouts</h1>
+      <TitleLockup wordmark="Payouts" />
       <p className="text-sm">Weekly check Fri 17:05 ET. Lucid has no API: request the amount in your Lucid dashboard, then mark it here.
         While a payout is <b>submitted</b>, that account doesn't trade. The balance never goes below the $26,100 buffer.</p>
       {err && <p role="alert" className="rounded-lg border border-gold p-3 text-sm text-goldLight">⚠ {err}</p>}

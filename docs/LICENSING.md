@@ -54,3 +54,11 @@ make dev-hash               # prompts for the new password, prints its argon2 ha
 
 Routes can require it with the `require_dev` dependency (`app/api/deps.py`); the client sends it in the
 `X-Dev-Password` header.
+
+## HyperFrames (design + motion language)
+
+The web UI motion layer (`frontend/src/motion/*`, `hyperframes.css`) is adapted from **HyperFrames**
+(github.com/heygen-com/hyperframes), licensed **Apache-2.0**. We read its units (count-up, chart-story,
+grid-card-assemble, titlecard-lockup, aurora-drift, badge-pop, news-ticker, liquid-glass blocks) and re-implemented
+the timings/eases in CSS keyframes + the Web Animations API; no HyperFrames or GSAP code or dependency is shipped.
+Each ported file carries the header "Adapted from HyperFrames (github.com/heygen-com/hyperframes), Apache-2.0".

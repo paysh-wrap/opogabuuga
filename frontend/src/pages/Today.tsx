@@ -10,6 +10,7 @@ import WhyNoTrade from "../components/WhyNoTrade";
 import { EvalPaceCard } from "../components/DashboardExtras";
 import { ApiError } from "../lib/api";
 import type { BentoAcct } from "../components/MissionBento";
+import { Assemble, BadgePop, ChartStory, CountUp, GlassCard, TitleLockup } from "../motion";
 
 interface Sig { id: number; symbol: string; profile: string; direction: string; status: string; skip_reason: string | null; score: string | null; at: string }
 interface Tr { id: number; account_id: number; symbol: string; direction: string; qty: number; entry: string; exit: string | null; pnl: string | null; net_r: string | null; exit_reason: string | null; opened_at: string }
@@ -86,23 +87,38 @@ export function TodayHero({ plan, net }: { plan: Plan | undefined; net: number }
   }
   if (accts && live.length === 0) reasons.push("no account armed");
   const safe = reasons.length === 0;
+  const mllMax = withMll?.max_loss != null ? Number(withMll.max_loss) : 0;
+  const dllMax = withDll?.dll_limit != null ? Number(withDll.dll_limit) : 0;
   return (
-    <section className="rounded-xl border border-gold bg-card p-4" data-testid="today-hero">
+    <GlassCard className="border-gold p-4" data-testid="today-hero">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-sm text-blueLight">P&amp;L today</p>
-          <p className="text-3xl font-bold text-gold" data-testid="hero-pnl">{sgn(pnl ?? net)}</p>
+          <p className="text-3xl font-bold text-gold" data-testid="hero-pnl"><CountUp value={pnl ?? net} format={sgn} /></p>
         </div>
-        <span data-testid="hero-chip" title={safe ? "" : reasons.join(" · ")}
-          className={`rounded-full border px-3 py-1 text-sm font-bold ${safe ? "border-gold text-gold" : "border-blue text-goldLight"}`}>{safe ? "READY" : "BLOCKED"}</span>
+        <BadgePop label={safe ? "READY" : "BLOCKED"} data-testid="hero-chip" title={safe ? "" : reasons.join(" · ")}
+          className={`rounded-full border px-3 py-1 text-sm font-bold ${safe ? "border-gold text-gold" : "border-blue text-goldLight"}`} />
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-        <div><dt className="text-blueLight">Cushion to MLL</dt><dd className="font-semibold text-gold" data-testid="hero-cushion">{withMll ? usd(Number(withMll.to_mll)) : "—"}</dd></div>
-        <div><dt className="text-blueLight">DLL left</dt><dd className="font-semibold text-gold" data-testid="hero-dll">{withDll ? usd(Number(withDll.dll_left)) : "—"}</dd></div>
+        <div>
+          <dt className="text-blueLight">Cushion to MLL</dt>
+          <dd className="font-semibold text-gold" data-testid="hero-cushion">{withMll ? <CountUp value={Number(withMll.to_mll)} format={usd} /> : "—"}</dd>
+          {withMll && mllMax > 0 && <ChartStory type="progress" data={[Number(withMll.to_mll), mllMax]} title="MLL room" labels={[`of ${usd(mllMax)} drawdown`]} />}
+        </div>
+        <div>
+          <dt className="text-blueLight">DLL left</dt>
+          <dd className="font-semibold text-gold" data-testid="hero-dll">{withDll ? <CountUp value={Number(withDll.dll_left)} format={usd} /> : "—"}</dd>
+          {withDll && dllMax > 0 && <ChartStory type="progress" data={[Number(withDll.dll_left), dllMax]} title="DLL left" labels={[`of ${usd(dllMax)} daily limit`]} />}
+        </div>
       </dl>
-      {!safe && <p className="mt-2 text-sm text-blueLight">Blocked: {reasons.join(" · ")}</p>}
+      {!safe && (
+        <div className="mt-2 text-sm text-blueLight" data-testid="hero-blocked">
+          <p>Blocked:</p>
+          <ul className="mt-1 space-y-1"><Assemble step={80}>{reasons.map((r) => <li key={r}>{r}</li>)}</Assemble></ul>
+        </div>
+      )}
       <div className="mt-3">{plan ? <ReadyToTrade plan={plan} /> : <p className="text-sm text-blueLight">—</p>}</div>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -158,7 +174,7 @@ export default function Today() {
   const net = d.trades.reduce((s, t) => s + Number(t.pnl ?? 0), 0);
   return (
     <div className="space-y-5">
-      <h1 className="today-h1 text-2xl font-bold text-gold">Today</h1>
+      <TitleLockup wordmark="Today" className="today-lockup" />
       <TodayHero plan={plan.data} net={net} />
       <p className="text-sm">{d.signals.length} signals · {d.signals.filter((s) => s.status === "PASS").length} passed · {d.trades.length} trades · net{" "}
         <b className="text-gold">{net > 0 ? "▲ +" : net < 0 ? "▼ −" : ""}${Math.abs(net).toFixed(2)}</b></p>

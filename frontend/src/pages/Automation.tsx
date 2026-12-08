@@ -1,3 +1,4 @@
+import { TitleLockup } from "../motion";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
@@ -84,7 +85,7 @@ export default function Automation() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gold">Automation</h1>
+      <TitleLockup wordmark="Automation" />
       {err && <p role="alert" className="rounded-lg border border-gold p-3 text-sm text-goldLight">⚠ {err}</p>}
       {s.rules_error && <p role="alert" className="text-goldLight">⚠ {s.rules_error}</p>}
       {s.conservative_mode && <p className="text-sm text-goldLight">Conservative mode: broker can't report positions back — FULL-AUTO is blocked.</p>}
