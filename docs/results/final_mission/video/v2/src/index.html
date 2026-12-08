@@ -1,0 +1,901 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Paytience 3D</title><style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#030817}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:Inter,Arial,sans-serif;color:#93C5FD}
+.mono{font-family:"JetBrains Mono","IBM Plex Mono",monospace}
+#bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 42%,#0d1d42 0%,#081331 45%,#040a1c 78%,#02060f 100%)}
+#sky{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#stage{position:absolute;inset:0;perspective:1200px;perspective-origin:50% 50%}
+#world,.w{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+#world{left:50%;top:50%}
+.set{visibility:hidden}
+#s1{visibility:visible} #s1core{opacity:.45} #lk1 .lk-kick{opacity:.6}
+.pnl{position:absolute;opacity:0}
+#vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(2,6,15,0) 55%,rgba(2,6,15,.55) 100%)}
+#hud{position:absolute;inset:0}
+/* glass (tokens from frontend/src/motion/hyperframes.css; backdrop blur replaced by denser fill for video) */
+.glass{border-radius:24px;border:1px solid rgba(147,197,253,.20);
+  background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,0) 38%),linear-gradient(160deg,rgba(23,36,74,.90),rgba(11,19,42,.86));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -30px 60px rgba(2,6,18,.25)}
+.glass::before{content:"";position:absolute;left:28px;right:28px;top:-1px;height:1px;background:linear-gradient(90deg,rgba(212,175,55,0),#D4AF37,rgba(212,175,55,0))}
+.lit{position:absolute;inset:-1px;border-radius:inherit;border:2px solid rgba(212,175,55,.85);opacity:0;
+  box-shadow:0 0 46px rgba(212,175,55,.30),inset 0 0 34px rgba(212,175,55,.10)}
+.lit.on{opacity:1}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.dot.red{background:#EF4444;box-shadow:0 0 8px rgba(239,68,68,.7)}
+.dot.green{background:#22C55E;box-shadow:0 0 8px rgba(34,197,94,.7)}
+.idx{font-size:22px;letter-spacing:.18em;color:#93C5FD}
+/* lockup */
+.lockup{position:absolute;left:0;width:1920px;text-align:center}
+.lk-back{position:absolute;left:50%;top:50%;width:1500px;height:560px;transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse at center,rgba(3,8,23,.72) 0%,rgba(3,8,23,.35) 45%,rgba(3,8,23,0) 70%);opacity:0}
+.lk-kick{position:relative;color:#93C5FD;letter-spacing:.34em;font-weight:700;line-height:1.5;opacity:0}
+.lk-word{position:relative;color:#F2D27A;font-weight:700;letter-spacing:-.01em;line-height:1.08;margin-top:14px;
+  text-shadow:0 0 50px rgba(212,175,55,.35),0 0 2px rgba(242,210,122,.5)}
+.lk-word .lt{display:inline-block;opacity:0}
+.lk-rule{position:relative;margin:22px auto 0;width:420px;height:3px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(212,175,55,.1),#D4AF37 30%,#F2D27A 50%,#D4AF37 70%,rgba(212,175,55,.1));transform-origin:50% 50%;opacity:0}
+/* hud */
+.hblock{position:absolute;left:160px;width:1600px}
+.hblock.center{text-align:center}
+.hl{text-wrap:balance;color:#F2D27A;font-weight:700;line-height:1.14;letter-spacing:-.01em;text-shadow:0 2px 24px rgba(2,6,18,.8)}
+.body{color:#BFDBFE;font-weight:400;line-height:1.35;text-shadow:0 2px 18px rgba(2,6,18,.9)}
+.small{color:#93C5FD;line-height:1.4;text-shadow:0 2px 14px rgba(2,6,18,.9)}
+.small.gold{color:#D4AF37}
+.kick{color:#93C5FD;letter-spacing:.3em;font-weight:700;margin-bottom:16px;opacity:0}
+.wd{display:inline-block;opacity:0}
+.ph.blk{display:block}
+.foot .small{color:#93C5FD;opacity:.95;line-height:1.38}
+.foot{opacity:0}
+.disc{position:absolute;display:flex;align-items:center;justify-content:center;opacity:0}
+.disc p{color:#BFDBFE;font-weight:400;line-height:1.42;letter-spacing:.01em;text-align:left;text-shadow:0 2px 12px rgba(2,6,18,.9)}
+.glist{position:absolute;width:640px}
+.gi{display:flex;align-items:center;gap:16px;height:58px;color:#93C5FD;opacity:0}
+.gi .gnum{width:30px;color:#93C5FD;font-size:24px}
+.gi .gck{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(147,197,253,.25)}
+.gi .gck svg{opacity:0}
+.gi.on .gname{color:#F2D27A}
+.pips{position:absolute;left:0;width:1920px;display:flex;justify-content:center;gap:18px}
+.pips i{display:block;width:70px;height:10px;border-radius:5px;background:rgba(147,197,253,.18);position:relative;overflow:hidden;opacity:0}
+.pips i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#D4AF37,#F2D27A);opacity:var(--on,0)}
+/* S1/S10 core */
+.core{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,240,200,.95) 0%,rgba(242,210,122,.85) 7%,rgba(212,175,55,.45) 18%,rgba(59,130,246,.26) 38%,rgba(29,58,138,.10) 55%,rgba(8,19,49,0) 70%)}
+.ring{position:absolute;border-radius:50%;border:2px solid rgba(212,175,55,.55);box-shadow:0 0 24px rgba(212,175,55,.25);opacity:0}
+.ring.rb{border-color:rgba(147,197,253,.45);box-shadow:0 0 24px rgba(59,130,246,.25)}
+/* S2 rule cards */
+.rule{display:flex;flex-direction:column;justify-content:flex-end;padding:30px 34px;gap:18px;backface-visibility:hidden}
+.rule-top{position:absolute;left:34px;right:34px;top:28px;display:flex;justify-content:space-between;align-items:center}
+.rule-lab{color:#F2D27A;font-weight:700;line-height:1.1}
+/* S3 nodes */
+.node{padding:30px 36px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.node-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.node-lab{color:#F2D27A;font-weight:700;line-height:1.08}
+.node-sub{color:#93C5FD;font-size:32px}
+.rail{position:absolute;opacity:0;border-radius:3px;background:linear-gradient(90deg,rgba(212,175,55,.15),rgba(212,175,55,.75),rgba(212,175,55,.15));box-shadow:0 0 18px rgba(212,175,55,.35)}
+.rail.v{background:linear-gradient(180deg,rgba(212,175,55,.15),rgba(212,175,55,.75),rgba(212,175,55,.15))}
+.stem{position:absolute;opacity:0;background:rgba(212,175,55,.45)}
+.pulse{position:absolute;border-radius:50%;opacity:0;background:radial-gradient(circle,#FFF4D6 0%,#F2D27A 18%,rgba(212,175,55,.55) 38%,rgba(212,175,55,0) 70%)}
+/* S4 gates */
+.gate{border-radius:34px;border:3px solid rgba(147,197,253,.38);background:linear-gradient(180deg,rgba(59,130,246,.07),rgba(59,130,246,0) 30%,rgba(59,130,246,0) 70%,rgba(59,130,246,.07));
+  box-shadow:0 0 40px rgba(59,130,246,.18),inset 0 0 60px rgba(59,130,246,.10)}
+.gate-lit{position:absolute;inset:-3px;border-radius:34px;border:3px solid #D4AF37;box-shadow:0 0 60px rgba(212,175,55,.45),inset 0 0 60px rgba(212,175,55,.15);opacity:0}
+.plate{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:22px;padding:20px 30px;border-radius:20px}
+
+.pidx{font-size:.62em;letter-spacing:.2em;color:#93C5FD}
+.plab{color:#F2D27A;font-weight:700}
+.pchk{display:flex;opacity:0}
+.plate .dot{opacity:0}
+/* S5 tiles */
+.dashbase{border-radius:40px;border:1px solid rgba(212,175,55,.25);background:linear-gradient(160deg,rgba(13,25,58,.55),rgba(6,12,30,.35));box-shadow:0 0 80px rgba(59,130,246,.12)}
+.tile{padding:26px 30px;display:flex;flex-direction:column;gap:14px}
+.tile-row{display:flex;justify-content:space-between;align-items:flex-start}
+.tile-lab{color:#F2D27A;font-weight:700;line-height:1.14;max-width:360px}
+.tdot{opacity:0}
+.tile-viz{position:absolute;right:28px;bottom:26px}
+.clockface{font-size:30px;color:#93C5FD;letter-spacing:.06em;border:1px solid rgba(147,197,253,.3);border-radius:12px;padding:6px 12px}
+.toggle{width:84px;height:44px;border-radius:22px;border:2px solid rgba(212,175,55,.6);background:rgba(212,175,55,.12)}
+.toggle i{position:absolute;left:4px;top:4px;width:32px;height:32px;border-radius:50%;background:#D4AF37}
+/* S6 phone */
+.phone{background:linear-gradient(160deg,#1d2a4f,#0b1430);border:2px solid rgba(147,197,253,.30);box-shadow:0 40px 90px rgba(1,4,12,.7),inset 0 0 0 1px rgba(255,255,255,.06),0 0 60px rgba(59,130,246,.15)}
+.screen{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 30% 0%,#13285a 0%,#0a1534 55%,#060d22 100%)}
+.notch{position:absolute;left:50%;transform:translateX(-50%);background:#02060f}
+.ph-head{color:#93C5FD;letter-spacing:.22em;font-weight:700}
+.ph-title{color:#F2D27A;font-weight:700;margin-top:6px}
+.ph-row{display:flex;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:1px solid rgba(147,197,253,.35);color:#93C5FD;font-weight:700;letter-spacing:.08em}
+.chipwrap{position:relative;display:inline-block}
+.badge.st{border-color:rgba(212,175,55,.55);color:#F2D27A;background:rgba(212,175,55,.08)}
+.badge.rdy{position:absolute;left:0;top:0;opacity:0}
+.ph-card{border:1px solid rgba(147,197,253,.18);background:linear-gradient(160deg,rgba(23,36,74,.75),rgba(15,24,50,.6))}
+.ph-lab{display:flex;justify-content:space-between;color:#93C5FD}
+.ph-lab b{color:#F2D27A;font-weight:700}
+.ph-lab.dim{opacity:.8}
+.bar{border-radius:99px;background:rgba(34,48,90,.85);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#3B82F6,#D4AF37);transform-origin:left center;transform:scaleX(0)}
+.ph-btns{display:flex}
+.btn{flex:1;text-align:center;border:1px solid rgba(147,197,253,.4);color:#93C5FD;font-weight:700}
+.btn.gold{border-color:rgba(212,175,55,.7);color:#F2D27A;background:rgba(212,175,55,.08)}
+/* S7 */
+.lic{padding:34px 40px}
+.lic-top{display:flex;justify-content:space-between;align-items:center;color:#93C5FD;letter-spacing:.3em;font-size:22px}
+.lic-num{color:#F2D27A;font-size:40px;letter-spacing:.06em;margin-top:56px;white-space:nowrap}
+.lic-line{height:1px;margin-top:40px;background:linear-gradient(90deg,#D4AF37,rgba(212,175,55,.1))}
+.lic-foot{color:#93C5FD;letter-spacing:.3em;font-size:20px;margin-top:20px}
+.device{}
+.dev-screen{position:absolute;left:0;top:0;width:440px;height:270px;border-radius:18px;border:2px solid rgba(147,197,253,.4);background:linear-gradient(160deg,rgba(23,36,74,.9),rgba(9,16,38,.9));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;box-shadow:0 0 50px rgba(59,130,246,.18)}
+.dev-lab{color:#F2D27A;font-weight:700;font-size:36px}
+.dev-base{position:absolute;left:-40px;top:276px;width:520px;height:16px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#24345f,#0f1a38);border:1px solid rgba(147,197,253,.3)}
+.accgrid{display:grid;grid-template-columns:repeat(5,220px);gap:24px}
+.acc{height:170px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:52px;color:#F2D27A}
+.acc .mono{font-weight:700}
+.acc .dot{width:14px;height:14px}
+/* S8 outcome */
+.out{padding:28px 26px;display:flex;flex-direction:column}
+.out-lab{color:#93C5FD;letter-spacing:.14em;font-weight:700}
+.out-num{color:#F2D27A;font-weight:700;line-height:1.05;margin-top:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.out-num small{color:#D4AF37;font-weight:700;margin-left:4px}
+.out-cap{color:#93C5FD;margin-top:8px}
+.out-rule{height:1px;margin:20px 0 18px;background:linear-gradient(90deg,rgba(212,175,55,.6),rgba(212,175,55,.05))}
+.out-sec{color:#BFDBFE;font-weight:700;line-height:1.16}
+.out-sec b{color:#F2D27A;font-weight:700;font-variant-numeric:tabular-nums}
+.nw{white-space:nowrap}
+.out-rate{color:#93C5FD;margin-top:22px;line-height:1.3}
+/* S9 pricing */
+.price{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.pr-num{color:#F2D27A;font-weight:700;line-height:1;letter-spacing:-.02em;text-shadow:0 0 40px rgba(212,175,55,.25)}
+.pr-unit{color:#BFDBFE;font-weight:400;margin-top:14px}
+.pr-sub{color:#93C5FD;margin-top:6px}
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="93" data-width="1920" data-height="1080">
+<div id="bg"></div>
+<canvas id="sky" width="1920" height="1080"></canvas>
+<div id="stage"><div id="world">
+
+<div id="s1" class="set w">
+  <div class="w" style="transform:translate3d(0px,-40px,-500px)">
+    <div id="s1core" class="core" style="width:760px;height:760px;left:-380.0px;top:-380.0px"></div>
+    <div class="w" style="transform:rotateX(72deg)"><div id="s1ringA" class="ring" style="width:980px;height:980px;left:-490.0px;top:-490.0px"></div></div>
+    <div class="w" style="transform:rotateY(64deg)"><div id="s1ringB" class="ring rb" style="width:860px;height:860px;left:-430.0px;top:-430.0px"></div></div>
+  </div>
+</div><div id="s2" class="set w">
+  <div class="w" style="transform:rotateY(0deg) translateZ(-1200px) translateY(60px)">
+    <div id="s2c0" class="pnl glass rule" style="width:580px;height:330px;left:-290.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">01</span><i class="dot red"></i></div>
+      <svg class="ico" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14h52"/><path d="M10 22l12 14 10-8 22 24"/><path d="M48 52h8v-8"/></svg>
+      <div class="rule-lab" style="font-size:50px">Max drawdown</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-32deg) translateZ(-1200px) translateY(60px)">
+    <div id="s2c1" class="pnl glass rule" style="width:580px;height:330px;left:-290.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">02</span><i class="dot red"></i></div>
+      <svg class="ico" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="10" width="48" height="44" rx="6"/><path d="M8 22h48"/><path d="M20 36h24"/><path d="M20 44h14"/></svg>
+      <div class="rule-lab" style="font-size:50px">Daily loss limit</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-64deg) translateZ(-1200px) translateY(60px)">
+    <div id="s2c2" class="pnl glass rule" style="width:580px;height:330px;left:-290.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">03</span><i class="dot red"></i></div>
+      <svg class="ico" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 54V30"/><path d="M24 54V18"/><path d="M38 54V36"/><path d="M52 54V26"/><path d="M6 14h52" stroke-dasharray="4 4"/></svg>
+      <div class="rule-lab" style="font-size:50px">Consistency cap</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-96deg) translateZ(-1200px) translateY(60px)">
+    <div id="s2c3" class="pnl glass rule" style="width:580px;height:330px;left:-290.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">04</span><i class="dot red"></i></div>
+      <svg class="ico" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="12" width="44" height="42" rx="6"/><path d="M10 24h44"/><path d="M22 6v12M42 6v12"/><path d="M24 34l16 12M40 34L24 46"/></svg>
+      <div class="rule-lab" style="font-size:50px">News blackout</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-128deg) translateZ(-1200px) translateY(60px)">
+    <div id="s2c4" class="pnl glass rule" style="width:580px;height:330px;left:-290.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">05</span><i class="dot red"></i></div>
+      <svg class="ico" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h40l-8-8"/><path d="M56 42H16l8 8"/><path d="M14 56L50 8"/></svg>
+      <div class="rule-lab" style="font-size:50px">No hedging</div>
+    </div>
+  </div>
+  <div class="w" style="transform:rotateY(-160deg) translateZ(-1200px) translateY(60px)">
+    <div id="s2c5" class="pnl glass rule" style="width:580px;height:330px;left:-290.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="rule-top"><span class="mono idx">06</span><i class="dot red"></i></div>
+      <svg class="ico" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="18" width="28" height="28" rx="6"/><path d="M32 6v6M32 52v6M6 32h6M52 32h6"/></svg>
+      <div class="rule-lab" style="font-size:50px">One position at a time</div>
+    </div>
+  </div></div><div id="s3" class="set w">
+  <div class="w" style="transform:translate3d(0px,230px,-10px)"><div id="s3rail" class="rail" style="width:2700px;height:6px;left:-1350.0px;top:-3.0px"></div></div>
+  <div class="w" style="transform:translate3d(-1350.0px,197.5px,-12px)"><div class="stem" style="width:4px;height:65.0px;left:-2.0px;top:-32.5px"></div></div><div class="w" style="transform:translate3d(-450.0px,197.5px,-12px)"><div class="stem" style="width:4px;height:65.0px;left:-2.0px;top:-32.5px"></div></div><div class="w" style="transform:translate3d(450.0px,197.5px,-12px)"><div class="stem" style="width:4px;height:65.0px;left:-2.0px;top:-32.5px"></div></div><div class="w" style="transform:translate3d(1350.0px,197.5px,-12px)"><div class="stem" style="width:4px;height:65.0px;left:-2.0px;top:-32.5px"></div></div>
+  <div class="w" style="transform:translate3d(-1350.0px,230px,20px)"><div id="s3pulse" class="pulse" style="width:90px;height:90px;left:-45.0px;top:-45.0px"></div></div>
+  <div class="w" style="transform:translate3d(-1350.0px,0px,0px)">
+    <div id="s3n0" class="pnl glass node" style="width:600px;height:330px;left:-300.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="80" height="80" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 44V28a16 16 0 0132 0v16l6 6H10z"/><path d="M26 56h12"/></svg><span class="mono idx">STEP 01</span></div>
+      <div class="node-lab" style="font-size:50px">TradingView alert</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(-450.0px,0px,0px)">
+    <div id="s3n1" class="pnl glass node" style="width:600px;height:330px;left:-300.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="80" height="80" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="14" width="36" height="36" rx="6"/><path d="M24 4v10M40 4v10M24 50v10M40 50v10M4 24h10M4 40h10M50 24h10M50 40h10"/><path d="M26 32h12"/></svg><span class="mono idx">STEP 02</span></div>
+      <div class="node-lab" style="font-size:50px">Paytience engine</div><div class="node-sub">(owner's server)</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(450.0px,0px,0px)">
+    <div id="s3n2" class="pnl glass node" style="width:600px;height:330px;left:-300.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="80" height="80" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 6v14M42 6v14"/><path d="M14 20h36v10a18 18 0 01-36 0z"/><path d="M32 48v10"/></svg><span class="mono idx">STEP 03</span></div>
+      <div class="node-lab" style="font-size:50px">Your NinjaTrader 8 add‑on</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(1350.0px,0px,0px)">
+    <div id="s3n3" class="pnl glass node" style="width:600px;height:330px;left:-300.0px;top:-165.0px">
+      <div class="lit"></div>
+      <div class="node-row"><svg class="ico" width="80" height="80" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="22" r="10"/><path d="M12 56a20 20 0 0140 0"/></svg><span class="mono idx">STEP 04</span></div>
+      <div class="node-lab" style="font-size:50px">Your own account</div>
+    </div>
+  </div></div><div id="s4" class="set w">
+  <div class="w" style="transform:translate3d(0px,40px,0px)">
+    <div id="s4g0" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 1</span><span class="plab">Window</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,40px,-1400px)">
+    <div id="s4g1" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 2</span><span class="plab">News</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,40px,-2800px)">
+    <div id="s4g2" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 3</span><span class="plab">Bias</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,40px,-4200px)">
+    <div id="s4g3" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 4</span><span class="plab">Model</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,40px,-5600px)">
+    <div id="s4g4" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 5</span><span class="plab">Structure</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,40px,-7000px)">
+    <div id="s4g5" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 6</span><span class="plab">Confirmation</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,40px,-8400px)">
+    <div id="s4g6" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 7</span><span class="plab">Trade plan R:R 1.75–3</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0px,40px,-9800px)">
+    <div id="s4g7" class="pnl gate" style="width:1080px;height:700px;left:-540.0px;top:-350.0px">
+      <div class="gate-lit"></div>
+      <div class="plate glass" style="font-size:40px"><span class="mono pidx">GATE 8</span><span class="plab">Risk + consistency + hedge lock</span>
+        <span class="pchk"><svg class="ico" width="44" height="44" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><i class="dot green"></i></div>
+    </div>
+  </div></div><div id="s5" class="set w">
+  <div class="w" style="transform:translate3d(0px,70px,-40px)"><div id="s5base" class="pnl dashbase" style="width:1760px;height:700px;left:-880.0px;top:-350.0px"></div></div>
+  
+  <div class="w" style="transform:translate3d(-560.0px,-85.0px,0px)">
+    <div id="s5t0" class="pnl glass tile" style="width:520px;height:270px;left:-260.0px;top:-135.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6l22 8v16c0 14-10 24-22 28C20 54 10 44 10 30V14z"/><path d="M22 32l7 7 13-14"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:34px">Stop order verified at the broker</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0.0px,-85.0px,0px)">
+    <div id="s5t1" class="pnl glass tile" style="width:520px;height:270px;left:-260.0px;top:-135.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M52 24A22 22 0 0014 20"/><path d="M12 40a22 22 0 0038 4"/><path d="M14 8v12h12"/><path d="M50 56V44H38"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:34px">Broker positions re-checked every 30 s</div><svg class="tile-viz" width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="30" stroke="rgba(147,197,253,.2)" stroke-width="5" fill="none"/><circle id="s5ring" cx="37" cy="37" r="30" stroke="#D4AF37" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" transform="rotate(-90 37 37)"/></svg>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(560.0px,-85.0px,0px)">
+    <div id="s5t2" class="pnl glass tile" style="width:520px;height:270px;left:-260.0px;top:-135.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6v24"/><path d="M18 14a22 22 0 1028 0"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:34px">Kill switch</div><div class="tile-viz toggle"><i id="s5knob"></i></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(-560.0px,225.0px,0px)">
+    <div id="s5t3" class="pnl glass tile" style="width:520px;height:270px;left:-260.0px;top:-135.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="24"/><path d="M32 18v14l10 6"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:34px">Flatten at 16:44 ET</div><div class="tile-viz mono clockface">16:44 ET</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(0.0px,225.0px,0px)">
+    <div id="s5t4" class="pnl glass tile" style="width:520px;height:270px;left:-260.0px;top:-135.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="12" width="44" height="42" rx="6"/><path d="M10 24h44"/><path d="M22 6v12M42 6v12"/><path d="M24 34l16 12M40 34L24 46"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:34px">News flat</div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(560.0px,225.0px,0px)">
+    <div id="s5t5" class="pnl glass tile" style="width:520px;height:270px;left:-260.0px;top:-135.0px">
+      <div class="lit"></div>
+      <div class="tile-row"><svg class="ico" width="60" height="60" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 44a22 22 0 0144 0"/><path d="M32 44l12-14"/><path d="M8 52h48"/></svg><i class="dot green tdot"></i></div>
+      <div class="tile-lab" style="font-size:34px">Daily loss limit</div>
+    </div>
+  </div></div>
+<div id="s6" class="set w">
+  <div class="w" style="transform:translate3d(0px,0px,0px)">
+    <div id="s6phone" class="pnl phone" style="width:470px;height:820px;left:-235.0px;top:-410.0px;border-radius:70.0px;padding:19.7px">
+      <div class="screen" style="border-radius:54.7px;padding:78.7px 30.6px 30.6px">
+        <div class="notch" style="width:131.2px;height:32.8px;top:19.7px;border-radius:17.5px"></div>
+        <div class="ph-head" style="font-size:20.8px">PAYTIENCE · TODAY</div>
+        <div class="ph-row" style="margin-top:28.4px;gap:13.1px">
+          <span class="badge" style="font-size:23.0px;padding:8.7px 17.5px">PAPER</span>
+          <span class="chipwrap" style="font-size:23.0px">
+            <span id="s6blk" class="badge st" style="padding:8.7px 17.5px"><i class="dot red" style="width:10.9px;height:10.9px"></i>BLOCKED</span>
+            <span id="s6rdy" class="badge st rdy" style="padding:8.7px 17.5px"><i class="dot green" style="width:10.9px;height:10.9px"></i>READY</span>
+          </span>
+        </div>
+        <div class="ph-card" style="margin-top:32.8px;padding:26.2px;border-radius:24.0px">
+          <div class="ph-lab" style="font-size:26.2px"><span>Cushion</span><b>—</b></div>
+          <div class="bar" style="height:15.3px;margin-top:15.3px"><i id="s6bar1"></i></div>
+          <div class="ph-lab" style="font-size:26.2px;margin-top:32.8px"><span>Daily loss limit</span><b>—</b></div>
+          <div class="bar" style="height:15.3px;margin-top:15.3px"><i id="s6bar2"></i></div>
+          <div class="ph-lab dim" style="font-size:23.0px;margin-top:15.3px"><span>Limit</span><b>DLL $600</b></div>
+        </div>
+        <div class="ph-btns" style="margin-top:32.8px;gap:15.3px">
+          <span class="btn gold" style="font-size:24.0px;padding:21.9px 0;border-radius:19.7px">Kill switch</span>
+          <span class="btn" style="font-size:24.0px;padding:21.9px 0;border-radius:19.7px">Flatten</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="s7" class="set w">
+  <div class="w" style="transform:translate3d(330px,-180px,-500px)"><div id="s7acc" class="pnl accgrid" style="width:1196px;height:364px;left:-598.0px;top:-182.0px"><div class="acc glass"><span class="mono">01</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">02</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">03</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">04</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">05</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">06</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">07</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">08</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">09</span><i class="dot green"></i></div><div class="acc glass"><span class="mono">10</span><i class="dot green"></i></div></div></div>
+  <div class="w" style="transform:translate3d(330px,230px,0px)"><div id="s7dev" class="pnl device" style="width:440px;height:300px;left:-220.0px;top:-150.0px">
+     <div class="dev-screen"><svg class="ico" width="70" height="70" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="32" r="12"/><path d="M32 32h26M48 32v10M56 32v8"/></svg><div class="dev-lab">One device</div></div><div class="dev-base"></div></div></div>
+  <div class="w" style="transform:translate3d(-450px,80px,300px)"><div id="s7card" class="pnl glass lic" style="width:560px;height:330px;left:-280.0px;top:-165.0px">
+     <div class="lic-top"><span class="mono">LICENSE</span><svg class="ico" width="48" height="48" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="32" r="12"/><path d="M32 32h26M48 32v10M56 32v8"/></svg></div>
+     <div class="lic-num mono">PT-••••-••••-••••</div>
+     <div class="lic-line"></div><div class="lic-foot mono">PAYTIENCE</div></div></div>
+</div><div id="s8" class="set w">
+  <div class="w" style="transform:translate3d(-642.0px,30px,0px)">
+    <div id="s8c0" class="pnl glass out" style="width:404px;height:470px;left:-202.0px;top:-235.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:34px">25K</div>
+      <div class="out-num" style="font-size:60px">$<span id="s8n0" class="cnt" data-v="485">0</span><small style="font-size:30px">/week</small></div>
+      <div class="out-cap" style="font-size:24px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:37px">Counting accounts never paid: <b class="nw">$<span id="s8m0" class="cnt" data-v="302">0</span></b></div>
+      <div class="out-rate" style="font-size:25px"><span class="nw">Ever paid 62% ·</span> <span class="nw">busted in year 1 51%</span></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(-214.0px,30px,0px)">
+    <div id="s8c1" class="pnl glass out" style="width:404px;height:470px;left:-202.0px;top:-235.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:34px">50K</div>
+      <div class="out-num" style="font-size:60px">$<span id="s8n1" class="cnt" data-v="967">0</span><small style="font-size:30px">/week</small></div>
+      <div class="out-cap" style="font-size:24px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:37px">Counting accounts never paid: <b class="nw">$<span id="s8m1" class="cnt" data-v="681">0</span></b></div>
+      <div class="out-rate" style="font-size:25px"><span class="nw">Ever paid 70% ·</span> <span class="nw">busted in year 1 44%</span></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(214.0px,30px,0px)">
+    <div id="s8c2" class="pnl glass out" style="width:404px;height:470px;left:-202.0px;top:-235.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:34px">100K</div>
+      <div class="out-num" style="font-size:60px">$<span id="s8n2" class="cnt" data-v="1212">0</span><small style="font-size:30px">/week</small></div>
+      <div class="out-cap" style="font-size:24px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:37px">Counting accounts never paid: <b class="nw">$<span id="s8m2" class="cnt" data-v="907">0</span></b></div>
+      <div class="out-rate" style="font-size:25px"><span class="nw">Ever paid 75% ·</span> <span class="nw">busted in year 1 31%</span></div>
+    </div>
+  </div>
+  <div class="w" style="transform:translate3d(642.0px,30px,0px)">
+    <div id="s8c3" class="pnl glass out" style="width:404px;height:470px;left:-202.0px;top:-235.0px">
+      <div class="lit"></div>
+      <div class="out-lab mono" style="font-size:34px">150K</div>
+      <div class="out-num" style="font-size:60px">$<span id="s8n3" class="cnt" data-v="1614">0</span><small style="font-size:30px">/week</small></div>
+      <div class="out-cap" style="font-size:24px">if all 10 accounts get paid</div>
+      <div class="out-rule"></div>
+      <div class="out-sec" style="font-size:37px">Counting accounts never paid: <b class="nw">$<span id="s8m3" class="cnt" data-v="1117">0</span></b></div>
+      <div class="out-rate" style="font-size:25px"><span class="nw">Ever paid 69% ·</span> <span class="nw">busted in year 1 3%</span></div>
+    </div>
+  </div></div>
+<div id="s9" class="set w">
+  <div class="w" style="transform:translate3d(-380px,40px,0px)"><div id="s9a" class="pnl glass price" style="width:660px;height:400px;left:-330.0px;top:-200.0px">
+    <div class="lit on"></div><div class="pr-num" style="font-size:112px">$150</div><div class="pr-unit" style="font-size:44px">/ month</div></div></div>
+  <div class="w" style="transform:translate3d(380px,40px,0px)"><div id="s9b" class="pnl glass price" style="width:660px;height:400px;left:-330.0px;top:-200.0px">
+    <div class="lit on"></div><div class="pr-num" style="font-size:112px">$10,000</div><div class="pr-unit" style="font-size:44px">one time</div>
+    <div class="pr-sub" style="font-size:34px">(lifetime license)</div></div></div>
+</div>
+<div id="s10" class="set w">
+  <div class="w" style="transform:translate3d(0px,-40px,-900px)"><div id="s10core" class="core" style="width:900px;height:900px;left:-450.0px;top:-450.0px"></div>
+    <div class="w" style="transform:rotateX(74deg)"><div id="s10ring" class="ring" style="width:1200px;height:1200px;left:-600.0px;top:-600.0px"></div></div></div>
+</div>
+</div></div>
+<div id="vign"></div>
+<div id="hud">
+
+<div id="lk1" class="lockup" style="top:360px">
+  <div class="lk-back"></div>
+  <div class="lk-kick mono" style="font-size:26px">AUTOMATED PROP-FIRM TRADING</div>
+  <div class="lk-word" style="font-size:200px"><span class="lt">P</span><span class="lt">a</span><span class="lt">y</span><span class="lt">t</span><span class="lt">i</span><span class="lt">e</span><span class="lt">n</span><span class="lt">c</span><span class="lt">e</span></div>
+  <div class="lk-rule"></div>
+</div>
+<div id="h2" class="hblock center" style="top:120px"><div class="hl" style="font-size:64px"><span class="wd">Prop-firm</span> <span class="wd">rules</span> <span class="wd">are</span> <span class="wd">easy</span> <span class="wd">to</span> <span class="wd">break</span> <span class="wd">by</span> <span class="wd">hand.</span></div></div>
+<div id="h3" class="hblock center" style="top:120px"><div class="kick mono" style="font-size:28px">HOW IT WORKS</div></div>
+<div id="h3s" class="hblock center" style="top:900px"><div class="small" style="font-size:30px"><span class="wd">You</span> <span class="wd">connect</span> <span class="wd">only</span> <span class="wd">accounts</span> <span class="wd">you</span> <span class="wd">own.</span></div></div>
+<div id="h4" class="hblock" style="top:110px;left:150px;width:700px;text-align:left"><div class="hl" style="font-size:60px;line-height:1.1"><span class="wd">Eight</span> <span class="wd">gates</span> <span class="wd">before</span> <span class="wd">every</span> <span class="wd">order.</span></div></div>
+<div id="h4list" class="glist" style="left:150px;top:330px;font-size:30px"><div class="gi" id="h4i0"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">1</span><span class="gname">Window</span></div><div class="gi" id="h4i1"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">2</span><span class="gname">News</span></div><div class="gi" id="h4i2"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">3</span><span class="gname">Bias</span></div><div class="gi" id="h4i3"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">4</span><span class="gname">Model</span></div><div class="gi" id="h4i4"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">5</span><span class="gname">Structure</span></div><div class="gi" id="h4i5"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">6</span><span class="gname">Confirmation</span></div><div class="gi" id="h4i6"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">7</span><span class="gname">Trade plan R:R 1.75–3</span></div><div class="gi" id="h4i7"><span class="gck"><svg class="ico" width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#F2D27A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34l12 12 24-26"/></svg></span><span class="gnum mono">8</span><span class="gname">Risk + consistency + hedge lock</span></div></div>
+<div id="h5" class="hblock center" style="top:96px"><div class="hl" style="font-size:60px"><span class="wd">Protection</span> <span class="wd">while</span> <span class="wd">a</span> <span class="wd">trade</span> <span class="wd">is</span> <span class="wd">live.</span></div></div>
+<div id="h6" class="hblock" style="top:330px;left:150px;width:760px;text-align:left">
+  <div class="kick mono" style="font-size:24px">YOU STAY IN CONTROL</div>
+  <div class="hl" id="h6a" style="font-size:72px"><span class="wd">Paper</span> <span class="wd">mode</span> <span class="wd">first.</span></div>
+  <div class="body" id="h6b" style="font-size:42px;margin-top:28px"><span class="wd">Live</span> <span class="wd">needs</span> <span class="wd">a</span> <span class="wd">readiness</span> <span class="wd">checklist</span> <span class="wd">and</span> <span class="wd">a</span> <span class="wd">typed</span> <span class="wd">confirmation.</span></div></div>
+<div id="h7" class="hblock center" style="top:108px"><div class="kick mono" style="font-size:24px">YOUR LICENSE</div>
+  <div class="hl" style="font-size:58px"><span class="ph blk" id="h7a"><span class="wd">Sign</span> <span class="wd">in</span> <span class="wd">with</span> <span class="wd">your</span> <span class="wd">license</span> <span class="wd">number.</span></span><span class="ph" id="h7b"><span class="wd">One</span> <span class="wd">device.</span></span> <span class="ph" id="h7c"><span class="wd">Up</span> <span class="wd">to</span> <span class="wd">10</span> <span class="wd">accounts.</span></span></div></div>
+<div id="h8" class="hblock center" style="top:92px"><div class="hl" style="font-size:56px"><span class="wd">Average</span> <span class="wd">week</span> <span class="wd">with</span> <span class="wd">10</span> <span class="wd">accounts</span> <span class="wd">(simulated)</span></div></div>
+<div id="h8f" class="hblock center foot" style="top:902px;width:1640px;left:140px"><div class="small" style="font-size:24px">Simulated: one license, 10 accounts = 5 funded + 5 live (the household maximum), each plan's own fast-pass sizes, payout requested at the close of each eligible session, first year, 1,003 start dates, net of the 10% split, eval fees not subtracted, live-account rules unverified.</div></div>
+<div id="h8d" class="disc" style="left:150px;width:1620px;top:0;height:1080px;font-size:36px"><p>HYPOTHETICAL OR SIMULATED PERFORMANCE RESULTS HAVE CERTAIN LIMITATIONS. UNLIKE AN ACTUAL PERFORMANCE RECORD, SIMULATED RESULTS DO NOT REPRESENT ACTUAL TRADING. ALSO, SINCE THE TRADES HAVE NOT BEEN EXECUTED, THE RESULTS MAY HAVE UNDER-OR-OVER COMPENSATED FOR THE IMPACT, IF ANY, OF CERTAIN MARKET FACTORS, SUCH AS LACK OF LIQUIDITY. SIMULATED TRADING PROGRAMS IN GENERAL ARE ALSO SUBJECT TO THE FACT THAT THEY ARE DESIGNED WITH THE BENEFIT OF HINDSIGHT. NO REPRESENTATION IS BEING MADE THAT ANY ACCOUNT WILL OR IS LIKELY TO ACHIEVE PROFIT OR LOSSES SIMILAR TO THOSE SHOWN.</p></div>
+<div id="h9" class="hblock center" style="top:150px"><div class="kick mono" style="font-size:26px">PRICING</div></div>
+
+<div id="lk10" class="lockup" style="top:300px">
+  <div class="lk-back"></div>
+  <div class="lk-kick mono" style="font-size:26px">AUTOMATED PROP-FIRM TRADING</div>
+  <div class="lk-word" style="font-size:200px"><span class="lt">P</span><span class="lt">a</span><span class="lt">y</span><span class="lt">t</span><span class="lt">i</span><span class="lt">e</span><span class="lt">n</span><span class="lt">c</span><span class="lt">e</span></div>
+  <div class="lk-rule"></div>
+</div>
+<div id="h10" class="hblock center" style="top:700px">
+  <div class="body" style="font-size:36px"><span class="wd">Trading</span> <span class="wd">futures</span> <span class="wd">involves</span> <span class="wd">substantial</span> <span class="wd">risk</span> <span class="wd">of</span> <span class="wd">loss.</span> <span class="wd">Software,</span> <span class="wd">not</span> <span class="wd">advice.</span></div>
+  <div class="small gold" style="font-size:28px;margin-top:22px"><span class="wd">Not</span> <span class="wd">affiliated</span> <span class="wd">with</span> <span class="wd">Lucid</span> <span class="wd">Trading,</span> <span class="wd">NinjaTrader</span> <span class="wd">or</span> <span class="wd">TradingView.</span></div></div>
+</div>
+</div>
+<script src="assets/gsap.min.js"></script>
+<script>window.LAY={"V": false, "W": 1920, "H": 1080, "P": 1200, "L": {"hudHead": 64, "hudBody": 40, "hudSmall": 28, "kick": 24, "s2": {"R": 1200, "step": 32, "y": 60, "cw": 580, "ch": 330, "yaw0": -40, "yaw1": 144, "lab": 50}, "s3": {"gap": 900, "nw": 600, "nh": 330, "rail": 230, "dist": 300, "yaw": -22, "lab": 50}, "s4": {"sp": 1400, "fw": 1080, "fh": 700, "fx": 250, "fy": 40, "stop": 1150, "plate": 40}, "s5": {"cols": 3, "tw": 520, "th": 270, "gx": 40, "gy": 40, "y": 70, "d0": 1300, "d1": 230, "t": 34}, "s6": {"pw": 470, "ph": 820, "ox": 420, "oy": 10, "dist": 110}, "s7": {}, "s8": {"cw": 404, "chh": 470, "gap": 24, "y": 30, "num": 60, "unit": 30, "sec": 37, "rate": 25, "lab": 34, "cap": 24}, "s9": {"cw": 660, "chh": 400, "x": 380, "y": 40, "num": 112, "unit": 44}}, "n8": [485, 967, 1212, 1614], "m8": [302, 681, 907, 1117]};</script>
+<script>/* Paytience 3D v2 timeline. One paused GSAP timeline for the DOM (registered), one paused camera timeline (CAM, SKY,
+   FLOOR) that is seeked from hf-seek and drives the CSS world transform + the canvas sky. Pure function of time. */
+(function () {
+  const LAYO = window.LAY, V = LAYO.V, W = LAYO.W, H = LAYO.H, P = LAYO.P, L = LAYO.L;
+  window.__timelines = window.__timelines || {};
+
+  // ------------------------------------------------------------ seeded PRNG (mulberry32)
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rnd = mulberry32(20261208);
+
+  // ------------------------------------------------------------ camera state
+  const CAM = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 3, dist: 4200, ox: 0, oy: 0, syo: 0, spo: 0 };
+  const SKY = { a: 1 }, FLOOR = { a: 0 }, GLOW = { a: 1 };
+  const camTL = gsap.timeline({ paused: true });
+  const cur = Object.assign({}, CAM);
+  function cam(t, d, to, ease) {
+    const from = {}; for (const k in to) from[k] = cur[k];
+    Object.assign(cur, to);
+    camTL.fromTo(CAM, from, Object.assign({}, to, { duration: d, ease: ease || "power2.inOut", immediateRender: false }), t);
+  }
+  function cut(t, to) {
+    const s = Object.assign({}, to);
+    if ("yaw" in to) { cur.syo += cur.yaw - to.yaw; s.syo = cur.syo; }
+    if ("pitch" in to) { cur.spo += cur.pitch - to.pitch; s.spo = cur.spo; }
+    Object.assign(cur, s);
+    camTL.set(CAM, s, t);
+  }
+  const vals = { SKY: { a: 1 }, FLOOR: { a: 0 } };
+  function amb(name, obj, t, d, a, ease) {
+    camTL.fromTo(obj, { a: vals[name].a }, { a: a, duration: d, ease: ease || "sine.inOut", immediateRender: false }, t);
+    vals[name].a = a;
+  }
+
+  // ------------------------------------------------------------ sky dolly D(t): integral of a smooth speed profile
+  const knots = [[0, 3600], [1.0, 3000], [3.4, 520], [4.6, 170], [6.1, 200], [6.6, 4200], [7.15, 2600], [7.9, 170],
+    [14.2, 170], [14.75, 1700], [15.3, 1400], [16.1, 150], [28.0, 150], [28.6, 3400], [29.3, 2600], [30.0, 300],
+    [38.4, 300], [39.1, 2000], [39.8, 1400], [40.8, 120], [50.3, 120], [50.8, 1100], [51.4, 900], [52.0, 110],
+    [58.3, 110], [58.8, 950], [59.4, 800], [60.0, 100], [64.3, 100], [64.8, 1150], [65.4, 900], [66.0, 90],
+    [73.4, 90], [73.9, 900], [74.4, 40], [81.1, 40], [81.5, 1300], [82.2, 1000], [82.9, 90], [86.4, 90],
+    [86.9, 1300], [87.6, 900], [88.6, 70], [93.5, 60]];
+  function speed(t) {
+    if (t <= knots[0][0]) return knots[0][1];
+    for (let i = 1; i < knots.length; i++) {
+      if (t <= knots[i][0]) { const a = knots[i - 1], b = knots[i], u = (t - a[0]) / (b[0] - a[0]);
+        const s = (1 - Math.cos(Math.PI * u)) / 2; return a[1] + (b[1] - a[1]) * s; }
+    }
+    return knots[knots.length - 1][1];
+  }
+  const DT = 1 / 240, DTAB = [0];
+  for (let i = 1; i <= 94 * 240; i++) { const t = (i - .5) * DT; DTAB.push(DTAB[i - 1] + speed(t) * DT); }
+  function Dof(t) { const f = Math.max(0, t) / DT, i = Math.min(DTAB.length - 2, Math.floor(f)), u = f - i;
+    return DTAB[i] + (DTAB[i + 1] - DTAB[i]) * u; }
+
+  // ------------------------------------------------------------ canvas sky
+  const cv = document.getElementById("sky"), ctx = cv.getContext("2d");
+  const LS = 9000, NS = V ? 520 : 560;
+  const stars = [];
+  for (let i = 0; i < NS; i++) {
+    const gold = rnd() < .7;
+    stars.push({ x: (rnd() * 2 - 1) * (V ? 2300 : 3300), y: (rnd() * 2 - 1) * (V ? 3300 : 2300), z: -rnd() * LS,
+      r: 1.1 + Math.pow(rnd(), 3) * 4.6, a: .45 + .55 * rnd(), g: gold });
+  }
+  function sprite(rgb) {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,248,230,1)"); gr.addColorStop(.18, `rgba(${rgb},.95)`);
+    gr.addColorStop(.45, `rgba(${rgb},.28)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+  }
+  const SPG = sprite("242,210,122"), SPB = sprite("147,197,253");
+  const glows = [[-.55, -.25, -1, 1000, "59,130,246", .16], [.62, -.1, -1, 900, "212,175,55", .10],
+    [.1, .35, -1, 1200, "29,58,138", .22], [-1, .1, .3, 1000, "212,175,55", .08], [1, -.2, .4, 1100, "59,130,246", .13],
+    [.2, -.3, 1, 1100, "59,130,246", .12], [-.4, .2, 1, 900, "212,175,55", .08]];
+  let R = null;
+  function rot(x, y, z) {
+    const r = R; let t;
+    t = x * r.cy + z * r.sy; z = -x * r.sy + z * r.cy; x = t;          // rotateY
+    t = y * r.cx - z * r.sx; z = y * r.sx + z * r.cx; y = t;           // rotateX
+    t = x * r.cz - y * r.sz; y = x * r.sz + y * r.cz; x = t;           // rotateZ
+    return [x, y, z];
+  }
+  function drawSky(t) {
+    const yaw = (CAM.yaw + CAM.syo) * Math.PI / 180, pit = (CAM.pitch + CAM.spo) * Math.PI / 180, rol = CAM.roll * Math.PI / 180;
+    R = { cy: Math.cos(yaw), sy: Math.sin(yaw), cx: Math.cos(pit), sx: Math.sin(pit), cz: Math.cos(rol), sz: Math.sin(rol) };
+    const cxs = W / 2 + CAM.ox, cys = H / 2 + CAM.oy;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+    // far glows (parallax at infinity)
+    ctx.globalCompositeOperation = "lighter";
+    for (const g of glows) {
+      const p = rot(g[0] * 30000, g[1] * 30000, g[2] * 30000), d = -p[2]; if (d <= 0) continue;
+      const sx = cxs + p[0] * P / d, sy = cys + p[1] * P / d, rr = g[3];
+      if (sx < -rr || sx > W + rr || sy < -rr || sy > H + rr) continue;
+      const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
+      gr.addColorStop(0, `rgba(${g[4]},${g[5] * GLOW.a})`); gr.addColorStop(1, `rgba(${g[4]},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // floor grid (eye-relative plane, y = FY below the eye), fogged
+    const fa = FLOOR.a * SKY.a;
+    if (fa > .003) {
+      const FY = 640, cell = 260, D = Dof(t), DMAX = 9000, xs = CAM.x * .5;
+      const fog = d => Math.pow(Math.max(0, 1 - d / DMAX), 1.7) * Math.min(1, d / 260);
+      ctx.lineCap = "round";
+      const seg = (a, b, alpha, w) => {
+        const NZ = -30;
+        if (a[2] > NZ && b[2] > NZ) return;
+        if (a[2] > NZ || b[2] > NZ) { const u = (NZ - a[2]) / (b[2] - a[2]); const c = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, NZ];
+          if (a[2] > NZ) a = c; else b = c; }
+        const ax = cxs + a[0] * P / -a[2], ay = cys + a[1] * P / -a[2], bx = cxs + b[0] * P / -b[2], by = cys + b[1] * P / -b[2];
+        if ((ax < -50 && bx < -50) || (ax > W + 50 && bx > W + 50) || (ay < -50 && by < -50) || (ay > H + 50 && by > H + 50)) return;
+        ctx.strokeStyle = `rgba(212,175,55,${alpha})`; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      };
+      const NL = 24, NSEG = 26;
+      const dk = []; for (let k = 0; k <= NSEG; k++) dk.push(40 * Math.pow(DMAX / 40, k / NSEG));
+      const xoff = ((xs % cell) + cell) % cell;
+      for (let i = -NL; i <= NL; i++) {
+        const x = i * cell - xoff; let prev = rot(x, FY, -dk[0]);
+        for (let k = 1; k <= NSEG; k++) {
+          const p = rot(x, FY, -dk[k]), dm = (dk[k] + dk[k - 1]) / 2;
+          seg(prev, p, .34 * fa * fog(dm), Math.max(1, Math.min(2.6, 520 / dm))); prev = p;
+        }
+      }
+      const zoff = ((D % cell) + cell) % cell;
+      for (let j = 0; j < DMAX / cell; j++) {
+        const d = j * cell + (cell - zoff); if (d < 40) continue;
+        const al = .34 * fa * fog(d), w = Math.max(1, Math.min(2.6, 520 / d)); if (al < .004) continue;
+        let prev = rot(-NL * cell, FY, -d);
+        for (let k = 1; k <= 48; k++) { const p = rot(-NL * cell + k * (2 * NL * cell / 48), FY, -d); seg(prev, p, al, w); prev = p; }
+      }
+      // horizon haze
+      const hz = rot(0, 0, -100000);
+      if (hz[2] < 0) {
+        const hy = cys + hz[1] * P / -hz[2];
+        if (hy > -300 && hy < H + 300) {
+          ctx.save(); ctx.translate(cxs, hy); ctx.rotate(rol);
+          const gr = ctx.createLinearGradient(0, -160, 0, 160);
+          gr.addColorStop(0, "rgba(59,130,246,0)"); gr.addColorStop(.5, `rgba(59,130,246,${.10 * fa / .6})`); gr.addColorStop(1, "rgba(59,130,246,0)");
+          ctx.fillStyle = gr; ctx.fillRect(-W * 1.5, -160, W * 3, 320); ctx.restore();
+        }
+      }
+    }
+    // stars (streak along their own motion when the dolly is fast)
+    const D = Dof(t), v = speed(t), dl = v / 30 * 1.1;
+    const sx0 = CAM.x * .22, sy0 = CAM.y * .22;
+    for (const s of stars) {
+      const z = ((s.z + D) % LS + LS) % LS - LS;
+      const d0 = -z; if (d0 < 60) continue;
+      const p = rot(s.x - sx0, s.y - sy0, z), d = -p[2]; if (d < 50) continue;
+      const k = P / d, X = cxs + p[0] * k, Y = cys + p[1] * k;
+      if (X < -60 || X > W + 60 || Y < -60 || Y > H + 60) continue;
+      let al = s.a * SKY.a * Math.min(1, (LS - d0) / 1800) * Math.min(1, (d0 - 60) / 400);
+      if (al <= .01) continue;
+      const rs = Math.min(18, s.r * k);
+      const q = rot(s.x - sx0, s.y - sy0, z - dl), dq = -q[2];
+      if (dq > 50 && dl > 2) {
+        const Xq = cxs + q[0] * P / dq, Yq = cys + q[1] * P / dq, len = Math.hypot(X - Xq, Y - Yq);
+        if (len > 2.5) {
+          ctx.globalAlpha = al * .8; ctx.strokeStyle = s.g ? "#F2D27A" : "#93C5FD"; ctx.lineWidth = Math.max(.8, rs * .7);
+          ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(Xq, Yq); ctx.lineTo(X, Y); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = al; const sz = Math.max(2.2, rs * 4);
+      ctx.drawImage(s.g ? SPG : SPB, X - sz / 2, Y - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const world = document.getElementById("world"), stage = document.getElementById("stage");
+  function applyCam(t) {
+    world.style.transform = `translateZ(${-CAM.dist}px) rotateZ(${CAM.roll}deg) rotateX(${CAM.pitch}deg) rotateY(${CAM.yaw}deg) translate3d(${-CAM.x}px,${-CAM.y}px,${-CAM.z}px)`;
+    stage.style.transform = `translate(${CAM.ox}px,${CAM.oy}px)`;
+    drawSky(t);
+  }
+  function renderAt(t) { camTL.seek(t, true); applyCam(t); }
+
+  // ------------------------------------------------------------ DOM timeline helpers
+  const tl = gsap.timeline({ paused: true });
+  function fi(sel, t, d, from, to, ease) {
+    tl.fromTo(sel, from, Object.assign({ duration: d, ease: ease || "power3.out", immediateRender: false }, to), t);
+  }
+  function vis(sel, a, b) { tl.set(sel, { visibility: "visible" }, a); if (b != null) tl.set(sel, { visibility: "hidden" }, b); }
+  function wIn(sel, t, st) { fi(sel + " .wd", t, .28, { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", stagger: st || .07 }, "power2.out"); }
+  function wOut(sel, t) { fi(sel + " .wd", t, .24, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", stagger: .015 }, "power2.in"); }
+  function fadeIn(sel, t, d, st) { fi(sel, t, d || .7, { opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "blur(0px)", stagger: st || 0 }, "power2.out"); }
+  function fadeOut(sel, t, d) { fi(sel, t, d || .4, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(14px)" }, "power2.in"); }
+  function invEase(name, q) { const e = gsap.parseEase(name); let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (e(m) < q) lo = m; else hi = m; } return (lo + hi) / 2; }
+  const fmt = n => Math.round(n).toLocaleString("en-US");
+
+  // ============================================================ S1 cold open 0-7
+  vis("#s1", 0, 7.1);
+  cam(0, 3.8, { dist: 0, roll: 0 }, "power3.out");
+  cam(0, 6.2, { yaw: 5 }, "sine.inOut");
+  cam(3.8, 2.4, { dist: -160 }, "sine.inOut");
+  cam(6.2, .8, { dist: -1150 }, "power3.in");
+  amb("FLOOR", FLOOR, 2.2, 2.4, .6);
+  fi("#s1core", 0, 1.4, { opacity: .45, scale: .55 }, { opacity: 1, scale: 1 }, "power2.out");
+  fi("#s1core", 3.0, 1.2, { opacity: 1 }, { opacity: .5 }, "sine.inOut");
+  fi("#s1core", 6.2, .7, { opacity: .5, scale: 1 }, { opacity: 1, scale: 2.3 }, "power3.in");
+  fi("#s1core", 6.88, .2, { opacity: 1 }, { opacity: 0 }, "power1.in");
+  fi("#s1ringA,#s1ringB", .5, 1.2, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  fi("#s1ringA,#s1ringB", 6.3, .4, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  tl.fromTo("#s1ringA", { rotation: 0 }, { rotation: 140, duration: 7, ease: "none", immediateRender: false }, 0);
+  tl.fromTo("#s1ringB", { rotation: 0 }, { rotation: -110, duration: 7, ease: "none", immediateRender: false }, 0);
+  fi("#lk1 .lk-kick", 0, 1.2, { opacity: .6, letterSpacing: "0.62em" }, { opacity: 1, letterSpacing: "0.34em" }, "expo.out");
+  fi("#lk1 .lk-back", 2.2, 1.0, { opacity: 0 }, { opacity: 1 }, "sine.inOut");
+  fi("#lk1 .lt", 2.6, .6, { opacity: 0, filter: "blur(12px)", y: 26 }, { opacity: 1, filter: "blur(0px)", y: 0, stagger: .08 }, "expo.out");
+  fi("#lk1 .lk-rule", 4.2, .7, { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1 }, "power2.out");
+  fi("#lk1", 6.2, .5, { opacity: 1, scale: 1, filter: "blur(0px)" }, { opacity: 0, scale: 1.22, filter: "blur(10px)" }, "power2.in");
+
+  // ============================================================ S2 problem 7-15
+  const s2 = L.s2;
+  vis("#s2", 6.9, 15.05);
+  cut(6.95, { x: 0, y: 0, z: 0, dist: -P, yaw: s2.yaw0, pitch: 3, roll: 0 });
+  cam(6.95, 7.25, { yaw: s2.yaw1 }, "power1.inOut");
+  cam(6.95, 7.6, { pitch: -3 }, "sine.inOut");
+  cam(14.2, .8, { yaw: s2.yaw1 + 45 }, "power2.in");
+  fadeIn("#s2 .pnl", 6.95, .7, .05);
+  {
+    const thr = V ? 24 : 34, e = "power1.inOut";
+    for (let i = 0; i < 6; i++) {
+      const q = (s2.step * i + thr - s2.yaw0) / (s2.yaw1 - s2.yaw0);
+      if (q > 0 && q < 1) fadeOut(`#s2c${i}`, 6.95 + 7.25 * invEase(e, q) - .2, .4);
+      else fadeOut(`#s2c${i}`, 14.55, .4);
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const q = (s2.step * i - s2.yaw0) / (s2.yaw1 - s2.yaw0);
+    if (q <= 0) continue;
+    const tc = q >= 1 ? 13.6 : 6.95 + 7.25 * invEase("power1.inOut", q);
+    fi(`#s2c${i} .lit`, tc - .35, .3, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    if (q < 1 && tc + .5 < 13.9) fi(`#s2c${i} .lit`, tc + .5, .4, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  }
+  wIn("#h2", 7.4); wOut("#h2", 14.45);
+
+  // ============================================================ S3 how it works 15-29
+  const s3 = L.s3, gap = s3.gap;
+  vis("#s3", 14.95, 29.05);
+  const nodePos = i => (i - 1.5) * gap;
+  if (!V) {
+    cut(15.0, { x: nodePos(0) + 160, y: 20, z: 0, dist: s3.dist, yaw: 0, pitch: -6, roll: 0 });
+    cam(15.0, 1.0, { yaw: 22 }, "power3.out");
+  } else {
+    cut(15.0, { x: 0, y: nodePos(0) + 60, z: 0, dist: s3.dist, yaw: 0, pitch: 14, roll: 0, oy: 30 });
+    cam(15.0, 1.0, { pitch: 8 }, "power3.out");
+    cam(15.0, 9.0, { yaw: -6 }, "sine.inOut");
+  }
+  fadeIn("#s3 .node", 15.0, .7, .08);
+  fi("#s3rail,#s3 .stem", 15.2, .8, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  fi("#s3pulse", 15.7, .6, { opacity: 0, scale: .3 }, { opacity: 1, scale: 1 }, "expo.out");
+  fi("#s3n0 .lit", 16.0, .4, { opacity: 0 }, { opacity: 1 });
+  for (let i = 0; i < 3; i++) {
+    const ts = 16.6 + i * 2.6;
+    const ax = V ? "y" : "x";
+    fi("#s3pulse", ts, 2.0, { [ax]: i * gap }, { [ax]: (i + 1) * gap }, "power2.inOut");
+    if (!V) cam(ts + .12, 2.1, { x: nodePos(i + 1) + 160 }, "power2.inOut");
+    else cam(ts + .12, 2.1, { y: nodePos(i + 1) + 60 }, "power2.inOut");
+    fi(`#s3n${i + 1} .lit`, ts + 1.85, .4, { opacity: 0 }, { opacity: 1 });
+  }
+  if (!V) cam(24.05, 3.0, { x: 0, y: 40, yaw: 0, pitch: -3, dist: 1130 }, "power2.inOut");
+  else cam(24.05, 3.0, { y: 0, yaw: 0, pitch: 0, dist: 1350, oy: -20 }, "power2.inOut");
+  cam(28.2, .8, { dist: -650 }, "power3.in");
+  fi("#h3 .kick", 15.3, .6, { opacity: 0, letterSpacing: "0.6em" }, { opacity: 1, letterSpacing: "0.3em" }, "expo.out");
+  if (V) fi("#h3 .kick", 16.3, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  else fi("#h3 .kick", 28.3, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  wIn("#h3s", 25.6); wOut("#h3s", 28.3);
+  fadeOut("#s3 .node,#s3rail,#s3 .stem,#s3pulse", 28.45, .45);
+
+  // ============================================================ S4 eight gates 29-40
+  const s4 = L.s4;
+  vis("#s4", 28.95, 40.0);
+  const gz = k => -k * s4.sp + s4.stop - P;
+  cut(29.0, { x: 0, y: s4.fy, z: gz(0) + 2650, dist: 0, yaw: 0, pitch: 0, roll: -2, ox: s4.fx, oy: V ? 150 : 0 });
+  cam(29.0, .9, { z: gz(0) }, "power3.out");
+  cam(29.0, 9.4, { roll: 2 }, "sine.inOut");
+  amb("FLOOR", FLOOR, 29.0, 1.0, .35);
+  for (let k = 0; k < 8; k++) fi(`#s4g${k}`, 29.0 + k * .06, .7, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  for (let k = 0; k < 8; k++) {
+    const tlit = 29.65 + k * 1.1;
+    if (k > 0) {
+      const tm = 29.9 + (k - 1) * 1.1;
+      cam(tm, .7, { z: gz(k) }, "power2.inOut");
+      fi(`#s4g${k - 1}`, tm + .18, .3, { opacity: 1 }, { opacity: 0 }, "power1.in");
+    }
+    fi(`#s4g${k} .gate-lit`, tlit, .35, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    fi(`#s4g${k} .pchk`, tlit, .35, { opacity: 0, scale: .4 }, { opacity: 1, scale: 1 }, "expo.out");
+    fi(`#s4g${k} .plate .dot`, tlit + .05, .3, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    if (!V) {
+      fi(`#h4i${k} .gname`, tlit, .3, { color: "#93C5FD" }, { color: "#F2D27A" }, "power2.out");
+      fi(`#h4i${k} .gck svg`, tlit, .3, { opacity: 0, scale: .4 }, { opacity: 1, scale: 1 }, "expo.out");
+    } else {
+      fi(`#h4p${k}`, tlit, .3, { "--on": 0 }, { "--on": 1 }, "power2.out");
+    }
+  }
+  cam(38.4, 1.1, { z: gz(7) - 1700, pitch: -40 }, "power2.in");
+  fi("#s4g7", 38.7, .35, { opacity: 1 }, { opacity: 0 }, "power1.in");
+  wIn("#h4", 29.3);
+  if (!V) fi("#h4list .gi", 29.5, .5, { opacity: 0, x: -20 }, { opacity: 1, x: 0, stagger: .06 }, "expo.out");
+  else fi("#h4pips i", 29.5, .5, { opacity: 0 }, { opacity: 1, stagger: .05 }, "power2.out");
+  wOut("#h4", 39.2);
+  if (!V) fi("#h4list .gi", 39.2, .3, { opacity: 1 }, { opacity: 0, stagger: .02 }, "power2.in");
+  else fi("#h4pips i", 39.2, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+
+  // ============================================================ S5 protection 40-51
+  const s5 = L.s5;
+  vis("#s5", 39.55, 51.05);
+  cut(39.6, { x: 0, y: s5.y, z: 0, dist: s5.d0, yaw: -10, pitch: -58, roll: 0, ox: 0, oy: V ? 120 : 0 });
+  cam(39.6, 7.0, { pitch: -12, dist: s5.d1, yaw: 0 }, "power2.inOut");
+  cam(46.6, 3.8, { pitch: -9, dist: s5.d1 - 40 }, "sine.inOut");
+  cam(50.3, .7, { dist: s5.d1 + 600 }, "power2.in");
+  amb("FLOOR", FLOOR, 39.6, 1.2, .6);
+  fi("#s5base", 39.6, .9, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  fadeIn("#s5 .tile", 39.7, .7, .07);
+  for (let i = 0; i < 6; i++) {
+    const t = 41.6 + i * .6;
+    fi(`#s5t${i} .lit`, t, .4, { opacity: 0 }, { opacity: 1 }, "power2.out");
+    fi(`#s5t${i} .tdot`, t + .05, .3, { opacity: 0, scale: .3 }, { opacity: 1, scale: 1 }, "expo.out");
+  }
+  fi("#s5ring", 42.2, 2.2, { attr: { "stroke-dashoffset": 188.5 } }, { attr: { "stroke-dashoffset": 0 } }, "power2.inOut");
+  fi("#s5knob", 42.8, .45, { x: 0 }, { x: 40 }, "power3.out");
+  wIn("#h5", 40.3); wOut("#h5", 50.35);
+  fadeOut("#s5 .tile,#s5base", 50.4, .45);
+
+  // ============================================================ S6 control 51-59
+  const s6 = L.s6;
+  vis("#s6", 50.95, 59.05);
+  cut(51.0, { x: 0, y: 0, z: 0, dist: s6.dist + 320, yaw: -32, pitch: 4, roll: 0, ox: s6.ox, oy: s6.oy });
+  cam(51.0, 7.6, { yaw: 24 }, "power2.inOut");
+  cam(51.0, 2.0, { dist: s6.dist }, "expo.out");
+  cam(51.0, 7.6, { pitch: -3 }, "sine.inOut");
+  amb("FLOOR", FLOOR, 51.0, 1.0, .45);
+  fadeIn("#s6phone", 51.0, .7);
+  fi("#s6bar1", 52.4, 1.1, { scaleX: 0 }, { scaleX: .64 }, "power3.out");
+  fi("#s6bar2", 52.7, 1.1, { scaleX: 0 }, { scaleX: .2 }, "power3.out");
+  fi("#s6blk", 54.0, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  fi("#s6rdy", 54.05, .35, { opacity: 0, scale: .85 }, { opacity: 1, scale: 1 }, "expo.out");
+  fi("#h6 .kick", 51.4, .6, { opacity: 0, letterSpacing: "0.6em" }, { opacity: 1, letterSpacing: "0.3em" }, "expo.out");
+  wIn("#h6a", 51.7); wIn("#h6b", 54.4, .06);
+  fi("#h6 .kick", 58.45, .25, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  wOut("#h6a", 58.45); wOut("#h6b", 58.45);
+  fadeOut("#s6phone", 58.5, .45);
+
+  // ============================================================ S7 license 59-65 (rack focus)
+  vis("#s7", 58.95, 65.05);
+  cut(59.0, { x: 0, y: 0, z: 0, dist: 420, yaw: V ? 0 : -7, pitch: V ? 4 : 0, roll: 0, ox: 0, oy: V ? 60 : 0 });
+  cam(59.0, 6.0, V ? { dist: 200, pitch: -2 } : { dist: 150, yaw: 6 }, "sine.inOut");
+  amb("FLOOR", FLOOR, 59.0, 1.0, .4);
+  const B = (a) => `blur(${a}px)`;
+  fi("#s7card", 59.0, .7, { opacity: 0, filter: B(16) }, { opacity: 1, filter: B(0) }, "power2.out");
+  fi("#s7dev", 59.0, .7, { opacity: 0, filter: B(16) }, { opacity: .6, filter: B(8) }, "power2.out");
+  fi("#s7acc", 59.0, .7, { opacity: 0, filter: B(16) }, { opacity: .5, filter: B(14) }, "power2.out");
+  fi("#s7card", 61.2, .55, { opacity: 1, filter: B(0) }, { opacity: .55, filter: B(10) }, "power2.inOut");
+  fi("#s7dev", 61.2, .55, { opacity: .6, filter: B(8) }, { opacity: 1, filter: B(0) }, "power2.inOut");
+  fi("#s7acc", 61.2, .55, { opacity: .5, filter: B(14) }, { opacity: .6, filter: B(8) }, "power2.inOut");
+  fi("#s7card", 62.9, .55, { opacity: .55, filter: B(10) }, { opacity: .45, filter: B(14) }, "power2.inOut");
+  fi("#s7dev", 62.9, .55, { opacity: 1, filter: B(0) }, { opacity: .55, filter: B(8) }, "power2.inOut");
+  fi("#s7acc", 62.9, .55, { opacity: .6, filter: B(8) }, { opacity: 1, filter: B(0) }, "power2.inOut");
+  fi("#s7card,#s7dev,#s7acc", 64.5, .45, { filter: B(0) }, { opacity: 0, filter: B(18) }, "power2.in");
+  fi("#h7 .kick", 59.3, .6, { opacity: 0, letterSpacing: "0.6em" }, { opacity: 1, letterSpacing: "0.3em" }, "expo.out");
+  wIn("#h7a", 59.5); wIn("#h7b", 61.3); wIn("#h7c", 63.0);
+  fi("#h7 .kick", 64.45, .25, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  wOut("#h7", 64.45);
+
+  // ============================================================ S8a outcome 65-74
+  vis("#s8", 64.95, 74.35);
+  cut(65.0, { x: 0, y: 0, z: 0, dist: 330, yaw: 7, pitch: 2, roll: 0, ox: 0, oy: 0 });
+  cam(65.0, 8.4, { dist: 30, yaw: -1.5, pitch: 0 }, "power2.out");
+  amb("FLOOR", FLOOR, 65.0, 1.0, .3);
+  fi("#s8 .pnl", 65.2, 1.1, { opacity: 0, rotationY: 70, transformOrigin: "0% 50%" }, { opacity: 1, rotationY: 0, stagger: .12 }, "expo.out");
+  for (let i = 0; i < 4; i++) {
+    fi(`#s8n${i}`, 66.2 + i * .15, 2.2, { innerText: 0 }, { innerText: LAYO.n8[i], modifiers: { innerText: v => fmt(parseFloat(v)) } }, "power2.out");
+    fi(`#s8m${i}`, 67.0 + i * .15, 2.0, { innerText: 0 }, { innerText: LAYO.m8[i], modifiers: { innerText: v => fmt(parseFloat(v)) } }, "power2.out");
+    fi(`#s8c${i} .lit`, 68.7 + i * .1, .5, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  }
+  wIn("#h8", 65.3);
+  fi("#h8f", 66.0, .8, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  wOut("#h8", 73.55);
+  fi("#h8f", 73.55, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  fi("#s8 .pnl", 73.6, .7, { opacity: 1, z: 0 }, { opacity: 0, z: -700, stagger: .04 }, "power2.in");
+
+  // ============================================================ S8b disclaimer 74-81.5
+  amb("SKY", SKY, 73.8, .6, .32);
+  amb("FLOOR", FLOOR, 73.8, .6, .12);
+  cut(74.3, { dist: 0, x: 0, y: 0, z: 0, pitch: 0, oy: 0 });
+  cam(74.3, 7.2, { yaw: cur.yaw + 5 }, "none");
+  fi("#h8d", 74.0, .3, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  fi("#h8d", 81.2, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+  amb("SKY", SKY, 81.3, .6, 1);
+
+  // ============================================================ S9 pricing 81.5-87
+  const s9 = L.s9;
+  vis("#s9", 81.45, 87.1);
+  cut(81.5, { x: V ? 0 : -260, y: V ? -160 : 0, z: 0, dist: 260, yaw: 10, pitch: V ? 6 : 0, roll: 0 });
+  cam(81.5, 1.6, { x: 0, y: 0, yaw: 0, pitch: 0, dist: 120 }, "expo.out");
+  cam(83.1, 3.4, { dist: 60 }, "sine.inOut");
+  amb("FLOOR", FLOOR, 81.5, 1.0, .5);
+  fi("#s9a", 81.6, 1.2, { opacity: 0, rotationY: -75, x: -260 }, { opacity: 1, rotationY: 0, x: 0 }, "expo.out");
+  fi("#s9b", 81.78, 1.2, { opacity: 0, rotationY: 75, x: 260 }, { opacity: 1, rotationY: 0, x: 0 }, "expo.out");
+  fi("#h9 .kick", 81.8, .6, { opacity: 0, letterSpacing: "0.6em" }, { opacity: 1, letterSpacing: "0.3em" }, "expo.out");
+  fi("#s9a", 86.55, .4, { opacity: 1, rotationY: 0 }, { opacity: 0, rotationY: -40 }, "power2.in");
+  fi("#s9b", 86.55, .4, { opacity: 1, rotationY: 0 }, { opacity: 0, rotationY: 40 }, "power2.in");
+  fi("#h9 .kick", 86.55, .3, { opacity: 1 }, { opacity: 0 }, "power2.in");
+
+  // ============================================================ S10 end card 87-93
+  vis("#s10", 86.95, 93.1);
+  cut(87.0, { x: 0, y: 0, z: 0, dist: -250, yaw: -4, pitch: 0, roll: 0 });
+  cam(87.0, 6.0, { dist: 520, yaw: 0, pitch: -4 }, "power2.out");
+  amb("FLOOR", FLOOR, 87.0, 1.5, .4);
+  fi("#s10core", 87.0, 1.4, { opacity: 0, scale: .7 }, { opacity: .7, scale: 1 }, "power2.out");
+  fi("#s10ring", 87.2, 1.2, { opacity: 0 }, { opacity: 1 }, "power2.out");
+  tl.fromTo("#s10ring", { rotation: 0 }, { rotation: 70, duration: 6, ease: "none", immediateRender: false }, 87.0);
+  fi("#lk10 .lk-back", 87.0, .8, { opacity: 0 }, { opacity: 1 }, "sine.inOut");
+  fi("#lk10 .lk-kick", 87.2, .9, { opacity: 0, letterSpacing: "0.62em" }, { opacity: 1, letterSpacing: "0.34em" }, "expo.out");
+  fi("#lk10 .lt", 87.35, .55, { opacity: 0, filter: "blur(12px)", y: 26 }, { opacity: 1, filter: "blur(0px)", y: 0, stagger: .06 }, "expo.out");
+  fi("#lk10 .lk-rule", 88.2, .7, { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1 }, "power2.out");
+  wIn("#h10 .body", 88.6, .05); wIn("#h10 .small", 89.3, .05);
+
+  // ------------------------------------------------------------ finish
+  tl.set({}, {}, 93); camTL.set({}, {}, 93);
+  window.addEventListener("hf-seek", e => renderAt(e.detail.time));
+  tl.eventCallback("onUpdate", () => renderAt(tl.time()));
+  renderAt(0);
+  window.__timelines["main"] = tl;
+})();
+</script>
+</body></html>
