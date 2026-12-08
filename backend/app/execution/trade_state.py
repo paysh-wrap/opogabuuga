@@ -20,6 +20,17 @@ def _ld(x: Any) -> Decimal | None:
     return None if x is None else Decimal(str(x))
 
 
+def _fill_counts(x: dict[str, Any]) -> tuple[int, Decimal, int, Decimal]:
+    """Partial-fill counters of a leg (code review 2026-12-08 #3). Snapshots written before them hold a fully filled
+    entry / exit or none, so a set price counts as the whole leg."""
+    qty, entry, exit_ = int(x["qty"]), _ld(x["entry"]), _ld(x["exit"])
+    ef = int(x.get("entry_filled", qty if entry is not None else 0))
+    xf = int(x.get("exit_filled", qty if exit_ is not None and x["closed"] else 0))
+    en = _ld(x.get("entry_notional")) if "entry_notional" in x else (entry or Decimal(0)) * ef
+    xn = _ld(x.get("exit_notional")) if "exit_notional" in x else (exit_ or Decimal(0)) * xf
+    return ef, en or Decimal(0), xf, xn or Decimal(0)
+
+
 def _dt(x: datetime | None) -> str | None:
     return None if x is None else x.isoformat()
 
@@ -65,6 +76,10 @@ def dump(t: OpenTrade) -> dict[str, Any]:
                 "exit": _d(x.exit),
                 "fee": _d(x.fee),
                 "closed": x.closed,
+                "entry_filled": x.entry_filled,
+                "entry_notional": _d(x.entry_notional),
+                "exit_filled": x.exit_filled,
+                "exit_notional": _d(x.exit_notional),
             }
             for x in t.legs
         ],
@@ -175,6 +190,7 @@ def load(d: dict[str, Any]) -> OpenTrade:
             Decimal(x["fee"]),
             bool(x["closed"]),
             str(x.get("tp_order_id") or ""),  # absent in snapshots written before the session-22 review fix
+            *_fill_counts(x),
         )
         for x in d["legs"]
     ]

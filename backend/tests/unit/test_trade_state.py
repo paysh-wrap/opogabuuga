@@ -66,3 +66,13 @@ def test_round_trip_keeps_the_dynamic_trail():
     assert back == t and back.dyn_trail == t.dyn_trail
     t.dyn_trail = TrailParams(D(1), 8, 5, 14, 5, steps, D("0.25"), D("0.75"), 50, D("0.5"), 2)
     assert trade_state.load(trade_state.dump(t)).dyn_trail == t.dyn_trail
+
+
+def test_snapshots_without_partial_fill_counters_restore_as_whole_fills():
+    """Snapshots written before the 2026-12-08 partial-fill counters: a set entry / closed exit is the whole leg."""
+    from decimal import Decimal as Dd
+
+    old = {"qty": 3, "entry": "20000", "exit": "20070", "closed": True}
+    assert trade_state._fill_counts(old) == (3, Dd(60000), 3, Dd(60210))
+    assert trade_state._fill_counts({"qty": 2, "entry": None, "exit": None, "closed": False}) == (0, 0, 0, 0)
+    assert trade_state._fill_counts({"qty": 2, "entry": "1", "exit": None, "closed": False})[:3] == (2, Dd(2), 0)

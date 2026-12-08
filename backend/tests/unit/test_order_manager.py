@@ -589,3 +589,59 @@ async def test_add_on_marks_second_leg_and_same_direction_stack_only(env):
     short = build_trade_plan(Direction.SHORT, D(20000), D(20019), D(19930), T, 4, 20)
     await om.open_trade("A", "MNQ", short, 1, False, T, TV, AT, WIN, trade_id="T-opp")
     assert sent == [("T-opp-ONLY", False)]  # opposite direction: never an add-on
+
+
+class _AckAdapter:
+    """Places brackets without filling them: the test feeds the broker's (partial) executions itself."""
+
+    async def place_bracket(self, a, r):
+        from app.execution.adapters.base import BracketAck
+
+        return BracketAck(r.client_id, r.client_id, r.client_id + "S", r.client_id + "T")
+
+    async def flatten(self, a):
+        pass
+
+    async def cancel_all(self, a):
+        pass
+
+
+async def test_partial_fills_accumulate_and_close_only_when_every_contract_is_out():
+    """Code review 2026-12-08 #3: a 3-micro TP that fills 1 + 2 must not close the trade after the first execution;
+    the entry price is the average of its partial fills, OPENED is reported once, P&L covers every contract."""
+    from app.execution.adapters.base import Fill
+
+    om = OrderManager(_AckAdapter())
+    plan = build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20)
+    t = await om.open_trade("A", "MNQ", plan, 3, False, T, TV, AT, WIN)
+    bid = t.legs[0].bracket_id
+
+    def f(role, side, qty, px, fee="0"):
+        return Fill("A", bid, bid, role, "MNQ", side, qty, D(px), AT, D(fee))
+
+    ev = await om.on_fill(f("ENTRY", "BUY", 1, "20000"))
+    ev += await om.on_fill(f("ENTRY", "BUY", 2, "20001"))
+    assert [e.kind for e in ev] == ["OPENED"]
+    assert t.legs[0].entry == (D(20000) + 2 * D(20001)) / 3
+    ev = await om.on_fill(f("TP", "SELL", 1, "20070", "1"))
+    assert not [e for e in ev if e.kind == "CLOSED"] and t.trade_id in om.trades and not t.legs[0].closed
+    ev = await om.on_fill(f("TP", "SELL", 2, "20070", "2"))
+    assert [e.kind for e in ev] == ["CLOSED"] and t.trade_id not in om.trades
+    assert t.legs[0].exit == D(20070) and t.legs[0].fee == D(3)
+    assert t.pnl() == (D(20070) - t.legs[0].entry) / T * TV * 3 - D(3)
+
+
+async def test_flatten_after_a_partial_tp_books_only_the_contracts_still_open():
+    from app.execution.adapters.base import Fill
+
+    om = OrderManager(_AckAdapter())
+    plan = build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20)
+    t = await om.open_trade("A", "MNQ", plan, 3, False, T, TV, AT, WIN)
+    bid = t.legs[0].bracket_id
+    await om.on_fill(Fill("A", bid, bid, "ENTRY", "MNQ", "BUY", 3, D(20000), AT))
+    await om.on_fill(Fill("A", bid + "T", bid, "TP", "MNQ", "SELL", 1, D(20070), AT, D(1)))
+    t.closing = "FLATTEN"
+    ev = await om.on_fill(Fill("A", "flat-1", None, "EXTERNAL", "MNQ", "SELL", 2, D(20010), AT, D(2)))
+    assert [e.kind for e in ev] == ["CLOSED"] and t.trade_id not in om.trades
+    assert t.legs[0].exit == (D(20070) + 2 * D(20010)) / 3 and t.legs[0].fee == D(3)
+    assert t.pnl() == (D(70) + 2 * D(10)) / T * TV - D(3)

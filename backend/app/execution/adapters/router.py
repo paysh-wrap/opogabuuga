@@ -14,6 +14,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+import structlog
+
 from app.execution.adapters.base import (
     AdapterHealth,
     BracketAck,
@@ -27,6 +29,8 @@ from app.execution.adapters.base import (
     Position,
 )
 from app.execution.adapters.sim import SimAdapter
+
+log = structlog.get_logger()
 
 
 class LiveBlockedError(BrokerError):
@@ -85,6 +89,9 @@ class RoutingAdapter:
                         self._live_fills.append(f)
             except BrokerError as e:
                 self.last_error = f"fills: {e}"
+            except Exception as e:  # code review 2026-12-08 #12: never let the fill pump die silently
+                self.last_error = f"fills: {type(e).__name__}: {e}"
+                log.error("router.fill_pump_error", error=type(e).__name__, detail=str(e)[:200])
             await asyncio.sleep(self.retry_s)
 
     async def _pump_pnl(self) -> None:
@@ -97,6 +104,9 @@ class RoutingAdapter:
                     self.push_live_pnl(u)
             except BrokerError as e:
                 self.last_error = f"pnl: {e}"
+            except Exception as e:  # same: a dead P&L pump also trips the stale-P&L check (NO_LIVE_PNL)
+                self.last_error = f"pnl: {type(e).__name__}: {e}"
+                log.error("router.pnl_pump_error", error=type(e).__name__, detail=str(e)[:200])
             await asyncio.sleep(self.retry_s)
 
     def push_live_fill(self, f: Fill) -> None:  # also used by tests

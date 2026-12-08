@@ -44,6 +44,12 @@ class Leg:
     fee: Decimal = Decimal(0)
     closed: bool = False
     tp_order_id: str = ""  # restart recovery: the broker's take-profit order id (live adapters map fills by order id)
+    # Code review 2026-12-08 #3: a broker may fill a multi-contract order in pieces. Entry / exit prices are the
+    # quantity-weighted average of the executions and a leg closes only once every contract is out.
+    entry_filled: int = 0
+    entry_notional: Decimal = Decimal(0)
+    exit_filled: int = 0
+    exit_notional: Decimal = Decimal(0)
 
 
 @dataclass
@@ -281,12 +287,23 @@ class OrderManager:
             return self._closing_fill(f)  # a flatten exit fill (no bracket) or not ours → reconcile.py reports it
         t, leg = hit
         out: list[Event] = []
+        q = f.qty if f.qty > 0 else leg.qty  # an execution without a size counts as the whole leg (old behaviour)
         if f.role == "ENTRY":
-            leg.entry = f.price
-            if t.pending_until is not None and t.opened_at < f.at:
+            first = leg.entry is None
+            leg.entry_filled += q
+            leg.entry_notional += f.price * q
+            leg.entry = leg.entry_notional / leg.entry_filled
+            if first and t.pending_until is not None and t.opened_at < f.at:
                 t.opened_at = f.at  # limit entries: the hold rule (D8) runs from the fill, not from the order
-            return await self._entries_done(t) if all(x.entry is not None for x in t.legs) else out
-        leg.exit, leg.fee, leg.closed = f.price, f.fee, True
+            if first and all(x.entry is not None for x in t.legs):
+                return await self._entries_done(t)  # once: later partial entry fills only refine the average
+            return out
+        leg.exit_filled += q
+        leg.exit_notional += f.price * q
+        leg.exit, leg.fee = leg.exit_notional / leg.exit_filled, leg.fee + f.fee
+        if leg.exit_filled < leg.qty:
+            return out  # contracts still open at the broker: the trade stays tracked until the rest fills
+        leg.closed = True
         if f.role == "TP" and leg.name == "A":
             t.partial_done = True
             b = next((x for x in t.legs if x.name == "B"), None)  # absent when B's limit entry was cancelled
@@ -378,7 +395,8 @@ class OrderManager:
             open_legs = [x for x in t.legs if x.entry is not None and not x.closed]
             if not open_legs:
                 continue
-            need = sum(x.qty for x in open_legs) - t.exit_qty
+            left = sum(x.qty - x.exit_filled for x in open_legs)  # contracts a partial TP/stop already took are out
+            need = left - t.exit_qty
             take = min(remaining, need)
             if take <= 0:
                 continue
@@ -386,11 +404,15 @@ class OrderManager:
             t.exit_qty += take
             t.exit_notional += f.price * take
             t.exit_fee += f.fee * take / f.qty if f.qty else f.fee
-            if t.exit_qty < sum(x.qty for x in open_legs):
+            if t.exit_qty < left:
                 continue
             avg = t.exit_notional / t.exit_qty
             for i, leg in enumerate(open_legs):
-                leg.exit, leg.fee, leg.closed = avg, (t.exit_fee if i == 0 else Decimal(0)), True
+                leg.exit_notional += avg * (leg.qty - leg.exit_filled)
+                leg.exit_filled = leg.qty
+                leg.exit = leg.exit_notional / leg.qty
+                leg.fee += t.exit_fee if i == 0 else Decimal(0)
+                leg.closed = True
             del self.trades[t.trade_id]
             events.append(Event("CLOSED", t, "FLATTEN"))
         return events

@@ -281,3 +281,28 @@ def test_limit_fill_opens_a_normal_trade(authed, clock):
     assert positions(authed) and trade_row(authed).exit_reason is None
     hb(authed, clock, MS, close="20071")  # through the 2R target
     assert trade_row(authed).exit_reason == "TP"
+
+
+def test_unverified_close_never_counts_as_a_win(authed, clock):
+    """Code review 2026-12-08 #4: a trade closed without an exit fill books $0 (P&L unknown). It used to count as a
+    WIN, resetting the 2-consecutive-losses day stop. It now leaves the loss / win streak exactly as it was."""
+    aid, _ = run(authed, clock, "EVAL")
+    ctl = authed.app.state.controller
+    with authed.app.state.sessionmaker() as s:
+        ds = stt.day_stats(s, s.get(Account, aid), clock.now())
+        ds.consecutive_losses, ds.win_streak = 1, 0
+        s.commit()
+    sim = _defer_flatten(ctl)
+    asyncio.run(ctl.flatten(aid, "tester"))
+
+    async def flat(acct):
+        return []
+
+    sim.get_positions = flat
+    asyncio.run(ctl.retry_closing())
+    clock.set(clock.now() + timedelta(seconds=61))
+    asyncio.run(ctl.retry_closing())
+    assert trade_row(authed).closed_at is not None
+    with authed.app.state.sessionmaker() as s:
+        ds = stt.day_stats(s, s.get(Account, aid), clock.now())
+        assert (ds.consecutive_losses, ds.win_streak) == (1, 0)

@@ -153,3 +153,32 @@ async def test_stale_live_pnl_is_no_pnl_so_the_watchdog_blocks_entries():
     assert await r.get_balance("LUCID1") == D(25000)  # stale cache skipped: asks the broker itself
     r.push_live_pnl(PnlUpdate("LUCID1", D(25020), D(5), AT))  # fresh push → normal again
     assert r.open_pnl("LUCID1") == D(5)
+
+
+async def test_fill_pump_survives_an_unexpected_error_and_reports_it():
+    """Code review 2026-12-08 #12: only BrokerError was caught, so any other exception ended the pump task silently and
+    live fills stopped being applied. Now it is reported (last_error) and the stream is opened again."""
+    import asyncio
+
+    sim = SimAdapter(FixedClock(AT), {"MNQ": SimInstrument(D("0.25"), D("0.50"), D(1))})
+    r = RoutingAdapter(sim)
+    r.retry_s = 0
+    f = Fill("LUCID1", "3", "1", "STOP", "MNQ", "SELL", 1, D(19990), AT)
+    calls = {"n": 0}
+
+    class Flaky(FakeLive):
+        async def stream_fills(self):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise KeyError("orderId")
+            yield f
+            await asyncio.sleep(3600)
+
+    r.live, r.live_accounts = Flaky(), {"LUCID1"}
+    task = asyncio.create_task(r._pump_fills())
+    for _ in range(50):
+        await asyncio.sleep(0)
+        if r._live_fills:
+            break
+    task.cancel()
+    assert r.drain_live() == [f] and "KeyError" in (r.last_error or "")

@@ -1626,7 +1626,7 @@ class Controller:
                 await self._handle_events(s, await self.om.expire_unfilled(self.clock.now()))
                 self._commit(s)
 
-    def _close_trade(self, s: Session, t: OpenTrade, reason: str) -> None:
+    def _close_trade(self, s: Session, t: OpenTrade, reason: str, unverified: bool = False) -> None:
         row = self._trade_row(s, t.trade_id, t.account)
         a = self._acct(s, t.account)
         if row is None or a is None or row.closed_at is not None:
@@ -1642,7 +1642,9 @@ class Controller:
         ds = st.day_stats(s, a, self.clock.now())
         ds.day_profit += pnl
         ds.day_net_r += row.net_r
-        if pnl < 0:
+        if unverified:
+            pass  # code review 2026-12-08 #4: P&L unknown → neither a win (would reset the loss day stop) nor a loss
+        elif pnl < 0:
             ds.losses += 1
             ds.consecutive_losses += 1
             ds.win_streak = 0
@@ -1946,7 +1948,7 @@ class Controller:
                         await self._flatten_account(s, a, reason)
                     elif (now - t.closing_since).total_seconds() >= CLOSE_GRACE_S:
                         self.notify("error", "Exit fill missing — P&L unverified", f"{a.label}: {reason}")
-                        self._close_trade(s, t, reason)
+                        self._close_trade(s, t, reason, unverified=any(x.exit is None for x in t.legs))
                 self._commit(s)
 
     # ---------- restart recovery (session 14, item 1) ----------
