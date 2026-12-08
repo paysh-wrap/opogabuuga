@@ -595,8 +595,8 @@ namespace AnkhReflect.Tests
         {
             T("selftest: only Sim accounts are allowed", () =>
             {
-                True(SelfTestRunner.AccountAllowed("Sim101") && SelfTestRunner.AccountAllowed("sim102"));
-                foreach (string n in new[] { "LTP100K1", "LucidSim", "", null, "Live1", "1Sim101" }) True(!SelfTestRunner.AccountAllowed(n), n);
+                True(SelfTestRunner.AccountAllowed("Sim101") && SelfTestRunner.AccountAllowed("sim102") && SelfTestRunner.AccountAllowed("Playback101"));
+                foreach (string n in new[] { "LTP100K1", "LucidSim", "", null, "Live1", "1Sim101", "Playback102", "LucidPlayback101" }) True(!SelfTestRunner.AccountAllowed(n), n);
             });
             T("selftest: refuses a Lucid account and sends nothing", async () =>
             {

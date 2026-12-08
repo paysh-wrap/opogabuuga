@@ -32,10 +32,11 @@ namespace AnkhReflect.Core
             _now = now ?? (() => DateTime.UtcNow); _tick = tick; _waitMs = waitMs;
         }
 
-        /// <summary>Only NinjaTrader's simulation accounts: "Sim101", "Sim102", ... Never anything else.</summary>
+        /// <summary>Only NinjaTrader's simulation accounts: "Sim101", "Sim102", ... or the Playback connection's "Playback101". Never anything else.</summary>
         public static bool AccountAllowed(string name)
         {
-            return !string.IsNullOrEmpty(name) && name.StartsWith("Sim", StringComparison.OrdinalIgnoreCase);
+            return !string.IsNullOrEmpty(name) && (name.StartsWith("Sim", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "Playback101", StringComparison.OrdinalIgnoreCase));
         }
 
         void Pass(string what, string detail) { _stepNo++; _report("PASS  " + _stepNo + ". " + what + (detail.Length > 0 ? " - " + detail : "")); }
@@ -119,7 +120,7 @@ namespace AnkhReflect.Core
         {
             _acct = account; _stepNo = 0; _seq = 0; _run = _now().ToString("HHmmss", CultureInfo.InvariantCulture);
             _report("AnkhReflect self-test " + _now().ToString("s", CultureInfo.InvariantCulture) + "Z  account " + account);
-            if (!AccountAllowed(account)) { _report("REFUSED  " + account + " is not a Sim account. The self-test only runs on Sim101/Sim*."); return false; }
+            if (!AccountAllowed(account)) { _report("REFUSED  " + account + " is not a Sim account. The self-test only runs on Sim101/Sim*/Playback101."); return false; }
             bool touched = false;
             try
             {

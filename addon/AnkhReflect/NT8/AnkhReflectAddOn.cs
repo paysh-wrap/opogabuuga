@@ -155,7 +155,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         readonly TextBlock _secretHint = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
         readonly TextBlock _msg = new TextBlock { TextWrapping = TextWrapping.Wrap };
         readonly TextBox _refPrice = new TextBox { Width = 90 };
-        readonly Button _selfTest = new Button { Content = "Self-test (Sim101 only)", Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
+        readonly Button _selfTest = new Button { Content = "Self-test (Sim101 / Playback101 only)", Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
         readonly TextBox _selfLog = new TextBox { IsReadOnly = true, Height = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         AnkhSettings _s;
         Action _hook;
@@ -225,8 +225,11 @@ namespace NinjaTrader.NinjaScript.AddOns
                 ok = await Task.Run(async () =>
                 {
                     var broker = new NtBroker(AnkhController.Instance.Log);
-                    // Only Sim accounts: Sim101 first, else the first account starting with "Sim". Anything else is refused by the runner too.
+                    // Only Sim accounts: Playback101 when the Playback connection is up (it carries the prices there), else Sim101,
+                    // else the first account starting with "Sim". Anything else is refused by the runner too.
                     string acct = null;
+                    foreach (string n in broker.AccountNames()) if (string.Equals(n, "Playback101", StringComparison.OrdinalIgnoreCase)) acct = n;
+                    if (acct == null)
                     foreach (string n in broker.AccountNames()) if (string.Equals(n, "Sim101", StringComparison.OrdinalIgnoreCase)) acct = n;
                     if (acct == null) foreach (string n in broker.AccountNames()) if (SelfTestRunner.AccountAllowed(n)) { acct = n; break; }
                     if (acct == null) { report("REFUSED  no Sim account found in NinjaTrader (connect Simulated Data Feed / Playback first)."); return false; }
