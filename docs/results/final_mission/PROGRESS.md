@@ -57,13 +57,16 @@ Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: dis
 | Step 9 sales drafts | HyperFrames video 16:9 + 9:16, landing page, EULA / risk / privacy drafts | 24585c1 |
 | Review #9: live fills carry no fee | live exit fill with fee 0 gets fee_rt × qty; every fill path via _apply_fill | b09867a |
 | Review #7: no check the stop exists | watchdog: stop listed 5 s after the fill, else flatten + pause STOP_MISSING | b09867a |
-| Review #5: phantom sibling after a flatten | every trade with a filled leg on the account waits in closing | this commit |
-| Review #10: unbookable trade tracked forever | dropped once with "Trade could not be booked" | this commit |
-| Review #11: delete beside an open position | under the controller lock; open broker position refuses | this commit |
+| Review #5: phantom sibling after a flatten | every trade with a filled leg on the account waits in closing | d29b949 |
+| Review #10: unbookable trade tracked forever | dropped once with "Trade could not be booked" | d29b949 |
+| Review #11: delete beside an open position | under the controller lock; open broker position refuses | d29b949 |
+| Review #6: no in-session reconcile (D223) | watchdog every 30 s; same mismatch twice → alert + pause POSITION_MISMATCH | next commit |
+| Review #5 remainder (D224) | failed second leg: first leg's round trip booked + counted in day stats | next commit |
+| Early closes 2027 cross-check | 4 third-party calendars agree; cmegroup.com 503 → still UNVERIFIED | next commit |
 
 ## Open (owner decision or later work)
-- Review #5 remainder: a failed second leg's round trip (leg A filled then flattened) is not booked in day stats;
-  #6 periodic reconcile (the stop check now catches a stopless or phantom live trade within ~10–15 s).
+- Reconcile follow-up (owner decision): auto-flatten a position Paytience does not track on an armed account? Today it
+  alerts + pauses only.
 - Audit #1/#2 (copy protection + update integrity): separate release repo with no source token, Ed25519-signed
   update zips (needs a CI secret from the owner), thin client for customers (security/RESULTS.md §B).
 - Audit #4 LAN bind (phone app depends on it), #6 master key → OS keychain (needs a migration), #9 dev hash in builds.

@@ -35,7 +35,7 @@ from app.engine.trade_plan import Direction, TradePlan, fee_cover_ticks
 from app.execution import trade_state
 from app.execution.adapters.base import BrokerError, Fill, conservative_mode
 from app.execution.adapters.router import RoutingAdapter
-from app.execution.order_manager import Event, OpenTrade, OrderManager, OrphanedPosition
+from app.execution.order_manager import Event, FlattenedAfterFailure, OpenTrade, OrderManager, OrphanedPosition
 from app.indicators.bars import Bar as PriceBar
 from app.indicators.bars import tf_minutes
 from app.management.drawdown_guard import GuardCfgView, apply_guard, guard_active, min_contracts
@@ -149,6 +149,7 @@ def fit_cfg(st: Any, mode: str) -> tuple[str, Any, int] | None:
 TWO_LEG_MODES = ("OKALA_8020", "ORDER_FLOW_AUCTION")  # first target leg + stop-to-entry runner (2+ micros)
 RESTART_UNMANAGED = "RESTART_UNMANAGED"  # paused_reason: a restart found a position nothing manages
 CLOSE_GRACE_S = 60  # flat at the broker but no exit fill seen this long → close with a loud "P&L unverified" alert
+RECONCILE_EVERY_S = 30  # review 2026-12-08 #6: in-session broker positions vs our trades; pause on 2 checks in a row
 
 
 @dataclass
@@ -228,6 +229,9 @@ class Controller:
     _no_pnl_alerted: set[str] = field(default_factory=set)  # accounts whose missing live P&L already notified (noise)
     _recovery_pending: set[int] = field(default_factory=set)  # account ids restart recovery could not verify yet
     _missed_alerted: set[str] = field(default_factory=set)  # "SYMBOL@close-iso" check minutes already alerted
+    _recon_last: datetime | None = None  # last in-session reconcile (#6)
+    _recon_seen: set[tuple[str, str, int, int]] = field(default_factory=set)  # mismatches seen on the last check
+    _recon_flagged: set[tuple[str, str, int, int]] = field(default_factory=set)  # mismatches already acted on
 
     # ---------- setup ----------
     def load_accounts(self) -> None:
@@ -1205,6 +1209,16 @@ class Controller:
         except BrokerError as e:
             a.paused_reason, a.armed = "ORDER_REJECTS", False
             self.notify("error", "Order failed — account paused", f"{a.label}: {e}")
+            if isinstance(e, FlattenedAfterFailure):
+                # code review #5: the first leg's round trip (entry, flatten exit) is booked like any trade, so the day
+                # stats and the consistency / day-stop counts see it
+                placed = sum(x.qty for x in e.trade.legs)
+                risk = (pt.risk_usd or Decimal(0)) * placed / pt.contracts if pt.contracts else Decimal(0)
+                self._persist_trade(s, a, sig, plan, e.trade, placed, risk, guard_on, rcfg.kind, actor)
+                st.day_stats(s, a, now).trades += 1
+                a.last_trade_at = now
+                for f in self.adapter.drain_fills():
+                    await self._apply_fill(s, f)
             return AccountResult(a.id, False, "ORDER_FAILED", checks=pt.checks)
         self._persist_trade(s, a, sig, plan, t, pt.contracts, pt.risk_usd or Decimal(0), guard_on, rcfg.kind, actor)
         st.day_stats(s, a, now).trades += 1
@@ -1776,6 +1790,61 @@ class Controller:
             self._pause(s, m.account, "POSITION_MISMATCH")
         return bad
 
+    async def periodic_reconcile(self) -> None:
+        """Watchdog step (code review 2026-12-08 #6): every RECONCILE_EVERY_S, broker positions vs our open trades for
+        armed accounts and accounts holding a trade of ours. Only the SAME mismatch on two checks in a row (30 s apart)
+        acts, so an entry or exit fill on its way is never one. It pauses the account (never auto-resumes); an account
+        already paused for another reason keeps that reason and gets the alert. Accounts with a trade being closed are
+        skipped (retry_closing owns them); an unreadable account is skipped this round (the stop check and the P&L
+        monitor own broker outages). Nothing is flattened here."""
+        from app.monitor.reconcile import reconcile
+
+        now = self.clock.now()
+        if self._recon_last is not None and now - self._recon_last < timedelta(seconds=RECONCILE_EVERY_S):
+            return
+        self._recon_last = now
+        async with self.lock:
+            with self.sessionmaker() as s:
+                exp: dict[tuple[str, str], int] = {}
+                busy = {t.account for t in self.om.trades.values() if t.closing}
+                for t in self.om.trades.values():
+                    q = sum(x.qty for x in t.legs if not x.closed and x.entry is not None)
+                    exp[(t.account, t.symbol)] = exp.get((t.account, t.symbol), 0) + q * t.d.sign
+                act: dict[tuple[str, str], int] = {}
+                checked: set[str] = set()
+                for a in s.execute(select(Account)).scalars():
+                    ext = a.broker_account_id
+                    if ext not in self.adapter.accounts or ext in busy:
+                        continue
+                    if not a.armed and not any(k[0] == ext for k in exp):
+                        continue
+                    try:
+                        pos = await self.adapter.get_positions(ext)
+                    except BrokerError:
+                        continue
+                    checked.add(ext)
+                    for p in pos:
+                        act[(ext, p.symbol)] = act.get((ext, p.symbol), 0) + p.qty
+                bad = reconcile({k: v for k, v in exp.items() if k[0] in checked}, act)
+                keys = {(m.account, m.symbol, m.expected, m.actual) for m in bad}
+                act_on = [m for m in bad if (k := (m.account, m.symbol, m.expected, m.actual)) in self._recon_seen
+                          and k not in self._recon_flagged]  # fmt: skip
+                self._recon_seen, self._recon_flagged = keys, self._recon_flagged & keys
+                for m in act_on:
+                    self._recon_flagged.add((m.account, m.symbol, m.expected, m.actual))
+                    detail = {"symbol": m.symbol, "expected": m.expected, "actual": m.actual, "kind": m.kind}
+                    audit.record(s, self.clock, "automation", "reconcile.mismatch", m.account, detail)
+                    log.error("reconcile.mismatch", account=m.account, **detail)
+                for ext in dict.fromkeys(m.account for m in act_on):
+                    if (acct := self._acct(s, ext)) is None:
+                        continue
+                    mine = [m for m in act_on if m.account == ext]
+                    lines = ", ".join(f"{m.symbol} ours {m.expected} vs broker {m.actual}" for m in mine)
+                    self.notify("error", "Position mismatch", f"{acct.label}: {lines} - check NinjaTrader")
+                    if acct.paused_reason is None:
+                        self._pause(s, ext, "POSITION_MISMATCH")
+                self._commit(s)
+
     async def eod_all(self) -> int:
         """Once per session after the hard flat: EOD-trailing accounts trail their MLL on the settled balance (§10).
         Intraday accounts already trail on every P&L update. Returns how many accounts were updated."""
@@ -2261,6 +2330,7 @@ class Controller:
             ("limit_timeout", self.limit_timeout_check()),
             ("exits", self.exit_watchdog()),
             ("stops", self.verify_stops()),
+            ("reconcile", self.periodic_reconcile()),
             ("feed", self.feed_guard()),
             ("recovery", self.retry_recovery()),
         ]

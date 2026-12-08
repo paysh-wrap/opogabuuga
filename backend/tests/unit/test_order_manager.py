@@ -843,3 +843,78 @@ async def test_unfilled_limit_sibling_is_left_to_its_own_timeout(env):
     sim.flatten = _NoFillFlatten(sim)
     assert await om._emergency_flatten(t)
     assert t.closing == "EMERGENCY_FLATTEN" and lim.closing is None  # never filled: LIMIT_TIMEOUT cancels it
+
+
+# ---------- code review 2026-12-08 #5 remainder: a failed second leg's round trip is booked ----------
+def _fail_second(sim):
+    orig, calls = sim.place_bracket, {"n": 0}
+
+    async def flaky(acct, req):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise BrokerError("reject")
+        return await orig(acct, req)
+
+    sim.place_bracket = flaky
+
+
+async def test_second_leg_failure_keeps_the_first_leg_tracked_until_its_round_trip_is_booked(env):
+    from app.execution.order_manager import FlattenedAfterFailure
+
+    sim, om, _ = env
+    _fail_second(sim)
+    plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    with pytest.raises(FlattenedAfterFailure) as ei:
+        await om.open_trade("A", "MNQ", plan, 3, True, T, TV, AT, WIN)
+    t = ei.value.trade
+    assert om.trades[t.trade_id] is t and t.closing == "EMERGENCY_FLATTEN"
+    assert [(x.name, x.qty) for x in t.legs] == [("A", 2)]  # only the leg that was placed
+    assert await sim.get_positions("A") == []
+    ev = []
+    for f in sim.drain_fills():  # the entry fill, then the flatten's exit fill
+        ev += await om.on_fill(f)
+    assert [e.kind for e in ev] == ["OPENED", "CLOSED"] and t.trade_id not in om.trades
+    assert t.legs[0].entry is not None and t.legs[0].exit is not None
+
+
+async def test_first_leg_failure_tracks_nothing(env):
+    sim, om, _ = env
+
+    async def reject(acct, req):
+        raise BrokerError("reject")
+
+    sim.place_bracket = reject
+    plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    with pytest.raises(BrokerError) as ei:
+        await om.open_trade("A", "MNQ", plan, 2, True, T, TV, AT, WIN)
+    assert not hasattr(ei.value, "trade") and om.trades == {}
+
+
+async def test_limit_second_leg_failure_tracks_nothing(env):
+    sim, om, _ = env
+    _fail_second(sim)
+    plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    with pytest.raises(BrokerError) as ei:
+        await om.open_trade(
+            "A", "MNQ", plan, 2, True, T, TV, AT, WIN, entry_mode="limit_cisd", limit_deadline=AT + timedelta(minutes=5)
+        )
+    assert not hasattr(ei.value, "trade") and om.trades == {}
+
+
+async def test_entry_fill_of_a_closing_trade_does_not_flatten_again(env):
+    sim, om, _ = env
+    _fail_second(sim)
+    sim.last["MNQ"] = D(20030)  # the fill is outside the R:R window: a live trade would be flattened RR_INVALID
+    plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    with pytest.raises(BrokerError):
+        await om.open_trade("A", "MNQ", plan, 2, True, T, TV, AT, WIN)
+    flats = []
+
+    async def count(acct):
+        flats.append(acct)
+
+    sim.flatten = count
+    ev = []
+    for f in sim.drain_fills():
+        ev += await om.on_fill(f)
+    assert "FLATTENED" not in [e.kind for e in ev] and flats == []

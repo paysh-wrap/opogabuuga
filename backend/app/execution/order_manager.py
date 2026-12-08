@@ -136,6 +136,16 @@ class OrphanedPosition(BrokerError):
         self.trade = trade
 
 
+class FlattenedAfterFailure(BrokerError):
+    """Code review 2026-12-08 #5: a later leg failed after an earlier MARKET leg was placed, and the emergency flatten
+    was accepted. The trade stays tracked in closing with its placed legs only, so its quick round trip is booked from
+    its own fills (entry, then the flatten's exit) like any other trade; retry_closing books it if no fill comes."""
+
+    def __init__(self, trade: OpenTrade, detail: str) -> None:
+        super().__init__(detail)
+        self.trade = trade
+
+
 @dataclass(frozen=True)
 class Event:
     kind: Literal["OPENED", "CLOSED", "PAUSE", "FLATTENED", "STOP_MOVED", "CANCELLED", "ENTRY_TRIMMED"]
@@ -270,7 +280,11 @@ class OrderManager:
                     t.orphan, t.closing = True, "ORPHAN_FLATTEN"
                     self.trades[t.trade_id] = t
                     raise OrphanedPosition(t, str(e)) from e
-                raise
+                if i == 0 or limit:  # nothing placed yet, or a limit that may never fill: nothing to book
+                    raise
+                t.legs, t.closing = t.legs[:i], "EMERGENCY_FLATTEN"
+                self.trades[t.trade_id] = t
+                raise FlattenedAfterFailure(t, str(e)) from e
             leg.bracket_id, leg.stop_order_id, leg.stop = ack.bracket_id, ack.stop_order_id, plan.stop
             leg.tp_order_id = ack.tp_order_id
         if self.scalp_runner is not None and len(t.legs) == 2 and t.legs[0].name == "A" and plan.mode == "ONE_TO_ONE":
@@ -413,7 +427,7 @@ class OrderManager:
         violation flattens."""
         out: list[Event] = []
         t.pending_until = None
-        if t.plan.mode == "STANDARD":
+        if t.plan.mode == "STANDARD" and not t.closing:  # a trade already being flattened needs no second flatten
             inv, t2, rmin, rmax, buf, mst = t.rr_window
             avg = sum(((x.entry or Decimal(0)) * x.qty for x in t.legs), Decimal(0)) / t.qty
             p = rebuild_after_fill(t.plan, avg, inv, t2, t.tick, buf, mst, rmin, rmax)

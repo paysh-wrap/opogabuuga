@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.execution.adapters.base import BrokerError, Position
 from app.execution.adapters.crosstrade import UnconfirmedError
 from app.main import create_app, watchdog_once
-from app.models import Account, Signal, Trade
+from app.models import Account, AuditLog, Signal, Trade
 from tests.integration.test_all_stages import run
 from tests.integration.test_signals_flow import MIN, MS, hb
 
@@ -343,3 +343,177 @@ def test_live_position_without_its_stop_is_flattened_and_paused(authed, clock):
         assert [n["title"] for n in ctl.notices].count("Account paused") == 1
     finally:
         cm.__exit__(None, None, None)
+
+
+# ---------- in-session reconcile (code review 2026-12-08 #6) ----------
+
+
+def _reconcile_twice(ctl, clock):
+    """Two in-session reconciles 30 s apart: only a mismatch seen on both acts."""
+    asyncio.run(ctl.periodic_reconcile())
+    clock.advance(timedelta(seconds=30))
+    asyncio.run(ctl.periodic_reconcile())
+
+
+def _recovered(authed, clock):
+    aid, ref, qty = make_live_row(authed, clock)
+    fake = FakeLive([Position("LIVE1", "MNQ", qty, D(20000))])
+    app2, ctl, cm = recover_with(authed, clock, fake)
+    ctl.notices.clear()
+    return aid, ref, qty, fake, app2, ctl, cm
+
+
+def test_reconcile_matching_position_changes_nothing(authed, clock):
+    aid, _ref, _qty, _fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        _reconcile_twice(ctl, clock)
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason is None
+        assert not any(n["title"] == "Position mismatch" for n in ctl.notices)
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_reconcile_mismatch_on_two_checks_pauses_once(authed, clock):
+    aid, _ref, qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        fake.positions = []  # the broker went flat, we still track the trade (a phantom)
+        asyncio.run(ctl.periodic_reconcile())
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason is None  # one check is not enough (a fill may be on its way)
+        clock.advance(timedelta(seconds=30))
+        asyncio.run(ctl.periodic_reconcile())
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason == "POSITION_MISMATCH"
+            assert s.query(AuditLog).filter_by(action="reconcile.mismatch").count() == 1
+        alerts = [n for n in ctl.notices if n["title"] == "Position mismatch"]
+        assert len(alerts) == 1 and f"MNQ ours {qty} vs broker 0" in alerts[0]["detail"]
+        clock.advance(timedelta(seconds=30))
+        asyncio.run(ctl.periodic_reconcile())  # the same mismatch is not alerted again
+        assert len([n for n in ctl.notices if n["title"] == "Position mismatch"]) == 1
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_reconcile_mismatch_that_clears_before_the_second_check_does_nothing(authed, clock):
+    aid, _ref, qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        fake.positions = []
+        asyncio.run(ctl.periodic_reconcile())
+        fake.positions = [Position("LIVE1", "MNQ", qty, D(20000))]
+        clock.advance(timedelta(seconds=30))
+        asyncio.run(ctl.periodic_reconcile())
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason is None
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_reconcile_runs_at_most_every_30_seconds(authed, clock):
+    aid, _ref, _qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        fake.positions = []
+        asyncio.run(ctl.periodic_reconcile())
+        clock.advance(timedelta(seconds=29))
+        asyncio.run(ctl.periodic_reconcile())  # too soon: not a second check
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason is None
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_reconcile_skips_an_unreadable_broker(authed, clock):
+    aid, _ref, _qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        fake.fail = True
+        _reconcile_twice(ctl, clock)
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason is None
+        assert not any(n["title"] == "Position mismatch" for n in ctl.notices)
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_reconcile_skips_an_account_whose_trade_is_closing(authed, clock):
+    aid, ref, _qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        ctl.om.trades[ref].closing = "STRATEGY_EXIT"  # retry_closing owns it
+        fake.positions = []
+        _reconcile_twice(ctl, clock)
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason is None
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_reconcile_keeps_an_earlier_pause_reason_and_still_alerts(authed, clock):
+    aid, _ref, _qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        with app2.state.sessionmaker() as s:
+            s.get(Account, aid).paused_reason = "KILL_SWITCH"
+            s.commit()
+        fake.positions = [Position("LIVE1", "MNQ", 7, D(20000))]  # a size we did not place
+        _reconcile_twice(ctl, clock)
+        with app2.state.sessionmaker() as s:
+            assert s.get(Account, aid).paused_reason == "KILL_SWITCH"
+        assert any(n["title"] == "Position mismatch" and "broker 7" in n["detail"] for n in ctl.notices)
+    finally:
+        cm.__exit__(None, None, None)
+
+
+def test_reconcile_finds_a_position_on_an_armed_account_we_do_not_track(authed, clock):
+    aid, ref, _qty, fake, app2, ctl, cm = _recovered(authed, clock)
+    try:
+        ctl.om.trades.pop(ref)  # nothing of ours on the account any more
+        with app2.state.sessionmaker() as s:
+            s.get(Account, aid).armed = True
+            s.commit()
+        fake.positions = [Position("LIVE1", "MGC", -1, D(2000))]
+        _reconcile_twice(ctl, clock)
+        with app2.state.sessionmaker() as s:
+            a = s.get(Account, aid)
+            assert a.paused_reason == "POSITION_MISMATCH" and not a.armed
+        assert fake.flattened == []  # nothing is flattened by the reconcile
+    finally:
+        cm.__exit__(None, None, None)
+
+
+# ---------- code review 2026-12-08 #5 remainder: a failed second leg's round trip reaches the day stats ----------
+def test_failed_second_leg_round_trip_is_booked_and_counted(authed, clock):
+    from app.execution.order_manager import FlattenedAfterFailure
+    from app.models import DailyAccountStats as DayStats
+    from app.models import Order
+
+    aid, _ref = open_trade(authed, clock)
+    ctl = authed.app.state.controller
+    asyncio.run(ctl.flatten_all("t"))
+    sim, om = ctl.adapter.sim, ctl.om
+    orig = om.open_trade
+
+    async def second_leg_fails(account, *a, **k):  # what the order manager does when leg B is rejected
+        t = await orig(account, *a, **k)
+        t.closing = "EMERGENCY_FLATTEN"
+        await sim.flatten(account)
+        raise FlattenedAfterFailure(t, "leg B rejected")
+
+    om.open_trade = second_leg_fails
+    with authed.app.state.sessionmaker() as s:
+        sig = s.query(Signal).one()
+        sig.status = "PASS"
+        s.query(Trade).delete()
+        s.query(Order).delete()
+        for d in s.query(DayStats).all():
+            d.trades = 0
+        s.commit()
+        sid = sig.id
+    try:
+        res = asyncio.run(ctl.execute(sid, "automation"))
+    finally:
+        om.open_trade = orig
+    assert not res[0].ok and res[0].reason == "ORDER_FAILED"
+    with authed.app.state.sessionmaker() as s:
+        assert s.get(Account, aid).paused_reason == "ORDER_REJECTS"
+        row = s.query(Trade).one()
+        assert row.closed_at is not None and row.exit_reason == "EMERGENCY_FLATTEN" and row.pnl_usd is not None
+        assert sum(d.trades for d in s.query(DayStats).filter_by(account_id=aid)) == 1
+    assert om.trades == {}

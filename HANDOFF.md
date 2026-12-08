@@ -778,6 +778,9 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
   D218 early closes 2027 (UNVERIFIED), D219 sales drafts (video, landing, legal drafts — nothing published), D220 live
   exit fills get the plan fee, D221 watchdog verifies every live stop order exists (missing → flatten + pause),
   D222 no phantom sibling after an account flatten, unbookable trades stop being tracked, delete refuses an open
-  broker position.
+  broker position, D223 in-session reconcile every 30 s (same mismatch twice → alert + pause, never flattens),
+  D224 a failed second leg's first-leg round trip is booked + counted in day stats; 2027 early closes cross-checked
+  (4 third-party calendars agree, CME site 503 → still UNVERIFIED). HyperFrames UI (glass, aurora, count-up,
+  chart-story, title lockups, ticker; frontend/src/motion, Apache-2.0 attribution) + safe security fixes in progress.
 - Publish flow (no Part B): revert the latest "Re-apply Part B" commit → full tests → push → dispatch desktop.yml
   (build_type=full) → check desktop-latest body commit → revert the revert ("Re-apply Part B …") → push.

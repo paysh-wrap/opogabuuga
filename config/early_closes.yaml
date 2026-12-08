@@ -9,5 +9,5 @@ days:
   "2026-11-27": {close_et: "13:15", note: "day after Thanksgiving, equity index early close"}
   "2026-12-24": {close_et: "13:15", note: "Christmas Eve, equity index early close"}
   "2026-12-25": {close_et: "closed", note: "Christmas Day, CME closed"}
-  "2027-01-01": {close_et: "closed", note: "New Year's Day, CME closed (third-party, W6 scan 2026-12-08)"}
-  "2027-01-18": {close_et: "13:00", note: "MLK Day, equity halt 12:00 CT (third-party, W6 scan 2026-12-08; recheck CME ~2027-01-04)"}
+  "2027-01-01": {close_et: "closed", note: "New Year's Day, CME closed (4 third-party calendars agree 2026-12-08; cmegroup.com 503)"}
+  "2027-01-18": {close_et: "13:00", note: "MLK Day, equity halt 12:00 CT (4 third-party calendars agree, markethours.io says closed; cmegroup.com 503 on 2026-12-08: recheck ~2027-01-04)"}

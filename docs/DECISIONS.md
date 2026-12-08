@@ -1304,6 +1304,10 @@ only; no mock data. Commit 21d85d9. NOT released (next release needs the owner's
 ## D218 (W6 last-30-days scan 2026-12-08): early closes 2027-01-01 closed, 2027-01-18 (MLK) 13:00 ET — UNVERIFIED
 Added to config/early_closes.yaml (editable); D179 behaviour unchanged (no entries from close−45 min, flatten close−20).
 Confirm against the CME holiday calendar before those dates. Commit fd8206d.
+Cross-check 2026-12-08 (later): crosstrade.io, financecalendar.com, marketframework.com and tradesearcher.ai agree (Jan 1
+closed; MLK equity halt 12:00 CT = 13:00 ET, reopen 17:00 CT); markethours.io lists MLK as a full closure (if so, no
+trading happens anyway). cmegroup.com/trading-hours.html answered 503 twice, so the dates stay UNVERIFIED until CME's
+own page is read (~2027-01-04). No value changed.
 
 ## D219 (final mission step 9): sales material is DRAFT only
 HyperFrames demo video (42 s, 16:9 + 9:16), landing page, EULA / risk disclosure / privacy drafts and the lawyer
@@ -1343,3 +1347,20 @@ together). Not released yet.
   (its MLL / kill-switch watch would end). Not readable / not visible in NinjaTrader (old or wrong id, D206) still
   deletes — real accounts with history were already refused.
 
+
+## D223 (code review 2026-12-08 #6): in-session broker reconcile
+The safety watchdog compares broker positions with our open trades every 30 s (armed accounts + accounts holding a trade
+of ours; `controller.periodic_reconcile`, `RECONCILE_EVERY_S`). Only the SAME mismatch on two checks in a row acts (a fill
+on its way is never one): audit `reconcile.mismatch`, "Position mismatch" alert with both sizes, pause POSITION_MISMATCH
+(never auto-resumes; an account already paused keeps its reason). Accounts with a trade being closed are skipped
+(retry_closing owns them); an unreadable account is skipped that round. Nothing is flattened by the reconcile
+(auto-flatten of an untracked position = user decision, not built). Branch only, not released.
+
+## D224 (code review 2026-12-08 #5 remainder): a failed second leg's round trip is booked
+When a later leg is rejected after an earlier MARKET leg was placed and the emergency flatten is accepted, the order
+manager keeps that trade tracked in closing (EMERGENCY_FLATTEN) with its placed legs only and raises
+`FlattenedAfterFailure` (a BrokerError). The controller still pauses ORDER_REJECTS, and now also writes the trade row
+(placed contracts, risk scaled), counts it in the day's trades and applies the fills, so the entry + flatten exit book
+the real P&L into day stats (retry_closing books it "P&L unverified" if no fill comes). Limit entries and a first-leg
+failure keep the old behaviour (nothing to book). The 2–3R re-check after a fill is skipped for a trade that is already
+being flattened (it could only flatten again). Branch only, not released.
