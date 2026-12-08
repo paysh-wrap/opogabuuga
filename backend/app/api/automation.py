@@ -96,7 +96,11 @@ async def _preflight(request: Request, db: Session) -> dict[str, Any]:
             feeds_ok &= feed_status(ss.last_heartbeat_ms, tf, now, 2) in ("FRESH", "CLOSED")
     if not st.market.states:
         feeds_ok = False
-    reconciled = not await c.reconcile(db)
+    try:
+        reconciled = not await c.reconcile(db)
+    except BrokerError as e:  # D204: a broker read failure fails the check (never an internal error)
+        reconciled = False
+        c.notify("error", "Pre-flight: broker positions could not be read", str(e)[:200], "automation")
     sess = session_date(now)
     proxy = st.rules.rules.instrument("MNQ").bias_proxy
     from app.monitor.clocksync import cached_measure
