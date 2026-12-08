@@ -39,7 +39,7 @@ copied (non-negotiable 6).
 | op | args | result |
 |---|---|---|
 | `snapshot` | – | `{"accounts":[{"name","netLiq","openPnl","positions":[{"symbol","contract","netPos","netPrice"}],"workingOrders":[{"orderId","symbol","contract","action","qty","orderType","price","stopPrice"}]}]}` |
-| `place_bracket` | `account, contract, action (buy/sell), qty, orderType (market/limit), limitPrice?, stopLoss, takeProfit, clOrdId` | `{"orderId","stopId","tpId"}` |
+| `place_bracket` | `account, contract, action (buy/sell), qty, orderType (market/limit), limitPrice?, stopLoss, takeProfit, clOrdId, addOn?` | `{"orderId","stopId","tpId"}` |
 | `modify_stop` | `account, orderId, stopPrice` | `{}` (command ack only; Paytience verifies with a snapshot) |
 | `cancel_all` | `account` | `{}` |
 | `cancel_order` | `account, orderId` | `{}` (only an unfilled entry; the add-on refuses a protective order) |
@@ -57,6 +57,13 @@ copied (non-negotiable 6).
   - `{"type":"fill","account","executionId","orderId","symbol","action":"Buy|Sell","qty","price","timestamp"}`
   - `{"type":"pnl","account","netLiq","openPnl","timestamp"}`
   - `{"type":"ping"}`
+
+## Add-on brackets (D196)
+- Default: the add-on refuses a bracket while the account has a position or any working order on that instrument.
+- `addOn: true` (Paytience sets it on a Drawdown Guard leg B, and on a new trade beside an open SAME-direction trade on
+  that account + symbol, e.g. D145 / D181, which risk code already approved): allowed only beside a same-direction
+  position and AnkhReflect's own orders. An opposite position, an opposite working entry, or any order not placed by
+  AnkhReflect refuses it. It never permits a hedge. Rule: `Core/BracketGuard.cs`.
 
 ## Error rules (same as CrossTrade, D-review fixes)
 - Not connected:

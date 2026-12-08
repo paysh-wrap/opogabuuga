@@ -1230,3 +1230,11 @@ strategy.ai_duo_cfg.windows = MGC 09:36–11:30, MNQ 09:36–11:30 (still editab
 - Wrong passwords: 5 per 5 minutes, then 429. Unlock, failed attempts and lock are all audited.
 - The lock gates the OPTION only. An already saved bridge keeps protecting open positions, so a UI lock never cuts a
   live safety path off.
+
+## D196 (user 2026-12-07): AnkhReflect add-on brackets
+The NinjaTrader add-on refused any second bracket on an instrument with a position (one-position rule), which blocked the
+Drawdown Guard leg B, D145 add-to-winners and D181 Order Flow beside MAIN (CrossTrade had no such limit). Paytience now
+marks `BracketRequest.add_on` (order_manager: legs after the first, or a new trade beside an open same-direction trade on the
+same account + symbol); the adapter sends `addOn: true`; the add-on (Core/BracketGuard.cs) allows it only beside a
+same-direction position and its own AR- orders. Opposite position / opposite working entry / foreign order → refused.
+Paytience's own risk, hedge-lock and max-position rules are unchanged; this only stops the bridge blocking what they approved.

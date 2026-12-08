@@ -565,3 +565,27 @@ async def test_gala_runner_stop_skipped_without_runner_or_while_closing(env):
     assert await om.runner_stop(t.trade_id, D(20005), "GALA_CANDLE_TRAIL", D(20019)) == []
     t.legs[1].closed, t.closing = False, "FLATTEN"
     assert await om.runner_stop(t.trade_id, D(20005), "GALA_CANDLE_TRAIL", D(20019)) == []
+
+
+async def test_add_on_marks_second_leg_and_same_direction_stack_only(env):
+    """D196: AnkhReflect needs add_on on a second leg / same-direction trade; an opposite trade is never marked."""
+    sim, om, _ = env
+    sent: list[tuple[str, bool]] = []
+    orig = sim.place_bracket
+
+    async def spy(acct, req):
+        sent.append((req.client_id, req.add_on))
+        return await orig(acct, req)
+
+    sim.place_bracket = spy
+    guard_plan = apply_guard(build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20), T, 2)
+    await opened(sim, om, guard_plan, 3, True)
+    assert [a for _, a in sent] == [False, True]  # leg A plain, leg B add-on
+    sent.clear()
+    plain = build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20)
+    await om.open_trade("A", "MNQ", plain, 1, False, T, TV, AT, WIN, trade_id="T-add")
+    assert sent == [("T-add-ONLY", True)]  # beside the open long: same direction
+    sent.clear()
+    short = build_trade_plan(Direction.SHORT, D(20000), D(20019), D(19930), T, 4, 20)
+    await om.open_trade("A", "MNQ", short, 1, False, T, TV, AT, WIN, trade_id="T-opp")
+    assert sent == [("T-opp-ONLY", False)]  # opposite direction: never an add-on

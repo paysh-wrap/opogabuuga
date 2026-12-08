@@ -100,8 +100,8 @@ namespace AnkhReflect.Tests
             lock (_gate)
             {
                 Acct a = Get(r.Account);
-                if (a.NetPos != 0) throw new BrokerException("account already has a position; refusing a new bracket", false);
-                if (a.Orders.Count > 0) throw new BrokerException("account has a working order; refusing a new bracket", false);
+                string why = BracketGuard.Check(r.AddOn, r.Action == "buy", a.NetPos, a.Orders.Select(o => new KeyValuePair<string, string>(o.OrderId, o.Action)));
+                if (why != null) throw new BrokerException("account " + why, false);
                 string e = "AR-" + r.ClOrdId + "-E", s = "AR-" + r.ClOrdId + "-S", t = "AR-" + r.ClOrdId + "-T";
                 if (a.Orders.Any(o => o.OrderId == e) || _fills.Any(f => f.OrderId == e))
                     throw new BrokerException("duplicate clOrdId " + r.ClOrdId + ": refusing to place twice", false);

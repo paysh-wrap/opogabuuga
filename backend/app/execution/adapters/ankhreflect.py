@@ -288,6 +288,8 @@ class AnkhReflectAdapter:
             "takeProfit": str(req.take_profit),
             "clOrdId": req.client_id[:64],
         }
+        if req.add_on:
+            args["addOn"] = True  # D196: same-direction add; the add-on still refuses any hedge
         if req.entry_type == "LIMIT":
             if req.limit_price is None:
                 raise BrokerError("limit entry without a limit price")

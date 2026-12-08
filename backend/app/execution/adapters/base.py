@@ -83,6 +83,9 @@ class BracketRequest:
     take_profit: Decimal
     entry_type: Literal["MARKET", "LIMIT"] = "MARKET"
     limit_price: Decimal | None = None
+    # D196: a same-direction second leg / approved add beside an open position of the same trade direction.
+    # Only AnkhReflect reads it (its add-on refuses a second bracket otherwise); it never permits a hedge.
+    add_on: bool = False
 
     def __post_init__(self) -> None:
         if self.qty < 1:

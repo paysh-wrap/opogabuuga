@@ -176,6 +176,7 @@ namespace AnkhReflect.Core
             r.StopLoss = Json.Dec(a, "stopLoss", true).Value;
             r.TakeProfit = Json.Dec(a, "takeProfit", true).Value;
             r.ClOrdId = Json.Str(a, "clOrdId", true);
+            object ao; r.AddOn = a.TryGetValue("addOn", out ao) && ao is bool && (bool)ao;
             if (r.ClOrdId.Length == 0 || r.ClOrdId.Length > 64) throw new ArgumentException("clOrdId");
             if (r.StopLoss <= 0 || r.TakeProfit <= 0) throw new ArgumentException("stopLoss / takeProfit must be positive");
             bool buy = act == "buy";

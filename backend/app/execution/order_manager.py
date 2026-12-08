@@ -219,7 +219,13 @@ class OrderManager:
             rr_window,
             pending_until=limit_deadline if limit else None,
         )
-        for leg in t.legs:
+        # D196: a second leg, or a new trade beside an open SAME-direction trade on this account + symbol (risk already
+        # approved it: D145 / D181 / Drawdown Guard legs), is marked add_on. An opposite trade is never marked.
+        stacks = any(
+            o.account == account and o.symbol == symbol and not o.closed and o.d is plan.direction
+            for o in self.trades.values()
+        )
+        for i, leg in enumerate(t.legs):
             try:
                 ack = await self.adapter.place_bracket(
                     account,
@@ -232,6 +238,7 @@ class OrderManager:
                         leg.take_profit,
                         "LIMIT" if limit else "MARKET",
                         plan.entry if limit else None,
+                        add_on=i > 0 or stacks,
                     ),
                 )
             except BrokerError as e:

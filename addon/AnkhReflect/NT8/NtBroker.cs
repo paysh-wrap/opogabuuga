@@ -340,12 +340,12 @@ namespace NinjaTrader.NinjaScript.AddOns
             string e = "AR-" + cl + "-E", s = "AR-" + cl + "-S", t = "AR-" + cl + "-T";
 
             bool buy = r.Action == "buy";
-            // Hedge / reversal guard on top of Paytience's own rule: one position per account, nothing else working.
-            if (NetPos(a, inst) != 0)
-                throw new BrokerException("account " + r.Account + " already has a position in " + r.Contract + "; refusing a new bracket", false);
-            foreach (Order w in LiveOrders(a))
-                if (w.Instrument == inst)
-                    throw new BrokerException("account " + r.Account + " has a working order (" + IdOf(w) + ") on " + r.Contract + "; refusing a new bracket", false);
+            // Hedge / reversal guard on top of Paytience's own rules (BracketGuard, D196): one position per account unless
+            // Paytience marks a same-direction add-on; never beside an opposite position or entry.
+            var working = new List<KeyValuePair<string, string>>();
+            foreach (Order w in LiveOrders(a)) if (w.Instrument == inst) working.Add(new KeyValuePair<string, string>(IdOf(w), ActionName(w.OrderAction)));
+            string why = BracketGuard.Check(r.AddOn, buy, NetPos(a, inst), working);
+            if (why != null) throw new BrokerException("account " + r.Account + " " + why + " (" + r.Contract + ")", false);
 
             Bracket b;
             lock (_gate)

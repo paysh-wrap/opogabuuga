@@ -56,6 +56,7 @@ namespace AnkhReflect.Core
         public decimal StopLoss;
         public decimal TakeProfit;
         public string ClOrdId;
+        public bool AddOn;         // D196: same-direction second leg / add, approved by Paytience
     }
 
     public sealed class BracketResult

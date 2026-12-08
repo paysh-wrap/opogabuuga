@@ -593,6 +593,39 @@ namespace AnkhReflect.Tests
 
         static void RegisterSelfTest()
         {
+            T("guard: default refuses any position or working order", () =>
+            {
+                Eq(BracketGuard.Check(false, true, 0, new KeyValuePair<string, string>[0]), null);
+                True(BracketGuard.Check(false, true, 1, new KeyValuePair<string, string>[0]) != null);
+                True(BracketGuard.Check(false, true, 0, new[] { new KeyValuePair<string, string>("AR-x-S", "Sell") }) != null);
+            });
+            T("guard: add-on allowed beside same-direction position and our own orders", () =>
+            {
+                var own = new[] { new KeyValuePair<string, string>("AR-a-S", "Sell"), new KeyValuePair<string, string>("AR-a-T", "Sell"), new KeyValuePair<string, string>("AR-a-E", "Buy") };
+                Eq(BracketGuard.Check(true, true, 2, own), null);
+                Eq(BracketGuard.Check(true, true, 0, own), null); // leg A entry still working
+                Eq(BracketGuard.Check(true, false, -1, new[] { new KeyValuePair<string, string>("AR-b-S", "Buy") }), null);
+            });
+            T("guard: add-on never hedges and never stacks on foreign orders", () =>
+            {
+                True(BracketGuard.Check(true, false, 1, new KeyValuePair<string, string>[0]) != null);  // short beside long
+                True(BracketGuard.Check(true, true, -2, new KeyValuePair<string, string>[0]) != null);  // long beside short
+                True(BracketGuard.Check(true, true, 0, new[] { new KeyValuePair<string, string>("AR-c-E", "Sell") }) != null); // opposite entry
+                True(BracketGuard.Check(true, true, 1, new[] { new KeyValuePair<string, string>("12345", "Sell") }) != null);  // manual order
+            });
+            T("dispatcher: addOn flag reaches the broker, absent = false", async () =>
+            {
+                var fb = new FakeBroker("Sim101");
+                var d = new CommandDispatcher(fb, null, () => 2026);
+                string args = "{\"account\":\"Sim101\",\"contract\":\"MNQ 12-26\",\"action\":\"buy\",\"qty\":1,\"orderType\":\"market\",\"stopLoss\":\"100\",\"takeProfit\":\"200\",\"clOrdId\":\"A1\"";
+                await Send(d, "place_bracket", args + "}", "c1");
+                Eq(fb.LastBracket.AddOn, false);
+                var r = await Send(d, "place_bracket", args.Replace("A1", "A2") + ",\"addOn\":true}", "c2");
+                Eq(fb.LastBracket.AddOn, true);
+                Eq(r["ok"], true, "same-direction add-on accepted beside the first leg");
+                var r3 = await Send(d, "place_bracket", args.Replace("A1", "A3").Replace("\"buy\"", "\"sell\"").Replace("\"100\"", "\"300\"") + ",\"addOn\":true}", "c3");
+                Eq(r3["ok"], false, "opposite add-on refused");
+            });
             T("selftest: only Sim accounts are allowed", () =>
             {
                 True(SelfTestRunner.AccountAllowed("Sim101") && SelfTestRunner.AccountAllowed("sim102") && SelfTestRunner.AccountAllowed("Playback101"));

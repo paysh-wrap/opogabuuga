@@ -343,3 +343,15 @@ def test_d195_stored_hash_is_argon2_and_rejects_wrong_passwords():
 
     assert DEV_PASSWORD_HASH.startswith("$argon2id$")
     assert check_password("not-the-password") is False
+
+
+def test_add_on_flag_is_sent_only_when_marked():
+    def h(op, args):
+        return _ok({"orderId": "E1", "stopId": "S1", "tpId": "T1"}) if op == "place_bracket" else _ok()
+
+    link, ad, addon = _setup(h)
+    add = BracketRequest("cid-2", "MNQ", "BUY", 1, stop=D("19900"), take_profit=D("20100"), add_on=True)
+    asyncio.run(ad.place_bracket(ACCT, REQ))
+    asyncio.run(ad.place_bracket(ACCT, add))
+    assert "addOn" not in addon.sent[0]["args"]
+    assert addon.sent[1]["args"]["addOn"] is True
