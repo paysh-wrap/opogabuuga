@@ -491,7 +491,31 @@ namespace NinjaTrader.NinjaScript.AddOns
             if (insts.Count == 0) return; // already flat, nothing working
             try { a.Flatten(insts); } // VERIFY: Account.Flatten(ICollection<Instrument>) closes positions and cancels working orders
             catch (Exception ex) { throw new BrokerException("flatten failed (" + ex.Message + "); outcome unknown", true); }
+            // NinjaTrader's own Flatten can time out ("Close operation failed"). Confirm flat; else cancel and close with market orders.
+            if (await FlatWithin(a, insts, 6000)) return;
+            _log("Flatten not confirmed: cancelling orders and closing with market orders on " + a.Name);
+            try { List<Order> live = LiveOrders(a); if (live.Count > 0) a.Cancel(live); } catch (Exception ex) { _log("fallback cancel: " + ex.Message); }
+            foreach (Instrument i in insts)
+            {
+                int n = NetPos(a, i);
+                if (n == 0) continue;
+                Order mkt = a.CreateOrder(i, n > 0 ? OrderAction.Sell : OrderAction.BuyToCover, OrderType.Market, OrderEntry.Automated, TimeInForce.Day, Math.Abs(n), 0, 0, string.Empty, "AR-flatten", NinjaTrader.Core.Globals.MaxDate, null);
+                a.Submit(new[] { mkt });
+            }
+            if (!await FlatWithin(a, insts, 6000)) throw new BrokerException("flatten not confirmed after market close; outcome unknown", true);
             await Task.Yield();
+        }
+
+        async Task<bool> FlatWithin(Account a, List<Instrument> insts, int ms)
+        {
+            for (int t = 0; t < ms; t += 100)
+            {
+                bool flat = true;
+                foreach (Instrument i in insts) if (NetPos(a, i) != 0) flat = false;
+                if (flat && LiveOrders(a).Count(o => insts.Contains(o.Instrument)) == 0) return true;
+                await Task.Delay(100);
+            }
+            return false;
         }
 
         // ---------- events ----------
