@@ -761,3 +761,17 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
 - Verified here: C# 47/47, interop 27/27, NT8check builds, make test 1824 passed (100% cov), frontend 187. NOT yet run in real NinjaTrader (needs Windows). TradingView webhook code untouched (36 webhook tests pass).
 
 - 2026-12-05 save: restore from GitHub paysh-wrap/opogabuuga branch ccr-da1df75f-kd32k3 @ d557767 (full history). paytience_snapshot.tgz.b64.part00 = code-only snapshot of that commit (no docs/results, data, csv/json). The bundle parts here are older.
+
+### 2026-12-08 — LIVE + final mission (branch ccr-b8332166-7u3hki)
+- Owner LIVE on Lucid BIG SABALI (LTE100101997450001, EVAL, lucid_pro_100k) on FULL-AUTO through AnkhReflect (CrossTrade
+  replaced). Last release on the Update button: 011a563 (no Part B). D199–D210 this day (see DECISIONS.md).
+- Final mission plan docs/superpowers/plans/2026-12-08-final-mission-plan.md; ledger docs/results/final_mission/PROGRESS.md.
+  Reports: security/, code_review/, speed_noise/, ui/ (+shots), winrate/, business/.
+- Built on the branch, NOT released (needs owner OK, accounts disarmed, outside 06:40–16:45 ET), D211–D216:
+  AnkhReflect entry-fill-before-reply race fixed (was booked EXTERNAL → no management, P&L 0); stale live P&L > 30 s
+  fails closed; partial fills accumulate; unverified close keeps the loss streak; pumps never die silently; add-on
+  MaxQty 100; pre-auth force-install CSRF guard; notification dedup (648-unread) + bell = warn/error; /api/strategies
+  443 → 19 ms. Tests: backend 1900 passed, frontend 202, add-on 51/51.
+- Nothing ships for win/pass rate (W4 noise; W2/W3/W5 need the 1-min MNQ.v.0/MGC.v.0 cache back).
+- Publish flow (no Part B): revert the latest "Re-apply Part B" commit → full tests → push → dispatch desktop.yml
+  (build_type=full) → check desktop-latest body commit → revert the revert ("Re-apply Part B …") → push.
