@@ -63,6 +63,7 @@ def ensure_env() -> None:
             "PAYTIENCE_COOKIE_SECURE=false\n",
             encoding="utf-8",
         )
+    restrict_env_acl(env_file)
     for line in env_file.read_text(encoding="utf-8").splitlines():
         if "=" in line and not line.startswith("#"):
             k, v = line.split("=", 1)
@@ -80,6 +81,37 @@ def ensure_env() -> None:
         os.environ["PAYTIENCE_UPDATES_DIR"] = str(DATA / "updates")
         (DATA / "updates").mkdir(exist_ok=True)
     os.environ["PAYTIENCE_TUNNEL_AUTOSTART"] = "true"  # ngrok static domain if saved, else Cloudflare quick tunnel + warning
+
+
+def restrict_env_acl(env_file: Path, run=subprocess.run, is_windows: bool | None = None) -> bool:
+    """Audit #6 (minimum): on Windows only, restrict paytience-data/.env to the current user (icacls). Best effort:
+    any failure is logged and ignored, startup never fails. Non-Windows does nothing. The key is not moved or re-read."""
+    if not (WIN if is_windows is None else is_windows):
+        return False
+    try:
+        user = os.environ.get("USERNAME", "")
+        if not user:
+            return False
+        r = run(["icacls", str(env_file), "/inheritance:r", "/grant:r", f"{user}:F"],
+                capture_output=True, text=True, check=False, timeout=15)
+        if r.returncode:
+            print(f"  note: could not restrict .env permissions (icacls exit {r.returncode}); continuing")
+            return False
+        return True
+    except Exception as e:  # noqa: BLE001 - never block startup
+        print(f"  note: could not restrict .env permissions ({type(e).__name__}); continuing")
+        return False
+
+
+def bind_host() -> str:
+    """Audit #4 (opt-in): PAYTIENCE_BIND=local binds 127.0.0.1; unset or anything else = 0.0.0.0 (phone/LAN access, as today)."""
+    return "127.0.0.1" if os.environ.get("PAYTIENCE_BIND", "").strip().lower() == "local" else "0.0.0.0"  # noqa: S104
+
+
+def uvicorn_kwargs(host: str) -> dict:
+    """Audit #7: behind a tunnel every visitor is 127.0.0.1, so trust X-Forwarded-For ONLY from loopback (the tunnel
+    client). A direct LAN client is not in the allow-list, so it cannot spoof its address."""
+    return {"host": host, "port": PORT, "log_level": "warning", "proxy_headers": True, "forwarded_allow_ips": "127.0.0.1"}
 
 
 def migrate() -> None:
@@ -277,7 +309,7 @@ def serve(host: str) -> None:
 
     say(f"Paytience is running — open {ui_url()}  (PAPER mode — close this window to stop)")
     app = create_app()
-    server = uvicorn.Server(uvicorn.Config(app, host=host, port=PORT, log_level="warning"))
+    server = uvicorn.Server(uvicorn.Config(app, **uvicorn_kwargs(host)))
     app.state.request_shutdown = lambda: setattr(server, "should_exit", True)  # graceful exit for /api/system/shutdown
     try:
         server.run()
@@ -299,7 +331,7 @@ def main() -> None:
     # D104: install the AI tools in the background so the dashboard opens at once (retried on every start).
     threading.Thread(target=ensure_ai_tools, name="ai-tools", daemon=True).start()
     # Always reachable from your own devices (phone app on the same Wi-Fi or via Tailscale); login still required.
-    host = "0.0.0.0"
+    host = bind_host()
     addrs = set()
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
