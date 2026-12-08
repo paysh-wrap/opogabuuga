@@ -63,11 +63,13 @@ Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: dis
 | Review #6: no in-session reconcile (D223) | watchdog every 30 s; same mismatch twice → alert + pause POSITION_MISMATCH | 4779b26 |
 | Review #5 remainder (D224) | failed second leg: first leg's round trip booked + counted in day stats | 4779b26 |
 | Early closes 2027 cross-check | 4 third-party calendars agree; cmegroup.com 503 → still UNVERIFIED | 4779b26 |
+| HyperFrames UI (D225) | glass, aurora, count-up hero, chart-story bars, title lockups, ticker, recent-days bars | c5d36ca, 521ce77 |
+| Audit #7, #2 (code), #5 rest, #6 min, #4 opt-in (D226) | all inert until switched on; .env lock grant-first + read check | 452cfe4..231b501 |
 
 ## Open (owner decision or later work)
 - Reconcile follow-up (owner decision): auto-flatten a position Paytience does not track on an armed account? Today it
   alerts + pauses only.
 - Audit #1/#2 (copy protection + update integrity): separate release repo with no source token, Ed25519-signed
   update zips (needs a CI secret from the owner), thin client for customers (security/RESULTS.md §B).
-- Audit #4 LAN bind (phone app depends on it), #6 master key → OS keychain (needs a migration), #9 dev hash in builds.
+- Audit #2 signing key + CI secret (owner), #6 full keychain/DPAPI migration, #9 per-install dev secret.
 - Step 3 Part B (multi-week, never on the Update button without the owner's go-ahead), W3/W5 data.

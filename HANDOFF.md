@@ -781,6 +781,8 @@ SYNTHESIS.md if ever wanted (FUNDED-only). Tools installed: .claude/skills/last3
   broker position, D223 in-session reconcile every 30 s (same mismatch twice → alert + pause, never flattens),
   D224 a failed second leg's first-leg round trip is booked + counted in day stats; 2027 early closes cross-checked
   (4 third-party calendars agree, CME site 503 → still UNVERIFIED). HyperFrames UI (glass, aurora, count-up,
-  chart-story, title lockups, ticker; frontend/src/motion, Apache-2.0 attribution) + safe security fixes in progress.
+  chart-story, title lockups, ticker; frontend/src/motion, Apache-2.0 attribution; D225) and D226 security fixes
+  that are inert until switched on (proxy headers from loopback, optional update signature, add-on allow-list +
+  daily cap, .env lock, PAYTIENCE_BIND=local). Backend 1941 passed, frontend 211, add-on 55/55.
 - Publish flow (no Part B): revert the latest "Re-apply Part B" commit → full tests → push → dispatch desktop.yml
   (build_type=full) → check desktop-latest body commit → revert the revert ("Re-apply Part B …") → push.

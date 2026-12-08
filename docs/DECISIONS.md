@@ -1364,3 +1364,23 @@ manager keeps that trade tracked in closing (EMERGENCY_FLATTEN) with its placed 
 the real P&L into day stats (retry_closing books it "P&L unverified" if no fill comes). Limit entries and a first-leg
 failure keep the old behaviour (nothing to book). The 2–3R re-check after a fill is skipped for a trade that is already
 being flattened (it could only flatten again). Branch only, not released.
+
+## D225 (owner 2026-12-08 "where's my new U.I based off Hyperframes?"): web UI on the HyperFrames design + motion language
+frontend/src/motion/ ports HyperFrames units (Apache-2.0, attribution in docs/LICENSING.md + file headers; no HyperFrames
+or GSAP code shipped): CountUp (count-up / apple-money-count), ChartStory (chart-story / mk-progress-stat), Assemble
+(grid-card-assemble), TitleLockup (titlecard-lockup), GlassCard + global glass on `.rounded-xl.bg-card` /
+`.rounded-lg.bg-card` (liquid-glass blocks), AuroraBackground (aurora-drift, paused when hidden), Ticker (news-ticker,
+latest notifications), BadgePop. Today hero: ~3x P&L count-up, real cushion/DLL bars with $ and %, bulleted BLOCKED
+list; Dashboard: "Net P&L, last 7 sessions" bars from /api/pnl/daily. Theme rules kept (blue/gold text, ▲/▼ + sign,
+no mock data), prefers-reduced-motion = static, the 5 s refetch only tweens changed numbers. Shots + clips:
+docs/results/final_mission/ui/hyperframes/. Commits c5d36ca, 521ce77. Branch only, not released.
+
+## D226 (security audit 2026-12-08): fixes that change nothing until switched on
+#7 desktop uvicorn trusts X-Forwarded-For only from 127.0.0.1 (tunnel visitors keep their own IP for the login limit;
+LAN clients cannot spoof). #2 Ed25519 check of a `<zip>.sig` asset, inert while `updater.UPDATE_SIGNING_PUBLIC_KEY` is
+empty (key + CI secret = owner decision, docs/results/final_mission/security/SIGNING_HOWTO.md). #5 add-on settings
+AllowedAccounts (empty = all) and MaxOrdersPerAccountPerDay (0 = no cap) limit place_bracket only, never
+flatten/cancel/modify_stop (zip rebuilt; reinstall the add-on to get them; try on Sim101 first). #6 Windows: .env
+restricted to the user (grant first, inheritance removed only after, read check, /reset if unreadable; never blocks
+startup). #4 opt-in `PAYTIENCE_BIND=local` (unset = 0.0.0.0 as today, the phone app needs it). Open: #1 separate
+release distribution (Part B), #2 key, #3 thin client, #9 per-install dev secret. Commits 452cfe4..231b501.
