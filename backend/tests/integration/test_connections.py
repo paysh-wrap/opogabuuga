@@ -320,7 +320,7 @@ def test_dev_only_cards_and_indicators_hidden_when_locked(authed, mock_http):
     body = authed.get("/api/connections").json()
     ids = {c["id"] for c in body["connections"]}
     hidden = {"crosstrade", "ankhreflect", "databento", "alpha_vantage", "fred", "openbb", "fincept", "tradingagents", "ngrok", "tunnel"}
-    assert not (ids & hidden) and {"tradingview", "lucid", "tradovate", "discord"} <= ids
+    assert not (ids & hidden) and {"tradingview", "lucid", "discord"} <= ids and "tradovate" not in ids  # D209
     assert body["indicators"] == []
     assert authed.put("/api/live/readiness", json={"mode": "off"}).status_code == 403
     assert authed.put("/api/risk/fast-pass-stage/FUNDED", json={"enabled": True}).status_code == 403

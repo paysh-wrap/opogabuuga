@@ -1271,3 +1271,5 @@ Edit: real accounts only, disarmed, no open trade, id unique. Delete: disarmed, 
 
 ## D203 (user 2026-12-08): checklist broker route reads the live AnkhReflect add-on state
 Connected add-on = OK; saved but not connected = FAIL with the reason. /api/connections returns bridges{} status even while dev cards are hidden.
+
+## D209 (user 2026-12-08): direct Tradovate API card hidden (developer-only); AnkhReflect is the route. Held for the next release with the client-mode work.
