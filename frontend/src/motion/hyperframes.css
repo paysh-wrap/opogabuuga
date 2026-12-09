@@ -129,8 +129,10 @@ body { background-color: transparent !important; }
 .hf-orbit { display: flex; align-items: center; gap: 1rem; margin-top: .75rem; }
 .hf-orbit-stage { position: relative; width: 132px; height: 132px; flex: none; perspective: 520px; }
 .hf-orbit-ring { position: absolute; inset: 0; transform: rotateX(58deg) rotateZ(0deg); animation: hf-orbit-spin 24s linear infinite; }
-.hf-orbit-ring-1 { animation-duration: 32s; animation-direction: reverse; transform: rotateX(58deg) rotateY(18deg); }
-.hf-orbit-ring-2 { animation-duration: 40s; transform: rotateX(58deg) rotateY(-18deg); }
+.hf-orbit-ring-1 { animation-name: hf-orbit-spin-1; animation-duration: 32s; animation-direction: reverse; }
+.hf-orbit-ring-2 { animation-name: hf-orbit-spin-2; animation-duration: 40s; }
+@keyframes hf-orbit-spin-1 { from { transform: rotateX(58deg) rotateY(18deg) rotateZ(0deg); } to { transform: rotateX(58deg) rotateY(18deg) rotateZ(360deg); } }
+@keyframes hf-orbit-spin-2 { from { transform: rotateX(58deg) rotateY(-18deg) rotateZ(0deg); } to { transform: rotateX(58deg) rotateY(-18deg) rotateZ(360deg); } }
 @keyframes hf-orbit-spin { from { transform: rotateX(58deg) rotateZ(0deg); } to { transform: rotateX(58deg) rotateZ(360deg); } }
 .hf-orbit-track { fill: none; stroke: rgba(147, 197, 253, .14); stroke-width: 2.4; }
 .hf-orbit-arc { fill: none; stroke-width: 3.2; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%;

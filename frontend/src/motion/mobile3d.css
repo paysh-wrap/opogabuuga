@@ -37,7 +37,7 @@
 
 /* ---------- every size: 3D page entrance + nav glow ---------- */
 .mission main { perspective: 1400px; }
-.mission main > * { animation: m3d-enter .6s cubic-bezier(.215, .61, .355, 1) both; transform-origin: 50% 0; }
+.mission main > * { animation: m3d-enter .6s cubic-bezier(.215, .61, .355, 1) backwards; transform-origin: 50% 0; }
 .mission main > *:nth-child(2) { animation-delay: .06s; } .mission main > *:nth-child(3) { animation-delay: .12s; }
 .mission main > *:nth-child(4) { animation-delay: .18s; } .mission main > *:nth-child(n+5) { animation-delay: .24s; }
 @keyframes m3d-enter { from { opacity: 0; transform: rotateX(7deg) translateY(14px); } to { opacity: 1; transform: none; } }
@@ -63,4 +63,9 @@
 @media (prefers-reduced-motion: reduce) {
   .hf-tilt > * { transform: none !important; }
   .mission main button.border-gold { transition: none !important; }
+}
+
+/* phones: no per-card backdrop blur over the live WebGL canvas (the main jank/battery cost); solid glass instead */
+@media (max-width: 767px) {
+  .mission main :is(section, article).bg-card, .hf-glass { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background-color: rgba(15, 24, 50, .88) !important; }
 }

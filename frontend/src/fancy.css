@@ -60,10 +60,10 @@
 .mission ::-webkit-scrollbar { width: 10px; height: 10px; }
 .mission ::-webkit-scrollbar-thumb { background: #2F4585; border-radius: 8px; border: 2px solid #080D1C; }
 .mission ::-webkit-scrollbar-thumb:hover { background: #D4AF37; }
-.mission ::selection { background: rgba(var(--fx-gold), .35); color: #fff; }
+.mission ::selection { background: rgba(var(--fx-gold), .35); color: #F2D27A; }
 
 /* page-load stagger for grid children */
-.mission-bento > * { animation: lx-in .3s cubic-bezier(.2,.7,.2,1) both; }
+.mission-bento > * { animation: lx-in .3s cubic-bezier(.2,.7,.2,1) backwards; }
 .mission-bento > :nth-child(2) { animation-delay: 40ms; } .mission-bento > :nth-child(3) { animation-delay: 80ms; }
 .mission-bento > :nth-child(4) { animation-delay: 120ms; } .mission-bento > :nth-child(n+5) { animation-delay: 160ms; }
 

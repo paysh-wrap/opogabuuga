@@ -64,7 +64,10 @@ export default function Scene3D() {
       let mx = 0, my = 0;
       const move = (e: PointerEvent) => { mx = e.clientX / window.innerWidth - 0.5; my = e.clientY / window.innerHeight - 0.5; };
       let raf = 0, last = performance.now();
+      const frameMs = phone ? 33 : 0;   // phones: 30 fps cap (battery); desktop: display rate
       const tick = (t: number) => {
+        raf = requestAnimationFrame(tick);
+        if (frameMs && t - last < frameMs) return;
         const dt = Math.min(0.05, (t - last) / 1000); last = t;
         pts.rotation.z += dt * 0.025;
         core.rotation.x += dt * 0.08; core.rotation.y += dt * 0.11;
@@ -74,7 +77,6 @@ export default function Scene3D() {
         cam.position.y += (-my * 1.4 - cam.position.y) * 0.03;
         cam.lookAt(0, 0, 0);
         renderer.render(scene, cam);
-        raf = requestAnimationFrame(tick);
       };
       const vis = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } };
       window.addEventListener("resize", size);
