@@ -24,6 +24,8 @@ OK = ("LONG_ONLY", "SHORT_ONLY", "NEUTRAL")
 
 def proxies(rules: Any) -> list[str]:
     duo = set(rules.strategy.ai_duo_cfg.markets) if rules.strategy.ai_duo else set()  # D83: AI Duo markets
+    if rules.strategy.mgc_noise_candace:  # D229: the MGC add-on trades MGC with its own switch -> advise MGC too
+        duo.add("MGC")
     return sorted({i.bias_proxy for k, i in rules.instruments.items() if i.enabled or k in duo})
 
 

@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { etTime } from "../lib/time";
 import { signedUsd } from "../lib/insights";
+import { marketLabel } from "../lib/market";
 
 const card = "rounded-xl border border-border bg-card p-4";
 const usd = money;
@@ -144,7 +145,7 @@ export function BiasAndBlackouts() {
     <section className={card} data-testid="dash-bias">
       <h2 className="font-semibold text-gold">Bias &amp; blackouts</h2>
       {bias.data?.decisions.length === 0 && <p className="text-sm">Bias not run yet — advice unavailable; trading is unaffected (advice only).</p>}
-      {bias.data?.decisions.map((b) => <p key={b.proxy} className="text-sm">{b.proxy}: <b className="text-gold">{b.raw}</b> → {b.mapped}</p>)}
+      {bias.data?.decisions.map((b) => <p key={b.proxy} className="text-sm">{marketLabel(b.proxy)}: <b className="text-gold">{b.raw}</b> → {b.mapped}</p>)}
       {plan.data && !plan.data.calendar_loaded && <p className="text-sm text-goldLight">⚠ Calendar not loaded — no trading until it is.</p>}
       {plan.data?.calendar_loaded && plan.data.news.length === 0 && <p className="text-sm">No high-impact news today.</p>}
       {plan.data?.news.map((n) => <p key={n.at + n.title} className="text-sm">{etTime(n.at)} {n.title} · blackout {etTime(n.no_entry_from)}–{etTime(n.no_entry_until)}</p>)}

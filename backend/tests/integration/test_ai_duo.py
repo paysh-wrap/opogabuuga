@@ -561,3 +561,16 @@ def test_open_risk_counts_an_unfilled_entry_and_a_stop_past_break_even_keeps_onl
     assert pending == filled > 0
     leg.stop = t.plan.entry + t.d.sign * 5  # stop beyond break-even: only fee + slippage remain
     assert 0 < st.controller._open_risk(t) < filled
+
+
+def test_mgc_addon_gets_an_ai_call_even_when_the_market_switch_is_off(loaded_rules):
+    """D229: with "Also trade MGC" ON, TradingAgents advises MGC (via GLD) too: daily run and pre-session runs."""
+    from app.bias.ar_pre_session import markets
+    from app.bias.service import proxies
+
+    r = loaded_rules.rules
+    assert r.instruments["MGC"].enabled is False
+    assert "GLD" not in proxies(r) and "MGC" not in markets(r)
+    on = r.model_copy(update={"strategy": r.strategy.model_copy(update={"mgc_noise_candace": True})})
+    assert "GLD" in proxies(on) and "QQQ" in proxies(on)
+    assert markets(on).count("MGC") == 1 and "MNQ" in markets(on)

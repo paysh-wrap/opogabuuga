@@ -11,6 +11,7 @@ import { EvalPaceCard } from "../components/DashboardExtras";
 import { ApiError } from "../lib/api";
 import type { BentoAcct } from "../components/MissionBento";
 import { Assemble, BadgePop, ChartStory, CountUp, GlassCard, TitleLockup } from "../motion";
+import { marketLabel } from "../lib/market";
 
 interface Sig { id: number; symbol: string; profile: string; direction: string; status: string; skip_reason: string | null; score: string | null; at: string }
 interface Tr { id: number; account_id: number; symbol: string; direction: string; qty: number; entry: string; exit: string | null; pnl: string | null; net_r: string | null; exit_reason: string | null; opened_at: string }
@@ -192,7 +193,7 @@ export default function Today() {
         </div>
         {bias.data?.decisions.length === 0 && <p className="text-sm">Not run yet (runs 05:30, 08:30 and 09:00 ET). Advice only: it never blocks a trade (D176).</p>}
         {bias.data?.decisions.map((b, i) => (
-          <details key={i} className="text-sm" data-testid={`bias-${b.proxy}`}><summary>{b.proxy}: <b className="text-gold">{b.mapped}</b> ({b.raw})</summary>
+          <details key={i} className="text-sm" data-testid={`bias-${b.proxy}`}><summary>{marketLabel(b.proxy)}: <b className="text-gold">{b.mapped}</b> ({b.raw})</summary>
             {b.blend && <p className="mt-1 text-blueLight">Blend: {b.blend}</p>}
             <p className="whitespace-pre-wrap opacity-80">{b.reasoning.slice(0, 1500)}</p></details>
         ))}

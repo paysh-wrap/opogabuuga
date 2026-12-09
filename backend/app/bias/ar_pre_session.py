@@ -40,6 +40,8 @@ def enabled(rules: Any) -> bool:
 def markets(rules: Any) -> list[str]:
     """Markets advised: every enabled instrument plus the Order Flow markets, stable order."""
     syms = [s for s, i in rules.instruments.items() if i.enabled]
+    if rules.strategy.mgc_noise_candace and "MGC" in rules.instruments and "MGC" not in syms:  # D229: MGC add-on
+        syms.append("MGC")
     return syms + [s for s in rules.strategy.order_flow_cfg.instruments if s not in syms]
 
 
