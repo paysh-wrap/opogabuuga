@@ -69,3 +69,20 @@ where MNQ NOISE lost. 6 to 13 trades per stream and a gold downtrend sample prov
 To answer the real question, unlock Databento (or supply MNQ.v.0 / MGC.v.0 1m 2019-2026) and run the specified A vs B sim.
 
 Files: `scripts/addon.py` (run with `PYTHONPATH=backend:scripts`), `scripts/{lib,noise_candace,pull}.py` (copied from yf30), `results.json`. Raw CSVs in `data/` are not committed.
+
+## Follow-up: MGC NOISE on its OWN eval account (no MNQ), old Databento stream (SIMULATED)
+Script `scripts/db_mgc_own.py`, output `db_mgc_own.json`. Same simulator and rules; MNQ streams removed; MGC NOISE fixed micros ($250 stop each).
+"Running" = never reached the target before the data ended (still open, not passed). Best rows per plan (all rows in the json):
+
+| plan | MGC micros | pass % all | pass % 2021-23 | pass % 2024-26 | bust % 2024-26 | median days to pass | 5-yr profit |
+|---|---|---|---|---|---|---|---|
+| 25K | 1 | 16.6 | 0.0 | 29.5 | 3.0 | 56.5 | $3,060 |
+| 50K | 2 | 20.8 | 0.0 | 36.8 | 0.0 | 75 | $6,119 |
+| 100K | 2 | 18.1 | 0.0 | 32.1 | 0.0 | 227 | $6,119 |
+| 100K | 4 | 14.3 | 0.0 | 25.3 | 5.9 | 60.5 | $12,238 |
+| 150K | 2 | 58.6 | 0.0 | 69.5 | 0.0 | 482 (2024-26: 316) | $6,119 |
+| 150K | 6 | 17.7 | 0.0 | 31.5 | 8.9 | 83.5 | $18,357 |
+
+**Verdict: does not work as its own account.** MGC NOISE earns about $3.6 per trade per micro: too slow to reach the target in a
+reasonable time, and it never passes in 2021-23 (it lost money then). Sizing up makes passes faster but more accounts bust and most
+never finish. The 150K x2 row only "passes" after 1-2 years. Compare the MNQ 100K fast pass: 71.5 % in a median 88 days.
