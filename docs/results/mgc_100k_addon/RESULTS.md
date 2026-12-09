@@ -1,4 +1,40 @@
-# MGC add-on on Lucid Pro 100K fast pass: 30-day Yahoo test (SIMULATED, UNVERIFIED)
+# MGC add-on on Lucid Pro 100K fast pass (SIMULATED)
+
+## Main test: old Databento streams (2021-10 to 2026-10)
+Databento is locked, so this reuses the trade streams already committed from earlier Databento runs (MNQ.v.0, MGC.v.0, 1-minute)
+and the exact pass_fastest simulator (sim150 + brake150 bands + final_search patches; every start day, fees, EOD MLL + lock, DLL $1,800 +
+LucidScale, 40 % consistency, 38 % day stop, kill switch + room check, D57 shrink). Script: `scripts/db_addon.py`, output `db_results.json`.
+The lost days.pkl (trading-day list + bar opens) was rebuilt from the NYSE calendar and the CANDACE entry prices.
+
+**Gap vs the request:** no Databento MGC CANDACE stream exists, so B = MNQ fast pass + **MGC NOISE 1 micro only** (session15 `N5_MGC.csv`,
+$250 stop = `mgc_noise_candace_cfg.noise`). MGC CANDACE cannot be tested without new data. Pick = 2021-10..2023 (data starts 2021-10, not 2019).
+
+Reproduction of the built row (final_search/RESULTS.md 71.4 % / 87 d / judge 65.8 / pick 68.9 / $60.3K): **71.5 % / 88 d / 66.0 / 68.8 / $60.3K** (matches).
+
+| | window | pass % | bust/stuck % | still running % | median days to pass | 5-yr static profit |
+|---|---|---|---|---|---|---|
+| A MNQ only | all | 71.5 | 20.0 | 8.6 | 88 | $60,345 |
+| A | 2021-23 | 68.8 | 3.1 | 28.1 | 79 | |
+| A | 2024-26 (held out) | 66.0 | 18.8 | 15.2 | 90 | |
+| B + MGC NOISE 1 | all | 61.5 | 29.6 | 8.9 | 81 | $63,405 |
+| B | 2021-23 | 67.5 | 14.2 | 18.3 | 81.5 | |
+| B | 2024-26 (held out) | **49.2** | **35.0** | 15.8 | 73 | |
+
+MGC NOISE stand-alone, 1 micro, $ incl. costs:
+
+| period | trades | win % | PF | net $ | $/trade |
+|---|---|---|---|---|---|
+| all | 805 | 39.8 | 1.10 | +2,881 | +3.58 |
+| 2021-23 | 369 | 41.2 | 0.93 | -533 | -1.45 |
+| 2024-26 | 436 | 38.5 | 1.17 | +3,414 | +7.83 |
+
+**Verdict: HURTS.** On held-out 2024-26 the add-on cuts the pass rate from 66.0 % to 49.2 % and nearly doubles busts (18.8 % to 35.0 %),
+even though MGC NOISE made money in that period. The extra $250-risk position shares the same $3,000 drawdown and $1,800 DLL, so losing
+streaks on both markets stack. Faster median passes (73 vs 90 d) come only from the accounts that survive. It also fails the pick period
+(MGC NOISE PF 0.93 on 2021-23). Do not turn the MGC add-on on for the 100K fast pass. MGC CANDACE is untested (no data).
+
+---
+## Earlier side test: 30-day Yahoo data (SIMULATED, UNVERIFIED)
 
 **This is NOT the requested test.** Databento is locked (HTTP 403 `auth_account_locked`) and no old MNQ.v.0 / MGC.v.0 data survives,
 so the user chose the Yahoo fallback (same as D165). Data: Yahoo `MGC=F` / `MNQ=F`, 2-minute bars, 2026-11-03 to 2026-12-08
