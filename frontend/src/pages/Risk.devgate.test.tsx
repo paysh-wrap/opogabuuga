@@ -15,7 +15,10 @@ function mock(unlocked: boolean) {
     if (u === "/api/dashboard") return j({ accounts: [] });
     if (u === "/api/risk/low-risk") return j({ enabled: false, max_losses_per_day: 2, max_trades_per_day: 3 });
     if (u === "/api/risk/eval-mode") return j({ enabled: false });
-    if (u === "/api/risk/fast-eval") return j({ enabled: false, plan: "", options: [] });
+    if (u === "/api/risk/fast-eval") return j({ enabled: false, has_eval_accounts: false, confirm_phrase: "", verify: [], accounts: [], config: {
+      ladder: { enabled: false, steps: [], max_contracts: 0 }, harvest: { enabled: false, day_stop_pct_of_target: "0" },
+      early: { enabled: false, first_trades: 0, until_profit_frac: null, cushion_frac: "0", risk_pct: null, extra_contracts: 0 },
+      quality_day: { enabled: false, mode: "prev_day", trailing_days: 0 } } });
     if (u === "/api/risk/versions") return j({ versions: [] });
     if (u.startsWith("/api/rules")) return j({ rules: { eval: { drawdown_type: "EOD", daily_loss_limit: "600", consistency_max_day_pct: "40", profit_target: "1250", max_loss_limit: "24000" }, internal: { day_lockin_r: "2", kill_switch_mll_distance: "50", pause_below_risk_base: "500" } }, verify_paths: [], verified_paths: [], firm_version: 1 });
     if (u.startsWith("/api/logs")) return j({ logs: [] });
