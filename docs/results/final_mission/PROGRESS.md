@@ -49,6 +49,8 @@ Tests after each: backend 1890 → 1900 passed, frontend 202 passed, tsc clean, 
 RELEASED 2026-12-08 13:21 UTC (owner: "Publish now"): d8ab5db on the Update button (desktop.yml run 48068844601, no
 Part B); Part B re-applied on the branch as 42fa8ac. Install only when flat: disarm → Update → attest → pre-flight.
 
+## RELEASED 2026-12-08 21:58 ET: desktop-latest = b138c21 (run 48217181099, without Part B): adds the live "What runs now" Safety card (D228). Part B re-applied after.
+
 ## RELEASED 2026-12-08 16:50 ET: desktop-latest = e41af0d (run 48169511214, without Part B; zips not signed: no UPDATE_SIGNING_KEY secret yet)
 Everything in the table below up to 42cd133 is in this release (D217–D227, DPAPI opt-in, add-on limits code). Part B re-applied on the branch after the build (8d19abb).
 
