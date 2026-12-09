@@ -128,10 +128,31 @@ def qwen_model(kind: str, configured: str = "") -> str:
     return (configured or os.environ.get(f"PAYTIENCE_QWEN_{kind.upper()}_MODEL") or BEST_MODELS["qwen"][kind]).strip()
 
 
+FUNDS_MARKERS = (
+    "arrearage",
+    "insufficient_quota",
+    "insufficient balance",
+    "insufficientbalance",
+    "insufficient_balance",
+    "overdue",
+    "account balance",
+    "credit balance is too low",
+    "payment required",
+    "402",
+    "quota exceeded",
+    "exceeded your current quota",
+    "billing",
+)
+
+
 def explain_llm_error(err: str, provider: str, models: list[str]) -> str:
     """D116: a 403 / "Access to model denied" names the model(s) that were used, so the user can enable them in the
     provider console or set another id (Connections → model fields / PAYTIENCE_QWEN_*_MODEL)."""
     low = err.lower()
+    # D230: out of credit is checked first (DashScope "Arrearage" also says "Access denied").
+    if any(k in low for k in FUNDS_MARKERS):
+        name = LLM_NAMES.get(provider, provider).replace(" — default", "")
+        return f"{err} [{name} account needs funds: add credit in the provider console, then the next run retries]"
     if "denied" in low or "403" in low or "access to model" in low:
         used = ", ".join(dict.fromkeys(m for m in models if m))
         return f"{err} [{provider} model denied: {used or 'unknown'} — enable it for this key or set another model id]"
