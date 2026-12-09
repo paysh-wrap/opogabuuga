@@ -8,16 +8,16 @@
   content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
   background: conic-gradient(from var(--fx-a), rgba(var(--fx-gold), .95), rgba(var(--fx-blue), .35) 30%, rgba(var(--fx-gold), .95) 55%, rgba(var(--fx-blue), .35) 80%, rgba(var(--fx-gold), .95));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: fx-spin 8s linear infinite;
 }
-@keyframes fx-spin { to { --fx-a: 360deg; } }
+/* D228: the infinite fx-spin was removed (static gold/blue ring; WCAG 2.2.2, battery) */
 
 /* glass depth: layered shadows + hover lift on cards, glass modals */
 .mission main :is(section, article).bg-card {
   box-shadow: inset 0 1px 0 rgba(var(--fx-gold), .22), inset 0 0 24px rgba(var(--fx-blue), .05), 0 1px 2px rgba(0,0,0,.3), 0 6px 14px rgba(0,0,0,.22), 0 18px 36px -12px rgba(0,0,0,.4);
   transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease;
 }
-@media (hover: hover) { .mission main :is(section, article).bg-card:hover { transform: translateY(-2px);
+/* D228: one hover rule for every card, tilt cards included (keeps the useTilt angles instead of overriding them) */
+@media (hover: hover) and (pointer: fine) { .mission main :is(section, article).bg-card:hover { transform: perspective(900px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg)) translateY(-2px); will-change: transform;
   box-shadow: inset 0 1px 0 rgba(var(--fx-gold), .3), 0 2px 4px rgba(0,0,0,.3), 0 12px 24px rgba(0,0,0,.3), 0 28px 48px -14px rgba(0,0,0,.5); } }
 .mission [role="dialog"], .mission dialog { backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 24px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(var(--fx-gold), .25); animation: fx-pop .22s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes fx-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
@@ -71,9 +71,7 @@
 /* ring + gauge arc draw-in */
 .lx-ring circle + circle, .mission-bento svg path[pathLength] { animation: fx-draw 1s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes fx-draw { from { stroke-dasharray: 0 100; } }
-/* skeleton shimmer for loading status lines */
-.mission main p[role="status"] { background: linear-gradient(90deg, transparent, rgba(var(--fx-gold), .12), transparent) 0 0 / 200% 100% no-repeat; animation: fx-shim 1.4s linear infinite; border-radius: 6px; }
-@keyframes fx-shim { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+/* D228: the infinite fx-shim on status lines was removed (status text must stay calm and readable) */
 @media (prefers-reduced-motion: reduce) {
   .lx-ring circle + circle, .mission-bento svg path[pathLength], .mission main p[role="status"] { animation: none !important; }
   .mission main :is(section, article).bg-card::before, .mission main div[data-testid="now-running"]::before { animation: none !important; }

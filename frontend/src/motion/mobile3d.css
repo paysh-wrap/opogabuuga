@@ -23,11 +23,7 @@
   .mission-more { transform-origin: 50% 100%; animation: m3d-sheet .38s cubic-bezier(.215, .61, .355, 1) both;
     box-shadow: 0 -18px 40px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(212, 175, 55, .18) inset; backdrop-filter: blur(16px); }
   .mission-more a { border: 1px solid rgba(147, 197, 253, .12); background: rgba(8, 13, 28, .5); }
-  /* the dock: glass, gold glow pill under the active page */
-  .mission-dock { background: rgba(10, 18, 38, .78); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%);
-    box-shadow: 0 -12px 30px -18px rgba(59, 130, 246, .6); }
-  .mission-dock a.on { box-shadow: 0 0 16px -4px rgba(212, 175, 55, .75), inset 0 1px 0 rgba(242, 210, 122, .35);
-    background: linear-gradient(180deg, rgba(212, 175, 55, .24), rgba(212, 175, 55, .06)); }
+  /* the dock: curved glass shelf, see world3d.css (D228) */
   .mission-dock a, .mission-dock button { transition: transform .2s cubic-bezier(.215, .61, .355, 1); }
   .mission-dock a:active, .mission-dock button:active { transform: translateY(1px) scale(.96); }
   /* cards: a soft depth stack on phones (no tilt on touch) */
@@ -37,9 +33,10 @@
 
 /* ---------- every size: 3D page entrance + nav glow ---------- */
 .mission main { perspective: 1400px; }
-.mission main > * { animation: m3d-enter .6s cubic-bezier(.215, .61, .355, 1) backwards; transform-origin: 50% 0; }
-.mission main > *:nth-child(2) { animation-delay: .06s; } .mission main > *:nth-child(3) { animation-delay: .12s; }
-.mission main > *:nth-child(4) { animation-delay: .18s; } .mission main > *:nth-child(n+5) { animation-delay: .24s; }
+/* D228: fallback entrance when View Transitions are not used (.35 s, fill backwards); off while html[data-vt="on"] */
+html:not([data-vt="on"]) .mission main > * { animation: m3d-enter .35s cubic-bezier(.215, .61, .355, 1) backwards; transform-origin: 50% 0; }
+.mission main > *:nth-child(2) { animation-delay: .04s; } .mission main > *:nth-child(3) { animation-delay: .08s; }
+.mission main > *:nth-child(4) { animation-delay: .12s; } .mission main > *:nth-child(n+5) { animation-delay: .16s; }
 @keyframes m3d-enter { from { opacity: 0; transform: rotateX(7deg) translateY(14px); } to { opacity: 1; transform: none; } }
 .mission nav[aria-label="Main"] a[aria-current="page"] { text-shadow: 0 0 10px rgba(212, 175, 55, .55); }
 
@@ -58,8 +55,7 @@
 .mission main button.border-gold { position: relative; transform: translateZ(0); box-shadow: 0 3px 0 rgba(120, 95, 20, .85), 0 8px 18px -8px rgba(212, 175, 55, .6);
   transition: transform .15s ease, box-shadow .15s ease; }
 .mission main button.border-gold:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(120, 95, 20, .85), 0 4px 10px -6px rgba(212, 175, 55, .6); }
-.mission header.bg-card { background: rgba(10, 18, 38, .62); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: 0 10px 30px -20px rgba(59, 130, 246, .55), inset 0 -1px 0 rgba(212, 175, 55, .18); }
+/* D228: header background moved to world3d.css (single definition) */
 @media (prefers-reduced-motion: reduce) {
   .hf-tilt > * { transform: none !important; }
   .mission main button.border-gold { transition: none !important; }
@@ -67,5 +63,5 @@
 
 /* phones: no per-card backdrop blur over the live WebGL canvas (the main jank/battery cost); solid glass instead */
 @media (max-width: 767px) {
-  .mission main :is(section, article).bg-card, .hf-glass { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background-color: rgba(15, 24, 50, .88) !important; }
+  .mission main :is(section, article).bg-card, .hf-glass { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(15, 24, 50, .9) !important; }
 }

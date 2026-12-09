@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { skipLabel } from "../lib/insights";
@@ -11,6 +11,8 @@ import { EvalPaceCard } from "../components/DashboardExtras";
 import { ApiError } from "../lib/api";
 import type { BentoAcct } from "../components/MissionBento";
 import { Assemble, BadgePop, ChartStory, CountUp, GlassCard, Orbit3D, TitleLockup } from "../motion";
+import { useVault } from "../motion/vault";
+import { tiltInput } from "../motion/tilt";
 
 interface Sig { id: number; symbol: string; profile: string; direction: string; status: string; skip_reason: string | null; score: string | null; at: string }
 interface Tr { id: number; account_id: number; symbol: string; direction: string; qty: number; entry: string; exit: string | null; pnl: string | null; net_r: string | null; exit_reason: string | null; opened_at: string }
@@ -90,11 +92,28 @@ export function TodayHero({ plan, net }: { plan: Plan | undefined; net: number }
   const safe = reasons.length === 0;
   const mllMax = withMll?.max_loss != null ? Number(withMll.max_loss) : 0;
   const dllMax = withDll?.dll_limit != null ? Number(withDll.dll_limit) : 0;
+  const roomFrac = withMll && mllMax > 0 ? Number(withMll.to_mll) / mllMax : null;
+  const dllFrac = withDll && dllMax > 0 ? Number(withDll.dll_left) / dllMax : null;
+  const ev = plan?.eval_pace[0];
+  const evalFrac = ev && Number(ev.target) > 0 ? Math.max(0, Number(ev.profit)) / Number(ev.target) : null;
+  const mode = !accts ? null : accts.some((a) => a.paused) ? "paused" : safe ? "ready" : "blocked";
+  // D228: the WebGL vault core behind the P&L reads these (real values only; unknown = neutral pose)
+  const setVault = useVault((v) => v.setVault);
+  useEffect(() => { setVault({ room: roomFrac, dll: dllFrac, evalp: evalFrac, mode }); }, [setVault, roomFrac, dllFrac, evalFrac, mode]);
+  useEffect(() => () => setVault({ room: null, dll: null, evalp: null, mode: null }), [setVault]);
+  const [cine] = useState(() => { try { if (sessionStorage.getItem("paytience.cine")) return false; sessionStorage.setItem("paytience.cine", "1"); return true; } catch { return false; } });
+  const drag = useRef<{ x: number; y: number } | null>(null);
   return (
-    <GlassCard className="border-gold p-4" data-testid="today-hero">
+    <GlassCard tilt={false} className={`hf-hero border-gold p-4 ${cine ? "hf-cine" : ""}`} data-testid="today-hero"
+      onPointerDown={(e) => { if (e.pointerType === "touch") drag.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerMove={(e) => { const d = drag.current; if (!d) return; tiltInput.active = true;
+        tiltInput.x = Math.max(-1, Math.min(1, (e.clientX - d.x) / 160)); tiltInput.y = Math.max(-1, Math.min(1, (e.clientY - d.y) / 160)); }}
+      onPointerUp={() => { drag.current = null; tiltInput.active = false; tiltInput.x = 0; tiltInput.y = 0; }}
+      onPointerCancel={() => { drag.current = null; tiltInput.active = false; tiltInput.x = 0; tiltInput.y = 0; }}>
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-sm text-blueLight">P&amp;L today</p>
+        <div className="hf-hero-pnl" data-vault-anchor>
+          <p className="hf-hero-kicker text-sm text-blueLight">P&amp;L today</p>
+          <span className="hf-hero-rule" aria-hidden />
           <p className="hf-hero-num font-bold text-gold" data-testid="hero-pnl"><CountUp value={pnl ?? net} format={sgn} /></p>
         </div>
         <BadgePop label={safe ? "READY" : "BLOCKED"} data-testid="hero-chip" title={safe ? "" : reasons.join(" · ")}
@@ -113,9 +132,9 @@ export function TodayHero({ plan, net }: { plan: Plan | undefined; net: number }
         </div>
       </dl>
       <Orbit3D center={safe ? "READY" : "BLOCKED"} rings={[
-        { label: "MLL room", frac: withMll && mllMax > 0 ? Number(withMll.to_mll) / mllMax : null, tone: "gold" },
-        { label: "DLL left", frac: withDll && dllMax > 0 ? Number(withDll.dll_left) / dllMax : null, tone: "blue" },
-        { label: "Eval target", frac: plan?.eval_pace[0] && Number(plan.eval_pace[0].target) > 0 ? Math.max(0, Number(plan.eval_pace[0].profit)) / Number(plan.eval_pace[0].target) : null, tone: "goldLight" },
+        { label: "MLL room", frac: roomFrac, tone: "gold" },
+        { label: "DLL left", frac: dllFrac, tone: "blue" },
+        { label: "Eval target", frac: evalFrac, tone: "goldLight" },
       ]} />
       {!safe && (
         <div className="mt-2 text-sm text-blueLight" data-testid="hero-blocked">

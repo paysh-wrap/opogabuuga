@@ -1,24 +1,37 @@
 // 3D card tilt (D228): the card leans up to 5 deg toward a fine pointer and a light sheen follows it. Mouse/pen only, never touch,
-// never with reduced motion. Writes CSS variables only (transform in hyperframes.css), so React renders nothing new.
+// only on the "full" fx tier (so reduced motion / Motion: off switch it off live). Writes CSS variables only (transform in CSS).
+// Never use on inputs, the order ticket, safety confirmations or cards whose numbers refresh every few seconds.
 import { useEffect, type RefObject } from "react";
-import { reducedMotion } from "./prefs";
+import { useFxTier } from "./useFx";
 
-export function useTilt(ref: RefObject<HTMLElement>, max = 5): void {
+export function useTilt(ref: RefObject<HTMLElement>, max = 5, enabled = true): void {
+  const tier = useFxTier();
   useEffect(() => {
     const el = ref.current;
-    if (!el || reducedMotion() || !window.matchMedia?.("(pointer: fine)").matches) return;
+    if (!el || !enabled || tier !== "full" || !window.matchMedia?.("(pointer: fine)").matches) return;
     el.classList.add("hf-tilt");
+    let raf = 0, px = 0, py = 0;
+    const paint = () => {
+      raf = 0;
+      el.style.setProperty("--tx", `${(-py * max).toFixed(2)}deg`);
+      el.style.setProperty("--ty", `${(px * max).toFixed(2)}deg`);
+      el.style.setProperty("--sx", `${((px + 0.5) * 100).toFixed(1)}%`);
+      el.style.setProperty("--sy", `${((py + 0.5) * 100).toFixed(1)}%`);
+      el.style.setProperty("--sa", `${(px * 120).toFixed(1)}deg`);
+    };
     const move = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      el.style.setProperty("--tx", `${(-y * max).toFixed(2)}deg`);
-      el.style.setProperty("--ty", `${(x * max).toFixed(2)}deg`);
-      el.style.setProperty("--sx", `${((x + 0.5) * 100).toFixed(1)}%`);
-      el.style.setProperty("--sy", `${((y + 0.5) * 100).toFixed(1)}%`);
+      px = (e.clientX - r.left) / r.width - 0.5; py = (e.clientY - r.top) / r.height - 0.5;
+      if (!raf) raf = requestAnimationFrame(paint);
     };
-    const leave = () => { el.style.setProperty("--tx", "0deg"); el.style.setProperty("--ty", "0deg"); };
+    const leave = () => { cancelAnimationFrame(raf); raf = 0; el.style.setProperty("--tx", "0deg"); el.style.setProperty("--ty", "0deg"); };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerleave", leave);
-    return () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); el.classList.remove("hf-tilt"); };
-  }, [ref, max]);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave);
+      el.classList.remove("hf-tilt");
+      for (const p of ["--tx", "--ty", "--sx", "--sy", "--sa"]) el.style.removeProperty(p);
+    };
+  }, [ref, max, enabled, tier]);
 }

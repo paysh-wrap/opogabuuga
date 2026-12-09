@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api, type ConnectionsResponse, type Health } from "../lib/api";
 import { useLive } from "../app/live";
-import { Ticker } from "../motion";
+import { Brand3D, Ticker } from "../motion";
 import HeaderStatus from "./HeaderStatus";
 import NowRunning from "./NowRunning";
 import { AlertsBell, JobsIndicator } from "./HeaderAlerts";
@@ -47,7 +47,7 @@ export default function Header() {
     <header className="border-b border-border bg-card" data-more={more ? "open" : undefined}>
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <span data-testid="brand" className="flex items-center gap-2 text-xl font-bold tracking-wide text-gold">
-          <span aria-hidden className="grid h-7 w-7 place-items-center rounded-md border border-gold/60 text-sm">P</span>
+          <Brand3D />
           Paytience
         </span>
         <span data-testid="mode" className="rounded border border-border px-2 py-0.5 text-xs font-semibold text-goldLight">
