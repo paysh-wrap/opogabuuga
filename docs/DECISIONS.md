@@ -1392,3 +1392,14 @@ never waits; tracked trades there wait in closing for their exit fills) + "Posit
 pause POSITION_MISMATCH. A phantom (MISSING: broker flat, we still track it) → the trade waits in closing and
 retry_closing books it ("P&L unverified" after 60 s). A failed flatten alerts ("FLATTEN FAILED") and is retried on every
 check until the account is flat, even though the pause disarmed it. Branch only until the next release.
+
+## D228 (owner 2026-12-09 "Fancier 3d … max intensity max creativity on u.i", "put the full options back on mobile"): 3D UI
+UI only, no engine/risk/rule change. Branch phase-ui-3d. Three.js 0.169.0 in a lazy `worldEngine` chunk (126 KB gz; main
+bundle +4.7 KB gz). `motion/fx.ts` tier on `<html data-fx>`: full | phone (900 particles, 30 fps, no blur) | static
+(reduced motion, Motion OFF toggle on Settings + More sheet, no WebGL, Data Saver → CSS poster, three never loaded).
+World3D shader particles + bloom; vault core driven ONLY by the values TodayHero already shows (MLL room, DLL left, eval
+progress, ready/blocked; unknown = neutral pose, never mock data); Orbit3D rings; View Transitions page flips; holographic
+tiles (pointer / opt-in phone gyro, sheen only, numbers never move); 3D dock, chart depth, modals recede. Safety surfaces
+(kill switch, order ticket, attestation, inputs, safety tiles) stay flat with no tilt. Phones: full nav strip + all header
+chips again, 44 px targets. Text colours stay blue/gold. Not built: phone header compact on scroll, blur on ::before.
+e2e: 9 failures exist identically on the base branch (suite stale vs dev-gated pages D195/D200) — not caused by D228.
