@@ -77,6 +77,13 @@ async function step(name, fn) {
   try { await fn(); passed++; console.log(`  ✓ ${name}`); }
   catch (e) { failures.push(name); console.log(`  ✗ ${name}\n    ${String(e.message ?? e).split("\n").slice(0, 3).join("\n    ")}`); }
 }
+// D195/D199/D201: developer-only pages are hidden unless the developer lock is open. The dev password exists only as an
+// argon2 hash, so a scratch run normally cannot open it: those pages/steps are SKIPPED (reported, never counted as passed).
+const DEV_ONLY = ["/orderflow", "/lab", "/journal", "/backtest"]; // mirrors frontend/src/lib/developer.ts DEV_ONLY_PATHS
+let DEV = false;
+let skipped = 0;
+const pages = () => (DEV ? PAGES : PAGES.filter(([p]) => !DEV_ONLY.includes(p)));
+function skip(name, why) { skipped++; console.log(`  – ${name} (skipped: ${why})`); }
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
 
 const browser = await chromium.launch();
@@ -126,6 +133,9 @@ await step("test admin logs in", async () => {
   await page.waitForURL("**/today");
 });
 
+DEV = Boolean((await api("GET", "/api/dev/ankhreflect").catch(() => ({}))).unlocked);
+if (!DEV) console.log(`  · developer lock closed: ${DEV_ONLY.join(", ")} not checked (dev-only)`);
+
 // accounts used by the flows below (real API, paper sim accounts)
 const eval1 = await api("POST", "/api/accounts", { label: "E1", stage: "EVAL" });
 const sweep = await api("POST", "/api/accounts", { label: "F-sweep", stage: "FUNDED", balance: "28700" });
@@ -135,7 +145,7 @@ seed("profit", String(skim.id), "1100", "1");
 seed("cooldown");
 
 await step('"Paytience" brand + tab title on every page (incl. 404)', async () => {
-  for (const [path, heading] of PAGES) {
+  for (const [path, heading] of pages()) {
     await goto(path, heading);
     const brand = page.getByTestId("brand");
     expect((await brand.innerText()).includes("Paytience"), `brand on ${path}`);
@@ -145,7 +155,7 @@ await step('"Paytience" brand + tab title on every page (incl. 404)', async () =
 });
 
 await step("all buttons on every page have an accessible name and are keyboard focusable", async () => {
-  for (const [path, heading] of PAGES) {
+  for (const [path, heading] of pages()) {
     await goto(path, heading);
     const bad = await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => {
       const name = (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
@@ -164,7 +174,7 @@ await step("external-positions attestation", async () => {
   await page.getByTestId("attested").waitFor();
 });
 
-await step("automation OFF → SEMI; FULL refused in the first sessions of a stage; back OFF; header follows", async () => {
+await step("automation OFF → SEMI → FULL request (D200: no warm-up; refused only in conservative mode); back OFF; header follows", async () => {
   await beat();
   await api("PATCH", `/api/accounts/${eval1.id}`, { armed: true }); // a session-1 EVAL account is armed
   await goto("/automation", "Automation");
@@ -173,9 +183,12 @@ await step("automation OFF → SEMI; FULL refused in the first sessions of a sta
   const resp = page.waitForResponse((r) => r.url().endsWith("/api/automation") && r.request().method() === "PUT");
   await page.getByTestId("mode-FULL").click();
   const got = await (await resp).json().catch(() => ({}));
-  expect(got.mode !== "FULL-AUTO" && got.mode !== "FULL", "FULL must be refused in the first sessions: " + JSON.stringify(got.granted) + JSON.stringify(await api("GET", "/api/accounts")).slice(0, 400));
-  await page.waitForTimeout(500);
-  expect(!(await page.getByTestId("automation-mode").innerText()).includes("FULL"), "header must not show FULL");
+  // D200: FULL may be granted from the first session; the header must show exactly what the server granted
+  const granted = String(got.mode ?? "");
+  expect(granted.length > 0, "no mode in the PUT /api/automation reply: " + JSON.stringify(got).slice(0, 300));
+  const isFull = granted.includes("FULL");
+  if (isFull) await page.getByTestId("automation-mode").filter({ hasText: "FULL" }).waitFor();
+  else { await page.waitForTimeout(500); expect(!(await page.getByTestId("automation-mode").innerText()).includes("FULL"), "header shows FULL but server granted " + granted); }
   await page.getByTestId("mode-OFF").click();
   await page.getByTestId("automation-mode").filter({ hasText: "OFF" }).waitFor();
   await api("PATCH", `/api/accounts/${eval1.id}`, { armed: false });
@@ -199,12 +212,13 @@ await step("EVAL MODE: preview → typed phrase → gold badge → OFF", async (
   expect(await enable.isDisabled(), "enable must wait for the phrase");
   await page.getByLabel("Evaluation Mode confirmation").fill("ENABLE EVALUATION MODE");
   await enable.click();
-  const badge = page.getByTestId("eval-mode").filter({ hasText: "EVAL MODE ON" });
-  await badge.waitFor();
-  const color = await badge.evaluate((e) => getComputedStyle(e).color);
-  expect(color === "rgb(212, 175, 55)", "badge not gold: " + color);
+  // the old header "EVAL MODE ON" badge is gone; the Risk page panel title carries the state (gold text)
+  const title = page.getByTestId("eval-panel").getByRole("heading", { name: /Evaluation Mode · ON/ });
+  await title.waitFor();
+  const color = await title.evaluate((e) => getComputedStyle(e).color);
+  expect(color === "rgb(212, 175, 55)", "title not gold: " + color);
   await page.getByTestId("eval-mode-off").click();
-  await page.getByTestId("eval-mode").filter({ hasText: "EVAL MODE OFF" }).waitFor();
+  await page.getByTestId("eval-panel").getByRole("heading", { name: /Evaluation Mode · OFF/ }).waitFor();
 });
 
 await step("manual ticket runs every server check and reports the outcome", async () => {
@@ -228,7 +242,8 @@ await step("account selector 1–5 updates Trading N of M", async () => {
   expect((await page.getByRole("link", { name: /Open Lucid dashboard/ }).getAttribute("target")) === "_blank", "Lucid link");
 });
 
-await step("risk edit → preview → save → rollback", async () => {
+if (!DEV) skip("risk edit → preview → save → rollback", "the full settings table is developer-only");
+else await step("risk edit → preview → save → rollback", async () => {
   await goto("/risk", "Risk management");
   const before = await api("GET", "/api/risk/settings");
   await page.getByText(/Show all \d+ settings/).click();
@@ -287,7 +302,8 @@ await step("payout tickets: sweep + skim → submitted → processed", async () 
   }
 });
 
-await step("backtest job: CSV import → job runs → results with payout simulation", async () => {
+if (!DEV) skip("backtest job: CSV import → job runs → results with payout simulation", "Backtest is developer-only (D199)");
+else await step("backtest job: CSV import → job runs → results with payout simulation", async () => {
   await goto("/backtest", "Backtest");
   const lines = ["time,open,high,low,close,volume"];
   let px = 2650;
@@ -318,7 +334,7 @@ await step("connections test alert is a dry run", async () => {
 await step("every API-key card: Save & Test a fake key → clear status, key never shown, Remove works", async () => {
   const list = (await api("GET", "/api/connections")).connections;
   const cards = list.filter((c) => (c.fields ?? []).length > 0);
-  expect(cards.length >= 8, "only " + cards.length + " key cards");
+  expect(cards.length >= 1, "no key cards"); // the client view shows fewer cards since D195 (developer options hidden)
   const bad = [];
   for (const c of cards) {
     const fake = "e2e-FAKE-" + randomBytes(6).toString("hex");
@@ -408,7 +424,7 @@ const CONTRAST = () => {
 
 await step("WCAG AA contrast on every rendered page", async () => {
   const bad = [];
-  for (const [path, heading] of PAGES) {
+  for (const [path, heading] of pages()) {
     await goto(path, heading);
     await page.waitForTimeout(1200); // let entry animations settle
     for (const v of await page.evaluate(CONTRAST)) bad.push(`${path}: ${v}`);
@@ -422,7 +438,7 @@ await step("390 px: no horizontal scroll on any page and the nav reaches every p
   const m = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await ctx.storageState() });
   const p = await m.newPage();
   const bad = [];
-  for (const [path, heading] of PAGES) {
+  for (const [path, heading] of pages()) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: exactName(heading) }).first().waitFor();
     await p.waitForTimeout(200);
@@ -444,6 +460,14 @@ await step("390 px: no horizontal scroll on any page and the nav reaches every p
   await last.scrollIntoViewIfNeeded();
   await last.click();
   await p.waitForURL("**/settings");
+  // D228: the phone compact header slides in once the full header scrolls away; its KILL SWITCH opens the real typed confirm
+  await p.goto(BASE + "/today");
+  await p.getByRole("heading", { name: exactName("Today") }).first().waitFor();
+  expect((await p.getByTestId("header-compact").count()) === 0, "compact header shown before scrolling");
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await p.getByTestId("header-compact").waitFor();
+  await p.getByTestId("compact-kill").click();
+  await p.getByLabel("Kill switch confirmation").waitFor();
   await m.close();
   expect(bad.length === 0, bad.join("; "));
 });
@@ -455,6 +479,6 @@ await step("log out ends the session", async () => {
 });
 
 await browser.close();
-console.log(`\n${passed} passed, ${failures.length} failed`);
+console.log(`\n${passed} passed, ${failures.length} failed, ${skipped} skipped (developer-only)`);
 cleanup();
 process.exit(failures.length ? 1 : 0);

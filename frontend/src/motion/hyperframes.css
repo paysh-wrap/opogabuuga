@@ -86,7 +86,7 @@ text .hf-count, tspan.hf-count { display: inline; }
 .hf-progress-cap { display: block; margin-top: .25rem; font: 500 .68rem var(--f-mono); color: #93C5FD; }
 
 /* ---------- apple-money-count / mk-progress-stat moment (Today hero) ---------- */
-.hf-hero-num { font-family: var(--f-display); font-size: clamp(2.9rem, 12vw, 5rem); line-height: 1.05; letter-spacing: -.02em; text-shadow: 0 0 40px rgba(212, 175, 55, .25); }
+.hf-hero-num { font-family: var(--f-display); font-size: clamp(1.75rem, 8.5vw, 5rem); white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.05; letter-spacing: -.02em; text-shadow: 0 0 40px rgba(212, 175, 55, .25); }
 .hf-hero-num .hf-count { transform-origin: left center; }
 .hf-bullets { list-style: none; padding: 0; }
 .hf-bullets li { display: flex; gap: .5rem; align-items: baseline; }

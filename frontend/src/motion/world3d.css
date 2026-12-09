@@ -186,3 +186,17 @@
   .hf-coin, .hf-cine *, .mission-more, .mission-scrim, .hf-bar-face, .hf-line-face { animation: none !important; }
   .mission main > *, .mission-dock > * { transition: none !important; }
 }
+
+/* ---------- D228 phones: compact header bar (fixed overlay, slides in once the full header has scrolled away) ---------- */
+.hdr-compact { display: none; }
+@media (max-width: 767px) {
+  .hdr-compact { display: flex; align-items: center; gap: .5rem; position: fixed; inset: 0 0 auto 0; z-index: 40; height: 48px;
+    padding: 0 12px; background: rgba(10, 18, 38, .92); border-bottom: 1px solid rgba(212, 175, 55, .28);
+    box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .9); animation: hdr-compact-in .25s cubic-bezier(.215, .61, .355, 1) backwards; }
+  .hdr-compact button { min-height: 36px; }
+  /* the sticky page strip parks under the compact bar instead of under it (sticky offset only, nothing reflows) */
+  :root[data-hdr-compact="on"] nav[aria-label="Main"] { top: 48px; transition: top .25s cubic-bezier(.215, .61, .355, 1); }
+  :root[data-hdr-compact="on"] { scroll-padding-top: 120px; }
+}
+:root[data-fx="static"] .hdr-compact { animation: none !important; }
+@keyframes hdr-compact-in { from { transform: translateY(-100%); } }
