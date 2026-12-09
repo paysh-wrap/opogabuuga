@@ -40,3 +40,4 @@ backend/.coverage.*
 
 # superpowers SDD scratch (ledger, briefs, review packages)
 .superpowers/
+docs/results/mgc_100k_addon/data/
