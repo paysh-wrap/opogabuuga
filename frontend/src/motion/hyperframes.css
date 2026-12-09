@@ -115,3 +115,30 @@ text .hf-count, tspan.hf-count { display: inline; }
 
 /* the aurora sits behind the body box: let the body background show it through (html keeps the navy base) */
 body { background-color: transparent !important; }
+
+/* ---------- D228: 3D layer ---------- */
+.hf-scene3d { position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; }
+.hf-scene3d canvas { width: 100% !important; height: 100% !important; display: block; }
+/* card tilt: CSS variables written by useTilt (fine pointers only) */
+.hf-tilt { transform: perspective(900px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg)); transform-style: preserve-3d;
+  transition: transform .45s var(--hf-p3, cubic-bezier(.215,.61,.355,1)); will-change: transform; position: relative; }
+.hf-tilt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), rgba(242, 210, 122, .10), transparent 55%); }
+.hf-tilt:hover::after { opacity: 1; }
+/* orbit gauge */
+.hf-orbit { display: flex; align-items: center; gap: 1rem; margin-top: .75rem; }
+.hf-orbit-stage { position: relative; width: 132px; height: 132px; flex: none; perspective: 520px; }
+.hf-orbit-ring { position: absolute; inset: 0; transform: rotateX(58deg) rotateZ(0deg); animation: hf-orbit-spin 24s linear infinite; }
+.hf-orbit-ring-1 { animation-duration: 32s; animation-direction: reverse; transform: rotateX(58deg) rotateY(18deg); }
+.hf-orbit-ring-2 { animation-duration: 40s; transform: rotateX(58deg) rotateY(-18deg); }
+@keyframes hf-orbit-spin { from { transform: rotateX(58deg) rotateZ(0deg); } to { transform: rotateX(58deg) rotateZ(360deg); } }
+.hf-orbit-track { fill: none; stroke: rgba(147, 197, 253, .14); stroke-width: 2.4; }
+.hf-orbit-arc { fill: none; stroke-width: 3.2; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%;
+  filter: drop-shadow(0 0 3px currentColor); transition: stroke-dasharray .9s var(--hf-p3, ease); }
+.hf-orbit-arc.tone-gold { stroke: #D4AF37; color: #D4AF37; } .hf-orbit-arc.tone-blue { stroke: #3B82F6; color: #3B82F6; }
+.hf-orbit-arc.tone-goldLight { stroke: #F2D27A; color: #F2D27A; }
+.hf-orbit-center { position: absolute; inset: 0; display: grid; place-items: center; font: 700 .8rem var(--f-mono); text-shadow: 0 0 8px rgba(212, 175, 55, .5); }
+.hf-orbit-legend { display: grid; gap: .3rem; } .hf-orbit-legend i { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; }
+.hf-orbit-legend i.tone-gold { background: #D4AF37; } .hf-orbit-legend i.tone-blue { background: #3B82F6; } .hf-orbit-legend i.tone-goldLight { background: #F2D27A; }
+.hf-orbit-still .hf-orbit-ring { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hf-tilt { transform: none !important; transition: none !important; } .hf-orbit-ring { animation: none !important; } }

@@ -5,7 +5,7 @@ import SafetyBanners from "./SafetyBanners";
 import { UpdateBanner } from "./UpdatePanel";
 import MobileDock from "./MobileDock";
 import { BuildFooter, StaleUiBanner } from "./BuildGuard";
-import { AuroraBackground } from "../motion";
+import { AuroraBackground, Scene3D } from "../motion";
 import { useDeveloperQuery, visibleNav } from "../lib/developer";
 
 const NAV = [
@@ -33,6 +33,7 @@ export default function Layout() {
   return (
     <div className="mission min-h-screen">
       <AuroraBackground />
+      <Scene3D />
       <StaleUiBanner />
       <div className="app-chrome">
       <Header />

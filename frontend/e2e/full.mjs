@@ -34,6 +34,7 @@ const dbUrl = `sqlite:///${join(tmp, "e2e.db")}`;
 if (dbUrl.includes("data/paytience.db")) throw new Error("refusing to use the real database");
 const password = randomBytes(18).toString("base64url"); // memory only
 const env = {
+  PAYTIENCE_REQUIRE_DEV_LOGIN: "false",  // throwaway scratch server only: the dev password exists only as an argon2 hash (D195)
   ...process.env,
   PAYTIENCE_DATABASE_URL: dbUrl,
   PAYTIENCE_RULES_PATH: join(ROOT, "config/rules/lucid_daily_25k.yaml"),
@@ -110,7 +111,8 @@ await step("login page carries Paytience branding; bad password is refused", asy
   await page.waitForFunction(() => document.title === "Paytience · Login", null, { timeout: 15000 }).catch(() => {});
   expect((await page.title()) === "Paytience · Login", "title " + (await page.title()));
   await page.getByRole("heading", { name: "Paytience" }).waitFor();
-  await page.getByLabel("Password").fill("wrong-" + password);
+  await page.getByLabel("Password", { exact: true }).fill("wrong-" + password);
+  await page.getByLabel("Developer password").fill("e2e-scratch");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("alert").waitFor();
 });
@@ -118,7 +120,8 @@ await step("login page carries Paytience branding; bad password is refused", asy
 await step("test admin logs in", async () => {
   const user = page.getByLabel("Username");
   if (await user.count()) await user.fill("e2e");
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Developer password").fill("e2e-scratch");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/today");
 });

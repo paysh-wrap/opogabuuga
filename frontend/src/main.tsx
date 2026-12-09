@@ -13,6 +13,7 @@ import "./polish.css"; // UI polish 2026-11-24; loaded last
 import "./luxe.css"; // luxe depth + motion layer; after polish
 import "./fancy.css"; // final polish: gradient borders, glass, nav ink, rings
 import "./motion/hyperframes.css"; // HyperFrames design + motion layer; last
+import "./motion/mobile3d.css"; // D228: full options on phones + 3D polish; last
 import { installFancy } from "./fancy";
 import { installLuxe } from "./luxe";
 import { applyStyle } from "./style-switch";

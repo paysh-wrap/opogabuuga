@@ -7,3 +7,6 @@ export { default as GlassCard } from "./GlassCard";
 export { default as AuroraBackground } from "./AuroraBackground";
 export { default as Ticker } from "./Ticker";
 export { default as BadgePop } from "./BadgePop";
+export { default as Scene3D } from "./Scene3D";
+export { default as Orbit3D } from "./Orbit3D";
+export { useTilt } from "./useTilt";

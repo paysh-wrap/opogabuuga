@@ -10,7 +10,7 @@ import WhyNoTrade from "../components/WhyNoTrade";
 import { EvalPaceCard } from "../components/DashboardExtras";
 import { ApiError } from "../lib/api";
 import type { BentoAcct } from "../components/MissionBento";
-import { Assemble, BadgePop, ChartStory, CountUp, GlassCard, TitleLockup } from "../motion";
+import { Assemble, BadgePop, ChartStory, CountUp, GlassCard, Orbit3D, TitleLockup } from "../motion";
 
 interface Sig { id: number; symbol: string; profile: string; direction: string; status: string; skip_reason: string | null; score: string | null; at: string }
 interface Tr { id: number; account_id: number; symbol: string; direction: string; qty: number; entry: string; exit: string | null; pnl: string | null; net_r: string | null; exit_reason: string | null; opened_at: string }
@@ -112,6 +112,11 @@ export function TodayHero({ plan, net }: { plan: Plan | undefined; net: number }
           {withDll && dllMax > 0 && <ChartStory type="progress" data={[Number(withDll.dll_left), dllMax]} title="DLL left" delay={250} labels={[`${usd(Number(withDll.dll_left))} of ${usd(dllMax)} · ${pct(Number(withDll.dll_left), dllMax)}`]} />}
         </div>
       </dl>
+      <Orbit3D center={safe ? "READY" : "BLOCKED"} rings={[
+        { label: "MLL room", frac: withMll && mllMax > 0 ? Number(withMll.to_mll) / mllMax : null, tone: "gold" },
+        { label: "DLL left", frac: withDll && dllMax > 0 ? Number(withDll.dll_left) / dllMax : null, tone: "blue" },
+        { label: "Eval target", frac: plan?.eval_pace[0] && Number(plan.eval_pace[0].target) > 0 ? Math.max(0, Number(plan.eval_pace[0].profit)) / Number(plan.eval_pace[0].target) : null, tone: "goldLight" },
+      ]} />
       {!safe && (
         <div className="mt-2 text-sm text-blueLight" data-testid="hero-blocked">
           <p>Blocked:</p>
