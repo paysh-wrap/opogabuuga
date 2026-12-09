@@ -13,10 +13,14 @@ import "./polish.css"; // UI polish 2026-11-24; loaded last
 import "./luxe.css"; // luxe depth + motion layer; after polish
 import "./fancy.css"; // final polish: gradient borders, glass, nav ink, rings
 import "./motion/hyperframes.css"; // HyperFrames design + motion layer; last
+import "./motion/mobile3d.css"; // D228: full options on phones + 3D polish
+import "./motion/world3d.css"; // D228 max 3D: fx tiers, holographic tiles, 3D nav, page transitions; last
 import { installFancy } from "./fancy";
 import { installLuxe } from "./luxe";
 import { applyStyle } from "./style-switch";
+import { installFx } from "./motion/fx";
 
+installFx(); // D228: html[data-fx] + data-motion before first paint
 applyStyle();
 installLuxe();
 installFancy();

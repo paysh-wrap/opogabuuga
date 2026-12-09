@@ -3,7 +3,9 @@
 
 /** True when the user asked for reduced motion (or there is no matchMedia, e.g. jsdom). Every unit then renders instantly. */
 export function reducedMotion(): boolean {
-  return typeof window === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof window === "undefined" || !window.matchMedia) return true;
+  if (document.documentElement.dataset.motion === "off") return true;   // D228 Motion: off toggle (WCAG 2.2.2)
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** One restrained scale pulse (count-up unit: 1 -> 1.07 -> 1, 0.165 s each half). Only transform. No-op when reduced / unsupported. */

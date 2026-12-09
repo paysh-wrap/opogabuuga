@@ -1,0 +1,422 @@
+{
+ "25K MGC x1": {
+  "ALL": {
+   "pass": 16.6,
+   "stuck": 1.7,
+   "run": 81.7,
+   "med": 56.5
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 29.5,
+   "stuck": 3.0,
+   "run": 67.5,
+   "med": 56.5
+  },
+  "profit": 3060
+ },
+ "25K MGC x2": {
+  "ALL": {
+   "pass": 8.9,
+   "stuck": 0.6,
+   "run": 90.6,
+   "med": 25.5
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 15.8,
+   "stuck": 1.0,
+   "run": 83.3,
+   "med": 25.5
+  },
+  "profit": 6119
+ },
+ "50K MGC x1": {
+  "ALL": {
+   "pass": 12.3,
+   "stuck": 0.0,
+   "run": 87.7,
+   "med": 105.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 21.8,
+   "stuck": 0.0,
+   "run": 78.2,
+   "med": 105.0
+  },
+  "profit": 3060
+ },
+ "50K MGC x2": {
+  "ALL": {
+   "pass": 20.8,
+   "stuck": 0.0,
+   "run": 79.2,
+   "med": 75.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 36.8,
+   "stuck": 0.0,
+   "run": 63.2,
+   "med": 75.0
+  },
+  "profit": 6119
+ },
+ "50K MGC x3": {
+  "ALL": {
+   "pass": 15.2,
+   "stuck": 1.1,
+   "run": 83.7,
+   "med": 39.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 27.0,
+   "stuck": 2.0,
+   "run": 71.0,
+   "med": 39.0
+  },
+  "profit": 9179
+ },
+ "50K MGC x4": {
+  "ALL": {
+   "pass": 9.4,
+   "stuck": 4.7,
+   "run": 85.9,
+   "med": 26.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 16.7,
+   "stuck": 8.3,
+   "run": 75.0,
+   "med": 26.0
+  },
+  "profit": 12238
+ },
+ "100K MGC x1": {
+  "ALL": {
+   "pass": 5.1,
+   "stuck": 0.0,
+   "run": 94.9,
+   "med": 332.5
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 9.0,
+   "stuck": 0.0,
+   "run": 91.0,
+   "med": 332.5
+  },
+  "profit": 3060
+ },
+ "100K MGC x2": {
+  "ALL": {
+   "pass": 18.1,
+   "stuck": 0.0,
+   "run": 81.9,
+   "med": 227.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 32.1,
+   "stuck": 0.0,
+   "run": 67.9,
+   "med": 227.0
+  },
+  "profit": 6119
+ },
+ "100K MGC x3": {
+  "ALL": {
+   "pass": 14.8,
+   "stuck": 0.2,
+   "run": 85.0,
+   "med": 118.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 26.3,
+   "stuck": 0.3,
+   "run": 73.4,
+   "med": 118.0
+  },
+  "profit": 9179
+ },
+ "100K MGC x4": {
+  "ALL": {
+   "pass": 14.3,
+   "stuck": 3.3,
+   "run": 82.4,
+   "med": 60.5
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 25.3,
+   "stuck": 5.9,
+   "run": 68.8,
+   "med": 60.5
+  },
+  "profit": 12238
+ },
+ "100K MGC x5": {
+  "ALL": {
+   "pass": 11.7,
+   "stuck": 5.0,
+   "run": 83.3,
+   "med": 35.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 20.8,
+   "stuck": 8.9,
+   "run": 70.3,
+   "med": 35.0
+  },
+  "profit": 15298
+ },
+ "100K MGC x6": {
+  "ALL": {
+   "pass": 10.3,
+   "stuck": 5.1,
+   "run": 84.6,
+   "med": 33.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 18.3,
+   "stuck": 9.0,
+   "run": 72.7,
+   "med": 33.0
+  },
+  "profit": 18357
+ },
+ "150K MGC x1": {
+  "ALL": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "profit": 3060
+ },
+ "150K MGC x2": {
+  "ALL": {
+   "pass": 58.6,
+   "stuck": 0.0,
+   "run": 41.4,
+   "med": 482.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 69.5,
+   "stuck": 0.0,
+   "run": 30.5,
+   "med": 316.5
+  },
+  "profit": 6119
+ },
+ "150K MGC x3": {
+  "ALL": {
+   "pass": 20.1,
+   "stuck": 0.4,
+   "run": 79.5,
+   "med": 228.5
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 35.7,
+   "stuck": 0.7,
+   "run": 63.6,
+   "med": 228.5
+  },
+  "profit": 9179
+ },
+ "150K MGC x4": {
+  "ALL": {
+   "pass": 15.7,
+   "stuck": 0.9,
+   "run": 83.4,
+   "med": 134.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 27.8,
+   "stuck": 1.5,
+   "run": 70.6,
+   "med": 134.0
+  },
+  "profit": 12238
+ },
+ "150K MGC x5": {
+  "ALL": {
+   "pass": 15.1,
+   "stuck": 3.2,
+   "run": 81.6,
+   "med": 108.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 26.9,
+   "stuck": 5.8,
+   "run": 67.4,
+   "med": 108.0
+  },
+  "profit": 15298
+ },
+ "150K MGC x6": {
+  "ALL": {
+   "pass": 17.7,
+   "stuck": 5.0,
+   "run": 77.3,
+   "med": 83.5
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 31.5,
+   "stuck": 8.9,
+   "run": 59.6,
+   "med": 83.5
+  },
+  "profit": 18357
+ },
+ "150K MGC x7": {
+  "ALL": {
+   "pass": 14.3,
+   "stuck": 5.3,
+   "run": 80.3,
+   "med": 46.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 25.5,
+   "stuck": 9.4,
+   "run": 65.1,
+   "med": 46.0
+  },
+  "profit": 21417
+ },
+ "150K MGC x8": {
+  "ALL": {
+   "pass": 11.5,
+   "stuck": 3.8,
+   "run": 84.7,
+   "med": 34.0
+  },
+  "PICK": {
+   "pass": 0.0,
+   "stuck": 0.0,
+   "run": 100.0,
+   "med": null
+  },
+  "JUDGE": {
+   "pass": 20.4,
+   "stuck": 6.8,
+   "run": 72.9,
+   "med": 34.0
+  },
+  "profit": 24476
+ }
+}

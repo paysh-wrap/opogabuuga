@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api, type ConnectionsResponse, type Health } from "../lib/api";
 import { useLive } from "../app/live";
-import { Ticker } from "../motion";
+import { Brand3D, Ticker } from "../motion";
 import HeaderStatus from "./HeaderStatus";
 import NowRunning from "./NowRunning";
 import { AlertsBell, JobsIndicator } from "./HeaderAlerts";
@@ -20,7 +20,48 @@ function useEtClock(): string {
   return t;
 }
 
+/** D228 phones: once the tall wrapped header scrolls away, a slim fixed bar slides in OVER the page (fixed, so nothing in
+ * the page moves) with brand, PAPER/LIVE mode, the clock and KILL SWITCH. The kill button scrolls back up and opens the
+ * header's own typed-KILL confirmation, so there is still exactly one kill switch implementation. Hidden on desktop. */
+export function useHeaderCompact(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => { const last = entries.at(-1); if (last) setCompact(!last.isIntersecting); }, { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (compact) root.dataset.hdrCompact = "on"; else delete root.dataset.hdrCompact;
+    return () => { delete root.dataset.hdrCompact; };
+  }, [compact]);
+  return compact;
+}
+
+function CompactBar({ show, mode, clock }: { show: boolean; mode: string; clock: string }) {
+  function openKill() {
+    window.scrollTo({ top: 0, behavior: "auto" });
+    const btn = document.querySelector<HTMLButtonElement>("header .kill-switch");
+    btn?.click();
+    btn?.focus();
+  }
+  if (!show) return null; // not in the DOM (or the tab order) until the full header has scrolled away
+  return (
+    <div className="hdr-compact" data-testid="header-compact" data-show="on">
+      <span className="text-sm font-bold text-gold">Paytience</span>
+      <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold text-goldLight">{mode}</span>
+      <span className="ml-auto font-mono text-xs text-goldLight">{clock} ET</span>
+      <button type="button" onClick={openKill} data-testid="compact-kill"
+        className="rounded border-2 border-gold px-2 py-1 text-[11px] font-bold text-gold">KILL SWITCH</button>
+    </div>
+  );
+}
+
 export default function Header() {
+  const ref = useRef<HTMLElement>(null);
+  const compact = useHeaderCompact(ref);
   const clock = useEtClock();
   const { up } = useLive();
   const qc = useQueryClient();
@@ -44,10 +85,12 @@ export default function Header() {
   }
 
   return (
-    <header className="border-b border-border bg-card" data-more={more ? "open" : undefined}>
+    <>
+    <CompactBar show={compact} mode={health.data?.mode ?? "…"} clock={clock} />
+    <header ref={ref} className="border-b border-border bg-card" data-more={more ? "open" : undefined}>
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <span data-testid="brand" className="flex items-center gap-2 text-xl font-bold tracking-wide text-gold">
-          <span aria-hidden className="grid h-7 w-7 place-items-center rounded-md border border-gold/60 text-sm">P</span>
+          <Brand3D />
           Paytience
         </span>
         <span data-testid="mode" className="rounded border border-border px-2 py-0.5 text-xs font-semibold text-goldLight">
@@ -82,5 +125,6 @@ export default function Header() {
         </button>
       </div>
     </header>
+    </>
   );
 }

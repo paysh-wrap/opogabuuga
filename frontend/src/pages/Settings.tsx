@@ -1,4 +1,4 @@
-import { TitleLockup } from "../motion";
+import { MotionToggle, TitleLockup } from "../motion";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { browserNotifyEnabled, disableBrowserNotify, enableBrowserNotify, notifySupported } from "../lib/notify";
@@ -86,6 +86,12 @@ export default function Settings() {
       <p className="text-sm">Read-only summary. Change values on the <Link to="/risk" className="text-blue underline">Risk</Link>, <Link to="/automation" className="text-blue underline">Automation</Link> and <Link to="/connections" className="text-blue underline">Connections</Link> pages.</p>
 
       <UpdatePanel />
+
+      <section className={card} data-testid="settings-motion">
+        <h2 className="font-semibold text-gold">Motion</h2>
+        <p className="mt-1 text-sm">3D background, orbit spin, ticker and page transitions. Off stops all of them on this device (also in the phone More menu).</p>
+        <div className="mt-2"><MotionToggle /></div>
+      </section>
 
       <Section title="Mode" loading={health.isLoading || auto.isLoading} error={!!(health.error || auto.error)}>
         <p data-testid="settings-mode" className="mt-1 text-sm">

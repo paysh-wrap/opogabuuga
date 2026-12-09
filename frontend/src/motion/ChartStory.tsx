@@ -15,6 +15,18 @@ export interface ChartStoryProps {
   delay?: number;
 }
 
+/** D228 depth skin: a faint receding floor grid behind the marks (decorative, aria-hidden). Labels stay flat. */
+function FloorGrid({ W, H }: { W: number; H: number }) {
+  const rows = [0.18, 0.34, 0.52, 0.72, 1].map((t) => H * t);
+  const cols = Array.from({ length: 9 }, (_, i) => i / 8);
+  return (
+    <g className="hf-floor" aria-hidden>
+      {rows.map((y, i) => <line key={`r${i}`} x1={0} x2={W} y1={y} y2={y} />)}
+      {cols.map((c, i) => <line key={`c${i}`} x1={W * (0.5 + (c - 0.5) * 0.55)} y1={0} x2={W * c} y2={H} />)}
+    </g>
+  );
+}
+
 const f0 = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 /**
@@ -47,11 +59,21 @@ export default function ChartStory({ type, data, labels = [], emphasize, title, 
     return (
       <figure className="hf-chart">
         <svg viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label={title ?? "bars"} data-testid="chart-bars" style={{ maxWidth: 560 }}>
+          <FloorGrid W={W} H={H} />
           <line x1="0" x2={W} y1={base} y2={base} stroke={theme.border} strokeWidth="1" />
           {data.map((d, i) => {
             const h = Math.max(1, (Math.abs(d) / max) * (H / 2 - 4));
-            return <rect key={i} className="hf-bar" style={{ animationDelay: `${i * 60}ms` }} x={i * bw + bw * 0.18} width={bw * 0.64}
-              y={d >= 0 ? base - h : base} height={h} rx="2" fill={i === hi ? theme.gold : theme.blue} data-value={d} />;
+            const x = i * bw + bw * 0.18, w = bw * 0.64, y = d >= 0 ? base - h : base, z = Math.min(3, w * 0.3);
+            return (
+              <g key={i}>
+                {/* extruded under-face (side + top), drawn once with the bar */}
+                <path className="hf-bar-face" aria-hidden style={{ animationDelay: `${i * 60 + 250}ms` }}
+                  d={`M${x + w} ${y} l${z} ${-z} v${h} l${-z} ${z} Z M${x} ${y} l${z} ${-z} h${w} l${-z} ${z} Z`}
+                  fill={i === hi ? "#8a6f1c" : "#1d3f7a"} />
+                <rect className="hf-bar" style={{ animationDelay: `${i * 60}ms` }} x={x} width={w}
+                  y={y} height={h} rx="2" fill={i === hi ? theme.gold : theme.blue} data-value={d} />
+              </g>
+            );
           })}
           {labels.map((l, i) => <text key={i} x={i * bw + bw / 2} y={H + 13} textAnchor="middle" fontSize="7" fill={theme.blueLight}>{l}</text>)}
         </svg>
@@ -66,6 +88,10 @@ export default function ChartStory({ type, data, labels = [], emphasize, title, 
     return (
       <figure className="hf-chart">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title ?? "line"} data-testid="chart-line">
+          <FloorGrid W={W} H={H} />
+          <path className="hf-line-face" aria-hidden transform="translate(2.5 3)" pathLength={1}
+            d={pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")}
+            fill="none" stroke="#1d3f7a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           <path className="hf-line" pathLength={1} d={pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")}
             fill="none" stroke={theme.blue} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           {pts.length > 0 && <circle className="hf-dot" cx={hx} cy={hy} r="4" fill={theme.gold} />}

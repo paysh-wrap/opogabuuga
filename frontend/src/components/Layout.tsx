@@ -5,7 +5,8 @@ import SafetyBanners from "./SafetyBanners";
 import { UpdateBanner } from "./UpdatePanel";
 import MobileDock from "./MobileDock";
 import { BuildFooter, StaleUiBanner } from "./BuildGuard";
-import { AuroraBackground } from "../motion";
+import { AuroraBackground, World3D } from "../motion";
+import { useShell3D } from "../motion/useShell3D";
 import { useDeveloperQuery, visibleNav } from "../lib/developer";
 
 const NAV = [
@@ -26,13 +27,16 @@ const NAV = [
   { to: "/journal", label: "Journal & Logs" },
   { to: "/settings", label: "Settings" },
 ];
+const NAV_ORDER = NAV.map((n) => n.to);   // page-transition direction (D228)
 
 export default function Layout() {
+  useShell3D(NAV_ORDER);
   const developer = useDeveloperQuery().data?.unlocked === true;  // fail closed: client view until proven developer
   const nav = visibleNav(NAV, developer);
   return (
     <div className="mission min-h-screen">
       <AuroraBackground />
+      <World3D />
       <StaleUiBanner />
       <div className="app-chrome">
       <Header />
