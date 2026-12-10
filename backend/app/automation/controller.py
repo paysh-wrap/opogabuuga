@@ -148,6 +148,7 @@ def fit_cfg(st: Any, mode: str) -> tuple[str, Any, int] | None:
 
 TWO_LEG_MODES = ("OKALA_8020", "ORDER_FLOW_AUCTION")  # first target leg + stop-to-entry runner (2+ micros)
 RESTART_UNMANAGED = "RESTART_UNMANAGED"  # paused_reason: a restart found a position nothing manages
+NO_PNL_PAUSE_S = 60  # D232: seconds without live P&L before the account pauses (entries are blocked from the start)
 CLOSE_GRACE_S = 60  # flat at the broker but no exit fill seen this long → close with a loud "P&L unverified" alert
 RECONCILE_EVERY_S = 30  # review 2026-12-08 #6: in-session broker positions vs our trades; pause on 2 checks in a row
 
@@ -227,6 +228,9 @@ class Controller:
     _exposure_since: dict[str, datetime] = field(default_factory=dict)  # symbol → first seen with an open position
     _exit_alerted: set[str] = field(default_factory=set)  # trade ids whose failed strategy exit already alerted
     _no_pnl_alerted: set[str] = field(default_factory=set)  # accounts whose missing live P&L already notified (noise)
+    _no_pnl_since: dict[str, datetime] = field(default_factory=dict)  # D232: start of the current P&L outage
+    # D232: accounts WE paused for NO_LIVE_PNL → whether they were armed; only these may resume by themselves
+    _no_pnl_paused: dict[str, bool] = field(default_factory=dict)
     _recovery_pending: set[int] = field(default_factory=set)  # account ids restart recovery could not verify yet
     _missed_alerted: set[str] = field(default_factory=set)  # "SYMBOL@close-iso" check minutes already alerted
     _recon_last: datetime | None = None  # last in-session reconcile (#6)
@@ -1716,6 +1720,43 @@ class Controller:
         self.publish("risk.alert", {"account": a.id, "reason": reason})
         self.publish("account.updated", {"id": a.id})
 
+    def forget_no_pnl_pause(self, ext: str) -> None:
+        """D232: the owner touched this account (disarm / resume), so it is theirs again: never auto-resume it."""
+        self._no_pnl_paused.pop(ext, None)
+
+    async def _resume_after_no_pnl(self, s: Session, a: Account) -> None:
+        """D232: lift OUR NO_LIVE_PNL pause once P&L is back and the broker holds exactly what we track."""
+        from app.monitor.reconcile import reconcile
+
+        ext = a.broker_account_id
+        if ext not in self._no_pnl_paused:
+            return
+        if a.paused_reason != "NO_LIVE_PNL":  # replaced by another pause, or already cleared
+            self.forget_no_pnl_pause(ext)
+            return
+        exp: dict[tuple[str, str], int] = {}
+        for t in self.om.trades.values():
+            if t.account != ext:
+                continue
+            if t.closing:  # an exit is still on its way: check again on the next tick
+                return
+            q = sum(x.qty for x in t.legs if not x.closed and x.entry is not None)
+            exp[(ext, t.symbol)] = exp.get((ext, t.symbol), 0) + q * t.d.sign
+        try:
+            positions = await self.adapter.get_positions(ext)
+        except BrokerError:
+            return
+        act: dict[tuple[str, str], int] = {}
+        for p in positions:
+            act[(ext, p.symbol)] = act.get((ext, p.symbol), 0) + p.qty
+        if reconcile(exp, act):
+            return  # stays paused
+        a.paused_reason, a.armed = None, self._no_pnl_paused.pop(ext)
+        audit.record(s, self.clock, "automation", "account.auto_resumed", ext, {"reason": "NO_LIVE_PNL"})
+        armed = "armed again" if a.armed else "still disarmed"
+        self.notify("warn", "Account resumed", f"{a.label}: live P&L is back and positions match ({armed})", "pause")
+        self.publish("account.updated", {"id": a.id})
+
     async def _monitor(self, s: Session) -> None:
         """Every price update: intraday MLL, kill distance, DLL breach (§9)."""
         for a in s.execute(select(Account)).scalars():
@@ -1724,8 +1765,11 @@ class Controller:
             r = self.rules.rules_for(a)  # D168
             try:
                 bal, opnl = await self._equity(a)
-            except BrokerError as e:  # no P&L → cannot watch MLL/DLL → block entries on this account (§1.8)
-                if a.paused_reason is None:
+            except BrokerError as e:  # no P&L → cannot watch MLL/DLL → no entry can be sized on this account (§1.8)
+                since = self._no_pnl_since.setdefault(a.broker_account_id, self.clock.now())
+                down = self.clock.now() - since
+                if a.paused_reason is None and down >= timedelta(seconds=NO_PNL_PAUSE_S):
+                    self._no_pnl_paused[a.broker_account_id] = a.armed
                     self._pause(s, a.broker_account_id, "NO_LIVE_PNL")
                 if a.broker_account_id not in self._no_pnl_alerted:  # once per outage (was every 5 s tick)
                     self._no_pnl_alerted.add(a.broker_account_id)
@@ -1733,9 +1777,10 @@ class Controller:
                 else:
                     log.warning("monitor.no_live_pnl", account=a.broker_account_id, error=str(e)[:200])
                 continue
+            self._no_pnl_since.pop(a.broker_account_id, None)
             if a.broker_account_id in self._no_pnl_alerted:
                 self._no_pnl_alerted.discard(a.broker_account_id)
-                self.notify("info", "Live P&L back", f"{a.label}: P&L updates again (a pause stays until you resume)")
+                self.notify("info", "Live P&L back", f"{a.label}: P&L updates again")
             equity = bal + opnl
             m = self._mll_state(a)
             update_mll(m, equity)  # trails intraday accounts only; EOD accounts move at the EOD update
@@ -1753,6 +1798,7 @@ class Controller:
                 await self._flatten_account(s, a, "DLL_LIMIT")
                 st.day_stats(s, a, self.clock.now()).stopped_reason = "DLL_LIMIT"
                 continue
+            await self._resume_after_no_pnl(s, a)  # after the kill switch / DLL checks, never before them
             if opnl > 0 and any(t.account == a.broker_account_id and t.strategy for t in self.om.trades.values()):
                 # N6: fixed-size strategy trades are not fitted to the consistency cap before entry, so the day stop is
                 # enforced here, live: flatten once today's realised + open profit reaches it (protective, never waits)

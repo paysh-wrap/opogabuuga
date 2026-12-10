@@ -311,6 +311,8 @@ async def patch_account(
         body.model_dump(mode="json", exclude_none=True),
     )
     c = _ctl(request)
+    if body.armed is not None or body.clear_pause is not None:
+        c.forget_no_pnl_pause(a.broker_account_id)  # D232: the owner decided; no automatic resume after this
     if body.armed and c.mode == "FULL":  # §13: an account in its first sessions of a stage may only run OFF/SEMI
         db.flush()
         if c.set_mode(db, "FULL", "automation") != "FULL":

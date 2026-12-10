@@ -1406,3 +1406,9 @@ tiles (pointer / opt-in phone gyro, sheen only, numbers never move); 3D dock, ch
 (kill switch, order ticket, attestation, inputs, safety tiles) stay flat with no tilt. Phones: full nav strip + all header
 chips again, 44 px targets. Text colours stay blue/gold. Not built: phone header compact on scroll, blur on ::before.
 e2e: 9 failures exist identically on the base branch (suite stale vs dev-gated pages D195/D200) — not caused by D231 (was D228 on phase-ui-3d; renumbered on merge — D228 here = the "What runs now" card).
+
+## D232 (owner 2026-12-10 "Do It"): a P&L blip no longer parks the account
+No live P&L: no entry can be sized on the account from the first second (unchanged). It pauses NO_LIVE_PNL only after 60 s
+without P&L (`NO_PNL_PAUSE_S`). That pause lifts itself once P&L is back AND broker positions match ours, restoring the
+previous armed state, with a notification. Not after a restart, not once the owner arms/disarms/resumes the account, and
+never for any other pause reason. The kill switch and DLL checks run before the resume.
