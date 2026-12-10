@@ -192,7 +192,7 @@ export default function Today() {
   const q = useQuery({ queryKey: ["today"], queryFn: () => api<{ signals: Sig[]; trades: Tr[] }>("/api/today"), refetchInterval: 10000 });
   const qc = useQueryClient();
   const bias = useQuery({ queryKey: ["bias"], queryFn: () => api<{ decisions: { proxy: string; raw: string; mapped: string; reasoning: string; blend?: string | null }[] }>("/api/bias"), refetchInterval: 60000 });
-  const runBias = useMutation({ mutationFn: () => api("/api/bias/run", { method: "POST" }), onSettled: () => void qc.invalidateQueries({ queryKey: ["bias"] }) });
+  const runBias = useMutation({ mutationFn: () => api<{ ran: Record<string, string> }>("/api/bias/run", { method: "POST" }), onSettled: () => void qc.invalidateQueries({ queryKey: ["bias"] }) });
   const plan = useQuery({ queryKey: ["plan"], queryFn: () => api<Plan>("/api/today/plan"), refetchInterval: 15000 });
   const d = q.data;
   if (q.error && !d) return <LoadError what="today" error={q.error} onRetry={() => void q.refetch()} />;
@@ -215,6 +215,14 @@ export default function Today() {
           <button className="rounded-md border border-blue px-3 py-1 text-sm font-semibold text-blue disabled:opacity-50" disabled={runBias.isPending}
             onClick={() => runBias.mutate()}>{runBias.isPending ? "Running… (up to 10 min)" : "Run now"}</button>
         </div>
+        {runBias.isError && <p role="alert" className="mt-1 text-sm text-goldLight" data-testid="bias-run-error">⚠ Run failed: {runBias.error instanceof ApiError ? runBias.error.message : "request failed"}</p>}
+        {runBias.isSuccess && (
+          <p role="status" className="mt-1 text-sm text-blueLight" data-testid="bias-run-result">
+            {Object.keys(runBias.data?.ran ?? {}).length === 0
+              ? "Run finished: nothing to run (each market already has a valid call today)."
+              : `Run finished: ${Object.entries(runBias.data.ran).map(([k, v]) => `${marketLabel(k)} ${v}`).join(" · ")}.`}
+          </p>
+        )}
         {bias.data?.decisions.length === 0 && <p className="text-sm">Not run yet (runs 05:30, 08:30 and 09:00 ET). Advice only: it never blocks a trade (D176).</p>}
         {(() => {
           // newest first from the API: the latest run per market stays visible, the rest sits in a closed drop-down
@@ -226,9 +234,13 @@ export default function Today() {
               {b.blend && <p className="mt-1 text-blueLight">Blend: {b.blend}</p>}
               <p className="whitespace-pre-wrap opacity-80">{b.reasoning.slice(0, 1500)}</p></details>
           );
+          // a failed call says WHY right on the card (first line of the stored reason), not only inside the expanded line
+          const why = (b: (typeof all)[number]) => (["ERROR", "NOT_CONFIGURED"].includes(b.raw) ? (b.reasoning.split("\n").find((l) => l.trim()) ?? "").slice(0, 200) : "");
           return (
             <>
-              {latest.map((b, i) => row(b, i, true))}
+              {latest.map((b, i) => (
+                <div key={i}>{row(b, i, true)}{why(b) && <p className="ml-4 text-xs text-goldLight" data-testid={`bias-why-${b.proxy}`}>Why: {why(b)}</p>}</div>
+              ))}
               {all.length > latest.length && (
                 <details className="mt-2 text-sm" data-testid="bias-full-log"><summary className="cursor-pointer text-blue">Show full log ({all.length} runs today)</summary>
                   <div className="mt-1 max-h-72 overflow-y-auto pr-1">{all.map((b, i) => row(b, i, false))}</div></details>
