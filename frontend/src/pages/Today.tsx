@@ -216,11 +216,26 @@ export default function Today() {
             onClick={() => runBias.mutate()}>{runBias.isPending ? "Running… (up to 10 min)" : "Run now"}</button>
         </div>
         {bias.data?.decisions.length === 0 && <p className="text-sm">Not run yet (runs 05:30, 08:30 and 09:00 ET). Advice only: it never blocks a trade (D176).</p>}
-        {bias.data?.decisions.map((b, i) => (
-          <details key={i} className="text-sm" data-testid={`bias-${b.proxy}`}><summary>{marketLabel(b.proxy)}: <b className="text-gold">{b.mapped}</b> ({b.raw})</summary>
-            {b.blend && <p className="mt-1 text-blueLight">Blend: {b.blend}</p>}
-            <p className="whitespace-pre-wrap opacity-80">{b.reasoning.slice(0, 1500)}</p></details>
-        ))}
+        {(() => {
+          // newest first from the API: the latest run per market stays visible, the rest sits in a closed drop-down
+          const all = bias.data?.decisions ?? [];
+          const seen = new Set<string>();
+          const latest = all.filter((b) => (seen.has(b.proxy) ? false : (seen.add(b.proxy), true)));
+          const row = (b: (typeof all)[number], i: number, testid: boolean) => (
+            <details key={i} className="text-sm" data-testid={testid ? `bias-${b.proxy}` : undefined}><summary>{marketLabel(b.proxy)}: <b className="text-gold">{b.mapped}</b> ({b.raw})</summary>
+              {b.blend && <p className="mt-1 text-blueLight">Blend: {b.blend}</p>}
+              <p className="whitespace-pre-wrap opacity-80">{b.reasoning.slice(0, 1500)}</p></details>
+          );
+          return (
+            <>
+              {latest.map((b, i) => row(b, i, true))}
+              {all.length > latest.length && (
+                <details className="mt-2 text-sm" data-testid="bias-full-log"><summary className="cursor-pointer text-blue">Show full log ({all.length} runs today)</summary>
+                  <div className="mt-1 max-h-72 overflow-y-auto pr-1">{all.map((b, i) => row(b, i, false))}</div></details>
+              )}
+            </>
+          );
+        })()}
       </section>
 
       {d.trades.length === 0 && <p className="text-sm text-blueLight" data-testid="trades-empty">Trades: none yet.</p>}
