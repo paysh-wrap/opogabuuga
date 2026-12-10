@@ -63,7 +63,7 @@ def env_for(creds: dict[str, str]) -> dict[str, str]:
     if not creds.get("api_key"):
         raise ValueError("api_key missing")
     if pid == "qwen":
-        extra = {**extra, "DASHSCOPE_BASE_URL": qwen_base_url()}
+        extra = {**extra, "DASHSCOPE_BASE_URL": qwen_base_url(creds.get("qwen_base_url") or "")}
         model = qwen_model("quick", creds.get("model") or "")
     return {
         "LANGCHAIN_PROVIDER": lc,

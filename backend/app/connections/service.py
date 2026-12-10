@@ -100,7 +100,18 @@ async def _run_test(
             installed = str(ver.data.get("version"))
             if installed != ta.pinned_version:
                 return TestResult(False, f"Installed {installed} ≠ pinned {ta.pinned_version}")
-            key = await test_llm_key(values["llm_provider"], values["api_key"], http)
+            from app.connections.registry import qwen_model
+
+            key = await test_llm_key(
+                values["llm_provider"],
+                values["api_key"],
+                http,
+                values.get("qwen_base_url", ""),
+                (
+                    qwen_model("quick", values.get("quick_think_llm", "")),
+                    qwen_model("deep", values.get("deep_think_llm", "")),
+                ),
+            )
             if not key.ok:
                 return key
             return TestResult(True, f"TradingAgents {installed} installed · {key.detail}")

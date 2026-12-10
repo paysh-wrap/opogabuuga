@@ -111,11 +111,24 @@ BEST_MODELS: dict[str, dict[str, str]] = {
 QWEN_DEFAULT_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
 
 
-def qwen_base_url() -> str:
-    """D116: ONE Qwen endpoint for the connection test, TradingAgents and Vibe-Trading (workspace keys `sk-ws-…` only
-    work on their own regional endpoint → PAYTIENCE_QWEN_BASE_URL)."""
-    import os
+QWEN_HOST_SUFFIXES = (".aliyuncs.com", ".alibabacloud.com")
 
+
+def qwen_base_url(configured: str = "") -> str:
+    """D116/D233: ONE Qwen endpoint for the connection test, TradingAgents and Vibe-Trading. A workspace key (`sk-ws-…`)
+    only works on its own workspace address: the Connections "Qwen base URL" field (the "OpenAI Compatible Endpoint"
+    shown in Model Studio) wins, then PAYTIENCE_QWEN_BASE_URL, then the general international address. The field is
+    limited to https addresses on aliyuncs.com / alibabacloud.com so the key can never be sent to another host."""
+    import os
+    from urllib.parse import urlparse
+
+    c = (configured or "").strip().rstrip("/")
+    if c:
+        u = urlparse(c)
+        host = (u.hostname or "").lower()
+        if u.scheme != "https" or not host.endswith(QWEN_HOST_SUFFIXES) or u.username or u.password:
+            raise ValueError("Qwen base URL must be an https address on aliyuncs.com or alibabacloud.com")
+        return c
     return (os.environ.get("PAYTIENCE_QWEN_BASE_URL") or "").strip().rstrip("/") or QWEN_DEFAULT_BASE_URL
 
 
@@ -220,6 +233,14 @@ PROVIDERS: tuple[Provider, ...] = (
                 "text",
                 required=False,
                 help="Blank = best model: Claude Opus 5.5 · Kimi K3 · Qwen 3.8 Max.",
+            ),
+            FieldSpec(
+                "qwen_base_url",
+                "Qwen base URL (optional)",
+                "text",
+                required=False,
+                help="Only for a workspace key (starts sk-ws-): paste the OpenAI Compatible Endpoint from "
+                "Model Studio → API Key (ends /compatible-mode/v1). Blank = the general international address.",
             ),
         ),
         steps=(
@@ -361,6 +382,14 @@ PROVIDERS: tuple[Provider, ...] = (
                 "text",
                 required=False,
                 placeholder="default: claude-sonnet-5-5 / qwen-plus-latest",
+            ),
+            FieldSpec(
+                "qwen_base_url",
+                "Qwen base URL (optional)",
+                "text",
+                required=False,
+                help="Only for a workspace key (starts sk-ws-): paste the OpenAI Compatible Endpoint from "
+                "Model Studio → API Key (ends /compatible-mode/v1). Blank = the general international address.",
             ),
         ),
     ),

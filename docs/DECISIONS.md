@@ -1412,3 +1412,12 @@ No live P&L: no entry can be sized on the account from the first second (unchang
 without P&L (`NO_PNL_PAUSE_S`). That pause lifts itself once P&L is back AND broker positions match ours, restoring the
 previous armed state, with a notification. Not after a restart, not once the owner arms/disarms/resumes the account, and
 never for any other pause reason. The kill switch and DLL checks run before the resume.
+
+## D233 (owner 2026-12-10: TradingAgents bias runs all failed "Access to model denied")
+Cause found: the key saved was a workspace key (`sk-ws-…`), which only works on its own workspace address, and Save & Test only
+listed models ("connected") without ever calling the chosen model. Fixes (no rule, risk or trading change): (1) optional
+"Qwen base URL" field on the TradingAgents and Vibe-Trading cards (`qwen_base_url`, limited to https on aliyuncs.com /
+alibabacloud.com so a key cannot go to another host; falls back to PAYTIENCE_QWEN_BASE_URL then the general international address);
+(2) Save & Test now asks each chosen Qwen model for ONE token, so a denial shows at save time with its HTTP code and model name;
+(3) the Today bias card shows only the latest run per market, a "Show full log" drop-down, the failure reason on the card and the
+outcome of "Run now". TradingAgents stays advice only (D176).

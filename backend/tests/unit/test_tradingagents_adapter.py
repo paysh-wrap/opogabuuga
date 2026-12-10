@@ -96,3 +96,49 @@ def test_qwen_shared_models_url_and_denied_error(monkeypatch):
     assert used_models(None) == []
     assert explain_llm_error("timeout", "qwen", ["m"]) == "timeout"
     assert "unknown" in explain_llm_error("403", "qwen", [])
+
+
+def test_qwen_workspace_base_url_field_is_used_and_limited(monkeypatch):
+    """D233: the Connections 'Qwen base URL' field (workspace keys sk-ws-…) reaches TradingAgents + Vibe-Trading; only
+    https aliyuncs.com / alibabacloud.com addresses are accepted so the key cannot be sent elsewhere."""
+    import pytest
+
+    from app.bias import vibe_trading as vt
+    from app.connections.registry import qwen_base_url
+
+    monkeypatch.delenv("PAYTIENCE_QWEN_BASE_URL", raising=False)
+    ws = "https://ws-abc.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/"
+    creds = {"llm_provider": "qwen", "api_key": "sk-ws-1", "qwen_base_url": ws}
+    assert TradingAgentsAdapter.env_for(creds, None)["DASHSCOPE_BASE_URL"] == ws.rstrip("/")
+    assert vt.env_for(creds)["DASHSCOPE_BASE_URL"] == ws.rstrip("/")
+    for bad in (
+        "http://dashscope-intl.aliyuncs.com/x",
+        "https://evil.example/v1",
+        "https://u:p@x.aliyuncs.com/v1",
+        "https://aliyuncs.com.evil.example/v1",
+    ):
+        with pytest.raises(ValueError):
+            qwen_base_url(bad)
+
+
+async def test_qwen_save_test_calls_the_chosen_model():
+    """D233: Save & Test no longer says 'accepted' for a key whose model is denied (HTTP 403 on the chat call)."""
+    import httpx
+
+    from app.connections.testers import test_llm_key
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": []})
+        return httpx.Response(403, json={"error": "Access to model denied"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        bad = await test_llm_key("qwen", "sk-ws-1", http, "", ("qwen3.8-flash",))
+    assert not bad.ok and "qwen3.8-flash" in bad.detail and "403" in bad.detail
+
+    def ok_handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [], "choices": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(ok_handler)) as http:
+        good = await test_llm_key("qwen", "sk-ws-1", http, "", ("qwen3.8-flash",))
+    assert good.ok and "qwen3.8-flash" in good.detail

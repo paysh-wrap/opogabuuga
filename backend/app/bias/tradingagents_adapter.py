@@ -98,7 +98,7 @@ class TradingAgentsAdapter:
         deep = deep or best.get("deep") or (opts.get("deep") or [""])[0]
         env = {spec["env"]: creds["api_key"], "TRADINGAGENTS_LLM_PROVIDER": provider}
         if provider == "qwen":  # D116: same base URL + model ids as Vibe-Trading and the connection test
-            env["DASHSCOPE_BASE_URL"] = qwen_base_url()
+            env["DASHSCOPE_BASE_URL"] = qwen_base_url(creds.get("qwen_base_url") or "")
             quick = qwen_model("quick", creds.get("quick_think_llm") or "")
             deep = qwen_model("deep", creds.get("deep_think_llm") or "")
         if quick:

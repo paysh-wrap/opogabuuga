@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from app.connections.registry import LLM_PROVIDERS, qwen_base_url
+from app.connections.registry import LLM_PROVIDERS, qwen_base_url, qwen_model
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,9 @@ def _status_msg(r: httpx.Response, ok_text: str) -> TestResult:
     return TestResult(False, f"Unexpected response HTTP {r.status_code}")
 
 
-async def test_llm_key(provider: str, key: str, http: httpx.AsyncClient) -> TestResult:
+async def test_llm_key(
+    provider: str, key: str, http: httpx.AsyncClient, base_url: str = "", models: tuple[str, ...] = ()
+) -> TestResult:
     spec = LLM_PROVIDERS.get(provider)
     if spec is None:
         return TestResult(False, f"Unsupported provider {provider!r}")
@@ -39,10 +41,30 @@ async def test_llm_key(provider: str, key: str, http: httpx.AsyncClient) -> Test
     else:
         headers = {"Authorization": f"Bearer {key}"}
     url = spec["models_url"]
+    base = ""
     if provider == "qwen":  # D116: the same endpoint TradingAgents + Vibe-Trading use (sk-ws- keys: own endpoint)
-        url = qwen_base_url() + "/models"
+        try:
+            base = qwen_base_url(base_url)
+        except ValueError as e:
+            return TestResult(False, str(e))
+        url = base + "/models"
     r = await http.get(url, headers=headers)
-    return _status_msg(r, f"{provider} key accepted")
+    res = _status_msg(r, f"{provider} key accepted")
+    if not res.ok or provider != "qwen":
+        return res
+    # D233: the model list only proves the key is valid. Ask each chosen model for ONE token so a "model denied"
+    # (403) shows here, at save time, instead of "connected" followed by failing daily runs.
+    chosen = tuple(dict.fromkeys(models or (qwen_model("quick"), qwen_model("deep"))))
+    for m in chosen:
+        c = await http.post(
+            base + "/chat/completions",
+            headers=headers,
+            json={"model": m, "max_tokens": 1, "messages": [{"role": "user", "content": "ok"}]},
+        )
+        if c.status_code != 200:
+            body = c.text[:200].replace(key, "***")
+            return TestResult(False, f"Key accepted but model {m} refused (HTTP {c.status_code}): {body}")
+    return TestResult(True, f"{provider} key accepted · model(s) {', '.join(chosen)} answered")
 
 
 async def _alpha_vantage(v: dict[str, str], http: httpx.AsyncClient) -> TestResult:
@@ -136,7 +158,8 @@ async def _vibetrading(v: dict[str, str], http: httpx.AsyncClient) -> TestResult
         return TestResult(False, "Vibe-Trading not installed — run start.py (or make vibetrading) once")
     p = v.get("llm_provider", "anthropic")
     if p in ("anthropic", "qwen"):
-        return await test_llm_key(p, v["api_key"], http)
+        mine = (qwen_model("quick", v.get("model", "")),)
+        return await test_llm_key(p, v["api_key"], http, v.get("qwen_base_url", ""), mine)
     url = {"openrouter": "https://openrouter.ai/api/v1/key", "openai": "https://api.openai.com/v1/models"}[p]
     r = await http.get(url, headers={"Authorization": f"Bearer {v['api_key']}"})
     return _status_msg(r, f"{p} key accepted")
