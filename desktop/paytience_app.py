@@ -478,7 +478,12 @@ def main() -> None:
                             print(f"  ⚠ {failed}")
                     except OSError as e:
                         print(f"  ⚠ Update bookkeeping failed: {e}")
-                webbrowser.open(ui_url())
+                try:  # owner preference: Chrome, then DuckDuckGo, else the system default (Edge)
+                    from app.browser_launch import open_url
+
+                    open_url(ui_url())
+                except Exception:  # noqa: BLE001 - never stop the launch over a browser
+                    webbrowser.open(ui_url())
                 return
             except Exception:  # noqa: BLE001 - still starting
                 time.sleep(1)

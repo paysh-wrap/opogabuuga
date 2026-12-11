@@ -144,7 +144,15 @@ def main() -> None:
             for _ in range(120):
                 try:
                     urllib.request.urlopen(URL + "/api/health", timeout=1)
-                    webbrowser.open(URL)
+                    try:  # owner preference: Chrome, then DuckDuckGo, else the system default
+                        import importlib.util
+
+                        spec = importlib.util.spec_from_file_location("paytience_browser", BACKEND / "app" / "browser_launch.py")
+                        mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+                        spec.loader.exec_module(mod)  # type: ignore[union-attr]
+                        mod.open_url(URL)
+                    except Exception:  # noqa: BLE001 - never stop the launch over a browser
+                        webbrowser.open(URL)
                     return
                 except Exception:  # noqa: BLE001 - server still starting
                     time.sleep(1)
