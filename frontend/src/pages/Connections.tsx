@@ -100,8 +100,16 @@ function ConnectionCard({ c }: { c: Connection }) {
       {c.id === "tradingagents" && (
         <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-3 text-xs">
           <dt>Installed</dt><dd data-testid="ta-installed" className="text-gold">{c.installed_version ?? `not installed (${c.install_error ?? "?"})`}</dd>
-          <dt>Pinned</dt><dd>v{c.pinned_version} · {c.pinned_commit?.slice(0, 10)}</dd>
-          <dt>Latest on GitHub</dt><dd>{c.latest_tag ?? "unknown"}{c.latest_tag && c.latest_tag !== `v${c.pinned_version}` ? " — newer release exists; upgrading needs a reviewed pin change" : ""}</dd>
+          <dt>Installed commit</dt><dd data-testid="ta-installed-commit">{(c.installed_commit ?? c.update?.installed_commit)?.slice(0, 10) ?? "unknown"}</dd>
+          <dt>Tracks</dt><dd>branch {c.track_branch ?? "0.7.x"} (Python line, version line v{c.pinned_version?.split(".").slice(0, 2).join(".")}.x) — installed again at every launch</dd>
+          <dt>Latest on GitHub</dt><dd data-testid="ta-latest">{c.latest_commit?.slice(0, 10) ?? "unknown"}{c.latest_commit && c.installed_commit && c.latest_commit !== c.installed_commit ? " — newer commit on the branch (installs at the next launch)" : ""}<span className="block opacity-80">v1.x releases are a different product without the Python API and are never installed.</span></dd>
+          <dt>Last check</dt><dd data-testid="ta-last-attempt">{c.update?.last_attempt ? new Date(c.update.last_attempt).toLocaleString() : "not yet (runs at launch)"}</dd>
+          {c.update?.last_error && (
+            <>
+              <dt className="text-gold">Last error</dt>
+              <dd data-testid="ta-update-error" className="font-semibold text-gold">Auto-install failed: {c.update.last_error}. Any previously installed version stays in use.</dd>
+            </>
+          )}
         </dl>
       )}
 

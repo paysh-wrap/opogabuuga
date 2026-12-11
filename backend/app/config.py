@@ -1680,9 +1680,10 @@ class FastEvalCfg(_M):
 
 class BiasCfg(_M):
     provider: str
-    pinned_version: str
+    pinned_version: str  # D234: the reference line (major.minor) the installed TradingAgents must be on
     pinned_commit: str
     repo_url: str
+    track_branch: str = "0.7.x"  # D234: branch whose tip is installed at every launch (Python line, never v1.x)
     proxy: dict[str, str]
     timeout_min: int
     rating_map: dict[str, Literal["LONG_ONLY", "SHORT_ONLY", "NEUTRAL"]]

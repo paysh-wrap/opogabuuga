@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+from app.bias.ta_updater import scrubbed_env
 from app.connections.registry import BEST_MODELS, LLM_PROVIDERS, explain_llm_error, qwen_base_url, qwen_model
 
 Mapped = Literal["LONG_ONLY", "SHORT_ONLY", "NEUTRAL", "NO_TRADE"]
@@ -61,8 +62,10 @@ class TradingAgentsAdapter:
     ) -> RunnerResult:
         if not self.installed():
             return RunnerResult(False, {"error": f"TradingAgents environment not found at {self.python_bin}"})
-        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
-        env.update(env_extra or {})
+        # D234: ALLOWLIST, not a denylist - PAYTIENCE_MASTER_KEY, the webhook secret and every other PAYTIENCE_* value
+        # (the desktop launcher loads .env into os.environ) must never reach the TradingAgents process. Only the
+        # explicit run env (the one LLM key, TRADINGAGENTS_*, DASHSCOPE_*) is added on top.
+        env = scrubbed_env(extra=env_extra, allow_prefix=("TRADINGAGENTS_",))
         proc = await asyncio.create_subprocess_exec(
             self.python_bin,
             "-I",

@@ -42,7 +42,7 @@ def ui_url() -> str:
         return URL
     return URL
 USERNAME = "PayDay"
-TA_TAG, TA_COMMIT = "v0.7.1", "3e44faafa042daf953f6ec2422ae36bb1fd4f50f"
+# D234: TradingAgents = the tip of branch bias.track_branch (0.7.x, Python line) at every launch - no fixed pin.
 VT_PIN = "vibe-trading-ai[anthropic]==0.1.19"
 WIN = os.name == "nt"
 
@@ -285,14 +285,47 @@ def _python_for_venv() -> list[str]:
     return [str(uv)]  # uv creates the venvs and installs into them
 
 
-def ensure_ai_tools() -> None:
-    """TradingAgents (pinned commit, source archive — no git needed) + Vibe-Trading, each in its own venv under
-    paytience-data. Failures never stop the app: the bias is simply NO_TRADE until they are installed."""
-    import io
-    import shutil
-    import zipfile
+def update_tradingagents() -> None:
+    """D234: newest TradingAgents of the Python line. Never raises (the app starts regardless)."""
+    try:
+        from app.bias import ta_updater as ta
 
-    ta_py = Path(os.environ["PAYTIENCE_TA_PYTHON"])
+        py = _python_for_venv()
+        use_uv = py[0].endswith(("uv", "uv.exe"))
+        rules = BUNDLE / "config" / "rules" / "lucid_flex_25k.yaml"
+        branch, ref = ta.read_track_config(rules)
+
+        def venv_cmd(path: Path) -> list[str]:
+            return [py[0], "venv", "--python", "3.12", str(path)] if use_uv else [*py, "-m", "venv", str(path)]
+
+        def pip_cmd(vpy: Path, src: Path) -> list[str]:
+            if use_uv:
+                return [py[0], "pip", "install", "--python", str(vpy), "-q", str(src)]
+            return [str(vpy), "-m", "pip", "install", "-q", str(src)]
+
+        def runner(cmd: list[str], env: dict[str, str], _cwd: Path | None, timeout: float) -> tuple[int, str]:
+            # cwd = paytience-data (D119: the app's own cwd is inside _internal and must not stay locked)
+            return ta._default_runner(cmd, env, DATA, timeout)  # noqa: SLF001
+
+        if not (DATA / ".venv-ta" / ".paytience_ta_commit").exists():
+            say("Installing TradingAgents (the AI daily bias) — a few minutes...")
+        st = ta.update(
+            DATA / ".venv-ta", DATA / "TradingAgents-src", branch=branch, reference_version=ref,
+            runner=runner, venv_cmd=venv_cmd, pip_cmd=pip_cmd, win=WIN,
+        )  # fmt: skip
+        if st.get("last_error"):
+            print("  ⚠ TradingAgents not updated; the app keeps running (the Connections page shows the error).")
+    except Exception as e:  # noqa: BLE001 - optional tool; the app still runs
+        print(f"  ⚠ TradingAgents check failed ({type(e).__name__}: {e}). The app still runs.")
+
+
+def ensure_ai_tools() -> None:
+    """TradingAgents (D234: tip of the 0.7.x branch at every launch, staged + smoke-tested, git optional) + Vibe-Trading
+    (pinned), each in its own venv under paytience-data. Failures never stop the app: the previous TradingAgents stays
+    (or the bias is NO_TRADE until one installs) and the error is shown in the app."""
+    import shutil
+
+    update_tradingagents()  # D234: before Vibe-Trading; never raises
     vt_exe = DATA / ".venv-vt" / ("Scripts/vibe-trading.exe" if WIN else "bin/vibe-trading")
     vt_py = DATA / ".venv-vt" / ("Scripts/python.exe" if WIN else "bin/python")
 
@@ -311,10 +344,7 @@ def ensure_ai_tools() -> None:
         marker.write_text("ok", encoding="utf-8")
         return True
 
-    ta_ok = ready(DATA / ".venv-ta", ta_py, "import tradingagents")
     vt_ok = ready(DATA / ".venv-vt", vt_py, "import importlib.metadata as m; m.version('vibe-trading-ai')")
-    if ta_ok and vt_ok:
-        return
     try:
         py = _python_for_venv()
         use_uv = py[0].endswith(("uv", "uv.exe"))
@@ -332,22 +362,6 @@ def ensure_ai_tools() -> None:
             else:
                 _run([str(vpy), "-m", "pip", "install", "-q", *args])
 
-        if not ta_ok:
-            say("Installing TradingAgents (the AI daily bias) — a few minutes, one time…")
-            src = DATA / "TradingAgents-src"
-            if not src.exists():
-                url = f"https://github.com/TauricResearch/TradingAgents/archive/{TA_COMMIT}.zip"  # exact pinned commit
-                with urllib.request.urlopen(url, timeout=120) as r:
-                    zipfile.ZipFile(io.BytesIO(r.read())).extractall(DATA)
-                shutil.move(str(DATA / f"TradingAgents-{TA_COMMIT}"), str(src))
-            shutil.rmtree(DATA / ".venv-ta", ignore_errors=True)  # a half-built venv from a failed try would be skipped forever
-            try:
-                venv(DATA / ".venv-ta")
-                pip(DATA / ".venv-ta", str(src))
-                (DATA / ".venv-ta" / ".paytience-ok").write_text("ok", encoding="utf-8")
-            except Exception:
-                shutil.rmtree(DATA / ".venv-ta", ignore_errors=True)
-                raise
         if not vt_ok:
             say("Installing Vibe-Trading (second AI opinion)…")
             shutil.rmtree(DATA / ".venv-vt", ignore_errors=True)

@@ -153,3 +153,49 @@ def test_usable_trade_date_never_in_the_future(monkeypatch):
     today = date.today()
     assert usable_trade_date(today + timedelta(days=1)) <= today
     assert usable_trade_date(date(2026, 1, 5)) == date(2026, 1, 5)  # backfill dates unchanged
+
+
+async def test_child_env_is_an_allowlist_not_a_denylist(tmp_path, monkeypatch):
+    """D234 regression: PAYTIENCE_* secrets in the parent env never reach the TradingAgents process."""
+    import json
+    import sys
+
+    monkeypatch.setenv("PAYTIENCE_MASTER_KEY", "master-secret")
+    monkeypatch.setenv("PAYTIENCE_WEBHOOK_SECRET", "hook-secret")
+    monkeypatch.setenv("PAYTIENCE_DATABASE_URL", "sqlite:///x")
+    monkeypatch.setenv("OPENAI_API_KEY", "parent-openai")
+    monkeypatch.setenv("SOME_TOKEN_THING", "x")
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv("TRADINGAGENTS_RESULTS_DIR", "/r")
+    runner = tmp_path / "ta_runner.py"
+    runner.write_text(
+        "import json, os, sys\nsys.stdin.read()\nprint(json.dumps({'ok': True, 'env': dict(os.environ)}))\n"
+    )
+    monkeypatch.setattr("app.bias.tradingagents_adapter.RUNNER", runner)
+    a = TradingAgentsAdapter(sys.executable, "0.7.1", 30)
+    env = a.env_for({"llm_provider": "qwen", "api_key": "run-key"}, None)
+    res = await a._call({"cmd": "version"}, env)
+    child = res.data["env"]
+    assert res.ok
+    assert not any(k.startswith("PAYTIENCE_") for k in child)
+    assert "OPENAI_API_KEY" not in child and "SOME_TOKEN_THING" not in child
+    assert child["DASHSCOPE_API_KEY"] == "run-key" and child["TRADINGAGENTS_LLM_PROVIDER"] == "qwen"
+    assert child["TRADINGAGENTS_RESULTS_DIR"] == "/r" and child["PATH"] == "/usr/bin:/bin"
+    assert json.dumps(child).count("master-secret") == 0
+
+
+async def test_vibe_trading_child_env_is_scrubbed(tmp_path, monkeypatch):
+    import stat
+
+    from app.bias import vibe_trading as vt
+
+    monkeypatch.setenv("PAYTIENCE_MASTER_KEY", "master-secret")
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    out = tmp_path / "env.txt"
+    exe = tmp_path / "vibe-trading"
+    exe.write_text(f"#!/bin/sh\nenv > {out}\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+    await vt.run(exe, {"ANTHROPIC_API_KEY": "run-key"}, "hi", tmp_path / "home", timeout_s=20)
+    text = out.read_text()
+    assert "PAYTIENCE_MASTER_KEY" not in text and "master-secret" not in text
+    assert "ANTHROPIC_API_KEY=run-key" in text and "PATH=/usr/bin:/bin" in text

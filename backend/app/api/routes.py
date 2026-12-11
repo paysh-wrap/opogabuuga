@@ -11,9 +11,10 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.api.deps import Principal, current_user, get_db
-from app.auth import CSRF_COOKIE, SESSION_COOKIE, authenticate, close_session, open_session
-from app.buildinfo import build_info
 from app.api.dev import ankh_unlocked
+from app.auth import CSRF_COOKIE, SESSION_COOKIE, authenticate, close_session, open_session
+from app.bias.ta_updater import app_status
+from app.buildinfo import build_info
 from app.connections import service as conn
 from app.connections.registry import LLM_PROVIDERS, get_provider
 from app.crypto import MasterKeyMissing, Vault
@@ -128,7 +129,9 @@ async def _extras(request: Request) -> dict[str, dict[str, Any]]:
     st = request.app.state
     ta = st.ta
     ver = await ta.version() if ta.installed() else None
-    latest = await conn.latest_ta_tag(st.http)
+    branch = st.rules.rules.bias.track_branch
+    latest = await conn.latest_ta_commit(st.http, branch)
+    update = app_status(ta.python_bin)
     from app import tunnel
 
     return {
@@ -138,7 +141,10 @@ async def _extras(request: Request) -> dict[str, dict[str, Any]]:
             "install_error": None if (ver and ver.ok) else (ver.data.get("error") if ver else "not installed"),
             "pinned_version": ta.pinned_version,
             "pinned_commit": st.rules.rules.bias.pinned_commit,
-            "latest_tag": latest,
+            "track_branch": branch,
+            "latest_commit": latest,  # tip of the tracked branch; v1.x is a different product (no Python API)
+            "installed_commit": update["installed_commit"],
+            "update": update,  # D234: launch auto-install status (installed / latest seen / last attempt / last error)
             "llm_key_urls": {k: v["keys_url"] for k, v in LLM_PROVIDERS.items()},
         },
     }

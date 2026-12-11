@@ -70,9 +70,22 @@ export interface Connection {
   install_error?: string | null;
   pinned_version?: string;
   pinned_commit?: string;
-  latest_tag?: string | null;
+  track_branch?: string;
+  latest_commit?: string | null; // tip of the tracked Python-line branch (never a v1.x tag)
+  installed_commit?: string | null;
+  update?: TaUpdateStatus; // D234: launch auto-install status
   llm_key_urls?: Record<string, string>;
   tunnel?: TunnelInfo;
+}
+
+export interface TaUpdateStatus {
+  branch: string | null;
+  installed_commit: string | null;
+  installed_version: string | null;
+  latest_commit: string | null;
+  last_attempt: string | null;
+  last_success: string | null;
+  last_error: string | null;
 }
 
 export interface TunnelInfo {

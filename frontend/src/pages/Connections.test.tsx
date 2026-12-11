@@ -149,3 +149,20 @@ test("description sits in a collapsed Read more; links stay visible", async () =
   const link = within(card).getByRole("link", { name: /API keys/ });
   expect(more.contains(link)).toBe(false);
 });
+
+test("TradingAgents card shows the tracked branch, installed commit and the last auto-install error", async () => {
+  const p = payload("not_set");
+  p.connections[0] = {
+    ...base, status: "not_set", hints: {}, id: "tradingagents", name: "TradingAgents", installed_version: "0.7.1", pinned_version: "0.7.1",
+    track_branch: "0.7.x", installed_commit: "9fa1196fffbc00000000000000000000000000aa", latest_commit: "1234567890abcdef000000000000000000000000",
+    update: { branch: "0.7.x", installed_commit: "9fa1196fffbc00000000000000000000000000aa", installed_version: "0.7.1",
+      latest_commit: "1234567890abcdef000000000000000000000000", last_attempt: "2026-12-11T10:00:00+00:00",
+      last_success: null, last_error: "pip install failed (exit 1)" },
+  };
+  setup([p]);
+  const card = await screen.findByTestId("conn-tradingagents");
+  expect(within(card).getByTestId("ta-installed-commit")).toHaveTextContent("9fa1196fff");
+  expect(within(card).getByTestId("ta-latest")).toHaveTextContent("1234567890");
+  expect(within(card).getByTestId("ta-latest")).toHaveTextContent("never installed");
+  expect(within(card).getByTestId("ta-update-error")).toHaveTextContent("pip install failed (exit 1)");
+});

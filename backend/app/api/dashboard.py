@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, current_user, get_db
 from app.automation import state as stt
+from app.bias.ta_updater import app_status
 from app.clock import ET, session_date
 from app.execution.adapters.base import BrokerError
 from app.management.drawdown_guard import GuardCfgView, guard_active
@@ -292,6 +293,8 @@ async def strategy(request: Request, _: Principal = Depends(current_user), db: S
         "tradingagents": {
             "installed_version": ver.data.get("version") if ver and ver.ok else None,
             "pinned_version": st.ta.pinned_version,
+            "track_branch": r.bias.track_branch,
+            "update": app_status(st.ta.python_bin),  # D234
             "configured": configured,
             "schedule": r.schedule.bias,
         },

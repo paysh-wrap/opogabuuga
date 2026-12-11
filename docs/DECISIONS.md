@@ -1421,3 +1421,29 @@ alibabacloud.com so a key cannot go to another host; falls back to PAYTIENCE_QWE
 (2) Save & Test now asks each chosen Qwen model for ONE token, so a denial shows at save time with its HTTP code and model name;
 (3) the Today bias card shows only the latest run per market, a "Show full log" drop-down, the failure reason on the card and the
 outcome of "Run now". TradingAgents stays advice only (D176).
+
+## D234 (owner 2026-12-11, option "A"): every launch installs the NEWEST TradingAgents of the Python release line
+Decision: at every app launch (start.py and the desktop app) the TradingAgents venv is brought to the tip of branch `0.7.x`
+of TauricResearch/TradingAgents (`bias.track_branch` in every plan yaml; `bias.pinned_version` stays as the reference line,
+major.minor 0.7). No manual approval step, no rollback copies. The fixed v0.7.1 pin (TA_TAG / TA_COMMIT) is gone from both
+launchers (the Makefile `make tradingagents` dev target keeps its pin).
+Why not v1.x: upstream v1.0.x is a TypeScript/Bun rewrite with no Python package (no TradingAgentsGraph / propagate), so
+`ta_runner.py` cannot use it. We never follow tags; the Python line continues only on branch 0.7.x (tip 9fa1196 = v0.7.1 + a
+README commit, code identical today). Connections no longer suggests v1.x: it shows the branch tip, and says v1.x is a different
+product. The Connections test accepts any installed version on the same major.minor line as `pinned_version` and shows the commit.
+How (`backend/app/bias/ta_updater.py`, stdlib only, called by both launchers): `git ls-remote` (or the GitHub API when git is
+missing, desktop) resolves the tip; the marker `.venv-ta/.paytience_ta_commit` records what is installed; same commit = no work;
+otherwise that exact commit is fetched (git, or the source archive of the commit), a STAGING venv is built, `pip install` runs with
+a scrubbed environment (allowlist: PATH, temp/home/profile dirs, locale, proxy and CA variables; never PAYTIENCE_* or *_API_KEY),
+a keyless smoke check must find `TradingAgentsGraph.propagate` and a version on the tracked line, and only then the staging
+venv replaces `.venv-ta` (checked once more at its final place; the previous venv is kept only for the seconds of the swap).
+Failure (no network, no git, pip or smoke error, wrong line): the installed version stays, a status file
+(`.paytience_ta_status.json` next to the venv: installed commit/version, latest seen commit, last attempt, last error) records
+it, the launch continues, the Connections TradingAgents card shows the error (gold text), and one "TradingAgents auto-update
+failed" notification goes to the header alerts per failed attempt. App start is never blocked or aborted by this.
+Security fix in the same change (existing bug): the TradingAgents (and Vibe-Trading) subprocess used a DENYLIST (`*_API_KEY`), so
+PAYTIENCE_MASTER_KEY, the webhook secret and every other PAYTIENCE_* value reached it (the desktop launcher loads .env into the
+environment). Both now get an ALLOWLIST plus only the explicit run env (the one LLM key, TRADINGAGENTS_*, DASHSCOPE_*).
+Accepted risk (owner choice): new upstream commits of that branch run unreviewed as the OS user at install time and on each bias
+run; the staging venv, keyless smoke check and scrubbed env limit recoverability and key exposure, not what code can read in
+files the same user may read. TradingAgents stays advice only (D176); no trading, risk, engine, management or phase code changed.

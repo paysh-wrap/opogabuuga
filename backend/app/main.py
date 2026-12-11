@@ -346,6 +346,26 @@ async def _refresh_calendar(app: FastAPI, s: Session, now: datetime) -> None:
     s.commit()
 
 
+def _ta_update_notice(app: FastAPI, s: Session, now: datetime) -> None:
+    """D234: the launch auto-install of TradingAgents failed -> ONE banner/bell notification per attempt (never silent,
+    never blocks anything: TradingAgents is advice only). The launcher runs before / beside the app, so this polls."""
+    from app.automation import state as stt
+    from app.bias.ta_updater import app_status
+
+    status = app_status(app.state.ta.python_bin)
+    err, attempt = status.get("last_error"), status.get("last_attempt")
+    if not err or not attempt or stt.get_setting(s, "job.ta_update.notified") == attempt:
+        return
+    stt.set_setting(s, "job.ta_update.notified", attempt, now)
+    s.commit()
+    kept = (
+        f"keeping {status['installed_commit'][:10]}"
+        if status.get("installed_commit")
+        else "TradingAgents not installed"
+    )
+    app.state.controller.notify("warn", "TradingAgents auto-update failed", f"{err[:240]} ({kept})", "ta_update")
+
+
 async def _scheduler(app: FastAPI) -> None:
     """In-process jobs (one app process). Each job runs once per period; failures never silent."""
     from app.automation import state as stt
@@ -372,6 +392,7 @@ async def _scheduler(app: FastAPI) -> None:
                     s.commit()
                 await _refresh_calendar(app, s, now)
                 await _inactivity(app, s, now)
+                _ta_update_notice(app, s, now)
                 await _daily_bias(app, s, now)
                 await _of_ta_advisor(app, s, now)
                 await _ar_pre_session(app, s, now)

@@ -6,13 +6,15 @@ import pytest
 
 from app.models import ApiCredential, AuditLog
 
+TIP = "9fa1196fffbcaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
 
 def _get(c, pid):
     return next(x for x in c.get("/api/connections").json()["connections"] if x["id"] == pid)
 
 
 def test_lists_every_service_with_links(authed, mock_http):
-    mock_http["https://api.github.com/"] = lambda r: httpx.Response(200, json=[{"name": "v0.7.1"}])
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(200, text=TIP + "\n")
     body = authed.get("/api/connections").json()
     ids = {c["id"] for c in body["connections"]}
     assert {
@@ -33,7 +35,8 @@ def test_lists_every_service_with_links(authed, mock_http):
     assert all(c["links"] and c["links"][0]["url"].startswith("https://") for c in body["connections"])
     ta = _get(authed, "tradingagents")
     assert any("github.com/TauricResearch/TradingAgents" in lk["url"] for lk in ta["links"])
-    assert ta["pinned_version"] == "0.7.1" and ta["latest_tag"] == "v0.7.1"
+    assert ta["pinned_version"] == "0.7.1" and ta["latest_commit"] == TIP and ta["track_branch"] == "0.7.x"
+    assert "latest_tag" not in ta and ta["update"]["last_error"] is None
     assert ta["status"] == "not_set"
     assert ta["llm_key_urls"]["anthropic"] == "https://console.anthropic.com/settings/keys"
     assert set(ta["llm_key_urls"]) == set(ta["fields"][0]["options"])
@@ -124,7 +127,7 @@ def fake_ta(tmp_path, authed):
 
 
 def test_tradingagents_connects_with_valid_llm_key(fake_ta, mock_http):
-    mock_http["https://api.github.com/"] = lambda r: httpx.Response(200, json=[{"name": "v0.7.1"}])
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(200, text=TIP + "\n")
     mock_http["https://api.anthropic.com/v1/models"] = lambda r: httpx.Response(
         200 if r.headers.get("x-api-key") == "good-key-123456" else 401
     )
@@ -149,7 +152,40 @@ def test_tradingagents_version_mismatch_fails(fake_ta, mock_http, tmp_path):
     v = fake_ta.put(
         "/api/connections/tradingagents", json={"values": {"llm_provider": "openai", "api_key": "sk-1234567890ab"}}
     ).json()
-    assert v["status"] == "failed" and "pinned 0.7.1" in v["detail"]
+    assert v["status"] == "failed" and "not on the 0.7.x line" in v["detail"]
+
+
+def test_tradingagents_v1_is_not_accepted_as_an_upgrade(fake_ta, mock_http, tmp_path):
+    script = tmp_path / "v1-ta"
+    script.write_text('#!/bin/sh\ncat >/dev/null\necho \'{"ok": true, "version": "1.0.2"}\'\n')
+    script.chmod(0o755)
+    fake_ta.app.state.ta.python_bin = str(script)
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
+    v = fake_ta.put(
+        "/api/connections/tradingagents", json={"values": {"llm_provider": "openai", "api_key": "sk-1234567890ab"}}
+    ).json()
+    assert v["status"] == "failed" and "different product" in v["detail"]
+    assert "latest_tag" not in v  # never a v1.x tag suggestion
+
+
+def test_tradingagents_newer_patch_on_the_tracked_line_passes(fake_ta, mock_http, tmp_path):
+    venv = tmp_path / ".venv-ta"
+    (venv / "bin").mkdir(parents=True)
+    py = venv / "bin" / "python"
+    py.write_text('#!/bin/sh\ncat >/dev/null\necho \'{"ok": true, "version": "0.7.4"}\'\n')
+    py.chmod(0o755)
+    (venv / ".paytience_ta_commit").write_text(TIP)
+    (tmp_path / ".paytience_ta_status.json").write_text(
+        '{"last_attempt": "2026-12-11T10:00:00+00:00", "last_error": "pip install failed (exit 1)"}'
+    )
+    fake_ta.app.state.ta.python_bin = str(py)
+    mock_http["https://api.github.com/"] = lambda r: httpx.Response(200, text=TIP)
+    mock_http["https://api.anthropic.com/v1/models"] = lambda r: httpx.Response(200)
+    v = fake_ta.put(
+        "/api/connections/tradingagents", json={"values": {"llm_provider": "anthropic", "api_key": "good-key-123456"}}
+    ).json()
+    assert v["status"] == "connected" and "0.7.4" in v["detail"] and TIP[:10] in v["detail"]
+    assert v["installed_commit"] == TIP and v["update"]["last_error"] == "pip install failed (exit 1)"
 
 
 def test_indicator_cards_removed(authed, mock_http):
@@ -319,8 +355,46 @@ def test_dev_only_cards_and_indicators_hidden_when_locked(authed, mock_http):
     mock_http["https://api.github.com/"] = lambda r: httpx.Response(404)
     body = authed.get("/api/connections").json()
     ids = {c["id"] for c in body["connections"]}
-    hidden = {"crosstrade", "ankhreflect", "databento", "alpha_vantage", "fred", "openbb", "fincept", "tradingagents", "ngrok", "tunnel"}
+    hidden = {
+        "crosstrade",
+        "ankhreflect",
+        "databento",
+        "alpha_vantage",
+        "fred",
+        "openbb",
+        "fincept",
+        "tradingagents",
+        "ngrok",
+        "tunnel",
+    }
     assert not (ids & hidden) and {"tradingview", "lucid", "discord"} <= ids and "tradovate" not in ids  # D209
     assert body["indicators"] == []
     assert authed.put("/api/live/readiness", json={"mode": "off"}).status_code == 403
     assert authed.put("/api/risk/fast-pass-stage/FUNDED", json={"enabled": True}).status_code == 403
+
+
+def test_failed_auto_install_raises_one_notification(authed, tmp_path):
+    from app.main import _ta_update_notice
+
+    app = authed.app
+    py = tmp_path / ".venv-ta" / "bin" / "python"
+    app.state.ta.python_bin = str(py)
+    status = tmp_path / ".paytience_ta_status.json"
+    notices = app.state.controller.notices
+    n0 = len(notices)
+    with app.state.sessionmaker() as s:
+        _ta_update_notice(app, s, app.state.clock.now())  # no status file: nothing
+        assert len(notices) == n0
+        status.write_text('{"last_attempt": "2026-12-11T10:00:00+00:00", "last_error": "pip install failed (exit 1)"}')
+        _ta_update_notice(app, s, app.state.clock.now())
+        _ta_update_notice(app, s, app.state.clock.now())  # same attempt: still one
+        assert len(notices) == n0 + 1
+        assert (
+            notices[-1]["title"] == "TradingAgents auto-update failed" and "pip install failed" in notices[-1]["detail"]
+        )
+        status.write_text('{"last_attempt": "2026-12-12T10:00:00+00:00", "last_error": "x"}')
+        _ta_update_notice(app, s, app.state.clock.now())  # a new failed attempt: a new notification
+        assert len(notices) == n0 + 2
+        status.write_text('{"last_attempt": "2026-12-13T10:00:00+00:00", "last_error": null}')
+        _ta_update_notice(app, s, app.state.clock.now())  # success: quiet
+        assert len(notices) == n0 + 2

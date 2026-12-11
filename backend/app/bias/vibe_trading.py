@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.bias.ta_updater import scrubbed_env
 from app.connections.registry import QWEN_DEFAULT_BASE_URL, qwen_base_url, qwen_model
 
 PIN = "0.1.19"  # vibe-trading-ai on PyPI (github.com/HKUDS/Vibe-Trading)
@@ -130,7 +131,10 @@ async def run(
     if not exe.exists():
         return None, "not installed"
     home.mkdir(parents=True, exist_ok=True)
-    full_env = {**os.environ, **env, "HOME": str(home), "USERPROFILE": str(home), "PYTHONIOENCODING": "utf-8"}
+    # D234: allowlisted parent env (no PAYTIENCE_* secrets, no foreign *_API_KEY) + the explicit run env
+    full_env = scrubbed_env(
+        extra={**env, "HOME": str(home), "USERPROFILE": str(home), "PYTHONIOENCODING": "utf-8"},
+    )
     try:
         p = await asyncio.create_subprocess_exec(
             str(exe),

@@ -27,7 +27,7 @@ VPY = ROOT / ".venv" / ("Scripts/python.exe" if WIN else "bin/python")
 TA_PY = ROOT / ".venv-ta" / ("Scripts/python.exe" if WIN else "bin/python")
 VT_PY = ROOT / ".venv-vt" / ("Scripts/python.exe" if WIN else "bin/python")
 VT_PIN = "vibe-trading-ai[anthropic]==0.1.19"  # HKUDS/Vibe-Trading — second AI opinion (D53)
-TA_TAG, TA_COMMIT = "v0.7.1", "3e44faafa042daf953f6ec2422ae36bb1fd4f50f"  # same pin as the Makefile
+# D234: TradingAgents = the tip of branch bias.track_branch (0.7.x, the Python line) at every launch - no fixed pin.
 URL = "http://127.0.0.1:8000"
 USERNAME = "PayDay"
 
@@ -38,6 +38,26 @@ def say(msg: str) -> None:
 
 def run(cmd: list[str], cwd: Path = ROOT, **kw: object) -> None:
     subprocess.run(cmd, cwd=cwd, check=True, **kw)  # type: ignore[call-overload]
+
+
+def install_tradingagents() -> None:
+    """D234: install the newest TradingAgents of the Python line (staged, smoke-tested). NEVER stops the launch."""
+    try:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("paytience_ta_updater", BACKEND / "app" / "bias" / "ta_updater.py")
+        if spec is None or spec.loader is None:
+            raise ImportError("ta_updater.py not found")
+        ta = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = ta
+        spec.loader.exec_module(ta)
+        say("Checking TradingAgents (the AI daily bias)…")
+        branch, ref = ta.read_track_config(ROOT / "config" / "rules" / "lucid_flex_25k.yaml")
+        st = ta.update(ROOT / ".venv-ta", ROOT / "vendor" / "TradingAgents", branch=branch, reference_version=ref)
+        if st.get("last_error"):
+            print("  ⚠ TradingAgents not updated (the app still starts; the Connections page shows this error).")
+    except Exception as e:  # noqa: BLE001 - never block the launch
+        print(f"  ⚠ TradingAgents check failed ({type(e).__name__}: {e}). The app still starts.")
 
 
 def need(tool: str, url: str) -> str:
@@ -90,20 +110,7 @@ def main() -> None:
         say(f"Create your dashboard login (user name: {USERNAME}). Choose a strong password:")
         run([str(VPY), "-m", "app.cli", "create-admin", USERNAME], cwd=BACKEND)
 
-    if not TA_PY.exists() and shutil.which("git"):
-        say("Installing TradingAgents (the AI daily bias)…")
-        vendor = ROOT / "vendor" / "TradingAgents"
-        if not vendor.exists():
-            run(["git", "clone", "-q", "--depth", "1", "--branch", TA_TAG,
-                 "https://github.com/TauricResearch/TradingAgents.git", str(vendor)])
-        head = subprocess.run(["git", "-C", str(vendor), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-        if head != TA_COMMIT:
-            print("  ⚠ TradingAgents commit does not match the pinned version — skipped (bias = NO_TRADE).")
-        else:
-            run([sys.executable, "-m", "venv", ".venv-ta"])
-            run([str(TA_PY), "-m", "pip", "install", "-q", str(vendor)])
-    elif not TA_PY.exists():
-        print("  ⚠ git not found: TradingAgents not installed — the app runs but takes no trades (bias = NO_TRADE).")
+    install_tradingagents()
 
     host = "127.0.0.1"
     if "--phone" in sys.argv:  # same Wi-Fi only; the dashboard still needs your login

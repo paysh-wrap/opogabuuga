@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit
+from app.bias.ta_updater import installed_commit, on_tracked_line
 from app.bias.tradingagents_adapter import TradingAgentsAdapter
 from app.clock import Clock
 from app.connections.registry import INDICATORS, LLM_PROVIDERS, PROVIDERS, Provider, get_provider
@@ -52,16 +53,20 @@ def _hints(p: Provider, values: dict[str, str]) -> dict[str, str]:
     }
 
 
-async def latest_ta_tag(http: httpx.AsyncClient) -> str | None:
-    cached = _latest_tag_cache.get("ta")
+async def latest_ta_commit(http: httpx.AsyncClient, branch: str) -> str | None:
+    """D234: tip commit of the tracked Python-line branch (0.7.x). NOT /tags: v1.x tags are a TypeScript rewrite."""
+    cached = _latest_tag_cache.get(branch)
     if cached and time.monotonic() - cached[0] < 3600:
         return cached[1]
     try:
-        r = await http.get("https://api.github.com/repos/TauricResearch/TradingAgents/tags", params={"per_page": 1})
-        if r.status_code == 200 and r.json():
-            tag = str(r.json()[0]["name"])
-            _latest_tag_cache["ta"] = (time.monotonic(), tag)
-            return tag
+        r = await http.get(
+            f"https://api.github.com/repos/TauricResearch/TradingAgents/commits/{branch}",
+            headers={"Accept": "application/vnd.github.sha"},
+        )
+        sha = r.text.strip().lower()
+        if r.status_code == 200 and len(sha) == 40 and all(c in "0123456789abcdef" for c in sha):
+            _latest_tag_cache[branch] = (time.monotonic(), sha)
+            return sha
     except httpx.HTTPError:
         return None
     return None
@@ -98,8 +103,13 @@ async def _run_test(
             if not ver.ok:
                 return TestResult(False, f"TradingAgents not runnable: {ver.data.get('error')}")
             installed = str(ver.data.get("version"))
-            if installed != ta.pinned_version:
-                return TestResult(False, f"Installed {installed} ≠ pinned {ta.pinned_version}")
+            if not on_tracked_line(installed, ta.pinned_version):  # D234: same major.minor line (0.7.x), any patch
+                return TestResult(
+                    False,
+                    f"Installed {installed} is not on the {ta.pinned_version.rsplit('.', 1)[0]}.x line "
+                    f"(bias.pinned_version {ta.pinned_version}); v1.x is a different product without the Python API",
+                )
+            commit = installed_commit(ta.python_bin)
             from app.connections.registry import qwen_model
 
             key = await test_llm_key(
@@ -114,7 +124,9 @@ async def _run_test(
             )
             if not key.ok:
                 return key
-            return TestResult(True, f"TradingAgents {installed} installed · {key.detail}")
+            return TestResult(
+                True, f"TradingAgents {installed} ({(commit or 'unknown commit')[:10]}) installed · {key.detail}"
+            )
         tester = TESTERS.get(p.id)
         if tester is None:
             return TestResult(True, "Saved")

@@ -351,6 +351,7 @@ fast_eval:                             # D87 Fast Evaluation — EVAL stage ONLY
 bias:
   provider: tradingagents
   pinned_version: "0.7.1"                # tag v0.7.1, commit 3e44faafa042daf953f6ec2422ae36bb1fd4f50f
+  track_branch: "0.7.x"                  # D234: every launch installs the tip of this Python-line branch (v1.x = TS rewrite, never followed); pinned_version = the line/minimum
   pinned_commit: "3e44faafa042daf953f6ec2422ae36bb1fd4f50f"
   repo_url: "https://github.com/TauricResearch/TradingAgents"
   proxy: {NQ: QQQ, ES: SPY, YM: DIA, GC: GLD}

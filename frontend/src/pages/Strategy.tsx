@@ -47,7 +47,7 @@ export default function Strategy() {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className={card} data-testid="ta-card">
           <h2 className="font-semibold text-gold">1 · TradingAgents (which side)</h2>
-          <p className="text-sm">{dot(!!ta.installed_version)} TauricResearch/TradingAgents {ta.installed_version ? `v${ta.installed_version} installed` : "not installed"} (pinned v{ta.pinned_version})</p>
+          <p className="text-sm">{dot(!!ta.installed_version)} TauricResearch/TradingAgents {ta.installed_version ? `v${ta.installed_version} installed` : "not installed"} (tracks the v{ta.pinned_version.split(".").slice(0, 2).join(".")}.x line)</p>
           <p className="text-sm">{dot(ta.configured)} LLM key {ta.configured ? "set" : <>missing — <Link className="text-blue underline" to="/connections">add it</Link></>}</p>
           <p className="text-sm">Runs daily at {ta.schedule} ET on each proxy ETF.</p>
           {s.instruments.filter((i) => i.enabled).map((i) => (
