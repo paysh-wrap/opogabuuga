@@ -110,7 +110,13 @@ class TradingAgentsAdapter:
         deep = deep or best.get("deep") or (opts.get("deep") or [""])[0]
         env = {spec["env"]: creds["api_key"], "TRADINGAGENTS_LLM_PROVIDER": provider}
         if provider == "qwen":  # D116: same base URL + model ids as Vibe-Trading and the connection test
-            env["DASHSCOPE_BASE_URL"] = qwen_base_url(creds.get("qwen_base_url") or "")
+            base = qwen_base_url(creds.get("qwen_base_url") or "")
+            env["DASHSCOPE_BASE_URL"] = base
+            # TradingAgents' qwen provider ignores DASHSCOPE_BASE_URL (no base_url_env in its provider registry): the
+            # endpoint comes ONLY from backend_url / TRADINGAGENTS_LLM_BACKEND_URL, else its fixed international
+            # default - where a workspace or Token Plan key gets HTTP 401. (Save & Test used the right address;
+            # the real runs did not.)
+            env["TRADINGAGENTS_LLM_BACKEND_URL"] = base
             quick = qwen_model("quick", creds.get("quick_think_llm") or "")
             deep = qwen_model("deep", creds.get("deep_think_llm") or "")
         if quick:

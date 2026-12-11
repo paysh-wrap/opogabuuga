@@ -199,3 +199,12 @@ async def test_vibe_trading_child_env_is_scrubbed(tmp_path, monkeypatch):
     text = out.read_text()
     assert "PAYTIENCE_MASTER_KEY" not in text and "master-secret" not in text
     assert "ANTHROPIC_API_KEY=run-key" in text and "PATH=/usr/bin:/bin" in text
+
+
+def test_qwen_base_url_reaches_tradingagents_through_its_own_setting():
+    """TradingAgents ignores DASHSCOPE_BASE_URL for qwen; only TRADINGAGENTS_LLM_BACKEND_URL moves the endpoint."""
+    ws = "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
+    env = TradingAgentsAdapter.env_for({"llm_provider": "qwen", "api_key": "sk-sp-1", "qwen_base_url": ws}, None)
+    assert env["TRADINGAGENTS_LLM_BACKEND_URL"] == ws and env["DASHSCOPE_BASE_URL"] == ws
+    env2 = TradingAgentsAdapter.env_for({"llm_provider": "qwen", "api_key": "k"}, None)
+    assert env2["TRADINGAGENTS_LLM_BACKEND_URL"].startswith("https://dashscope-intl.aliyuncs.com")
