@@ -13,9 +13,10 @@ import json
 import os
 import signal
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from app.connections.registry import BEST_MODELS, LLM_PROVIDERS, explain_llm_error, qwen_base_url, qwen_model
 
@@ -36,6 +37,14 @@ def map_rating(raw: str | None, rating_map: dict[str, str]) -> tuple[Mapped, boo
 class RunnerResult:
     ok: bool
     data: dict[str, Any]
+
+
+def usable_trade_date(d: date) -> date:
+    """TradingAgents refuses a future trade date ("trade_date cannot be in the future"). After the close the app's
+    session date is already the NEXT trading day (Run now at 19:30 ET asked for tomorrow), so clamp to today's calendar
+    date, by the New York clock and by this machine's clock (what TradingAgents compares against). Past dates (backfill)
+    and the 05:30 / 08:30 / 09:00 ET pre-open runs (session date = today) are unchanged."""
+    return min(d, datetime.now(ZoneInfo("America/New_York")).date(), date.today())
 
 
 class TradingAgentsAdapter:
@@ -110,13 +119,19 @@ class TradingAgentsAdapter:
     async def run(self, ticker: str, today: date, env: dict[str, str]) -> RunnerResult:
         """Daily job: the CURRENT session date. D78 backfill: a past date (TradingAgents takes the trade date; its data
         tools are cut off at that date, news may still leak hindsight → results are flagged BACKFILL)."""
-        return await self._call({"cmd": "run", "ticker": ticker, "date": today.isoformat()}, env)
+        return await self._call({"cmd": "run", "ticker": ticker, "date": usable_trade_date(today).isoformat()}, env)
 
     async def research(
         self, ticker: str, today: date, env: dict[str, str], market: str, context: dict[str, Any]
     ) -> RunnerResult:
         """D84: MGC research run (same venv, same key path as `run`): gold-driver analysis → structured setup JSON."""
-        req = {"cmd": "research", "ticker": ticker, "date": today.isoformat(), "market": market, "context": context}
+        req = {
+            "cmd": "research",
+            "ticker": ticker,
+            "date": usable_trade_date(today).isoformat(),
+            "market": market,
+            "context": context,
+        }
         return await self._call(req, env, timeout_s=self.timeout_s * 1.5)
 
 

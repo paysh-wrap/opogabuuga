@@ -142,3 +142,14 @@ async def test_qwen_save_test_calls_the_chosen_model():
     async with httpx.AsyncClient(transport=httpx.MockTransport(ok_handler)) as http:
         good = await test_llm_key("qwen", "sk-ws-1", http, "", ("qwen3.8-flash",))
     assert good.ok and "qwen3.8-flash" in good.detail
+
+
+def test_usable_trade_date_never_in_the_future(monkeypatch):
+    """After the close the session date is tomorrow: TradingAgents refuses a future trade_date."""
+    from datetime import date, timedelta
+
+    from app.bias.tradingagents_adapter import usable_trade_date
+
+    today = date.today()
+    assert usable_trade_date(today + timedelta(days=1)) <= today
+    assert usable_trade_date(date(2026, 1, 5)) == date(2026, 1, 5)  # backfill dates unchanged
