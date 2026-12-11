@@ -31,7 +31,7 @@ MARKER_NAME = ".paytience_ta_commit"  # inside the venv dir: the commit that ven
 STATUS_NAME = ".paytience_ta_status.json"  # next to the venv dir: what the app shows on Connections
 LS_REMOTE_TIMEOUT_S = 30.0
 GIT_TIMEOUT_S = 300.0
-PIP_TIMEOUT_S = 1800.0
+PIP_TIMEOUT_S = 600.0
 SMOKE_TIMEOUT_S = 120.0
 
 # What a child process (git, pip, TradingAgents) may inherit. Nothing else: no PAYTIENCE_* (master key, webhook
@@ -72,6 +72,8 @@ def scrubbed_env(
         if u in _ALLOW_EXACT or u.startswith(_ALLOW_PREFIX + allow_prefix):
             out[k] = v
     out.update(extra or {})
+    out.setdefault("GIT_TERMINAL_PROMPT", "0")  # never wait for a credential prompt
+    out.setdefault("GCM_INTERACTIVE", "never")
     return out
 
 
@@ -83,6 +85,21 @@ def venv_python(venv_dir: Path, win: bool | None = None) -> Path:
 def status_path_for(python_bin: str | Path) -> Path:
     """<root>/.venv-ta/(bin|Scripts)/python -> <root>/.paytience_ta_status.json"""
     return Path(python_bin).parent.parent.parent / STATUS_NAME
+
+
+def _force_rmtree(path: Path) -> None:
+    """rmtree that also removes read-only files (git writes .git objects read-only on Windows). Best effort: whatever
+    still cannot be removed stays and the callers check for it."""
+
+    def _onerr(func: Callable[..., Any], p: str, _exc: object) -> None:
+        with contextlib.suppress(OSError):
+            os.chmod(p, 0o700)
+            func(p)
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_onerr)  # type: ignore[call-arg]
+    else:
+        shutil.rmtree(path, onerror=_onerr)
 
 
 def _now() -> str:
@@ -237,7 +254,7 @@ def _run_step(runner: Runner, what: str, cmd: list[str], env: dict[str, str], cw
 
 def fetch_zip(vendor: Path, commit: str, repo_url: str, http_get: HttpGet) -> None:
     """No git: the GitHub source archive of exactly `commit` (the commit is in the URL)."""
-    shutil.rmtree(vendor, ignore_errors=True)
+    _force_rmtree(vendor)
     try:
         body = http_get(f"https://github.com/{_owner_repo(repo_url)}/archive/{commit}.zip", HTTP_TIMEOUT_S * 5, {})
         with zipfile.ZipFile(io.BytesIO(body)) as z:
@@ -247,18 +264,18 @@ def fetch_zip(vendor: Path, commit: str, repo_url: str, http_get: HttpGet) -> No
                 raise UpdateError("downloaded archive is not the expected commit")
             vendor.parent.mkdir(parents=True, exist_ok=True)
             tmp = vendor.with_name(vendor.name + ".unzip")
-            shutil.rmtree(tmp, ignore_errors=True)
+            _force_rmtree(tmp)
             z.extractall(tmp)  # zipfile drops absolute / '..' member paths
     except (OSError, zipfile.BadZipFile) as e:
         raise UpdateError(f"source download failed ({type(e).__name__})") from e
     os.replace(tmp / top, vendor)
-    shutil.rmtree(tmp, ignore_errors=True)
+    _force_rmtree(tmp)
 
 
 def fetch_commit(vendor: Path, commit: str, repo_url: str, runner: Runner) -> None:
     """Exactly `commit` (not 'whatever the branch is now') into a fresh vendor dir."""
-    shutil.rmtree(vendor, ignore_errors=True)
-    vendor.mkdir(parents=True)
+    _force_rmtree(vendor)
+    vendor.mkdir(parents=True, exist_ok=True)
     env = scrubbed_env()
     _run_step(runner, "git init", ["git", "init", "-q", str(vendor)], env, None, GIT_TIMEOUT_S)
     _run_step(
@@ -332,6 +349,7 @@ def update(
     sfile = status_file or venv_dir.parent / STATUS_NAME
     status = read_status(sfile)
     status.update(branch=branch, last_attempt=_now(), last_error=None)
+    recover_old(venv_dir, win)
     have = read_marker(venv_dir)
     if have is None or not venv_python(venv_dir, win).exists():
         have = None
@@ -349,7 +367,7 @@ def update(
         status["last_error"] = f"unexpected {type(e).__name__}: {str(e)[:200]}"
         log(f"  ! TradingAgents auto-update: {status['last_error']}")
     finally:
-        shutil.rmtree(venv_dir.with_name(venv_dir.name + ".staging"), ignore_errors=True)
+        _force_rmtree(venv_dir.with_name(venv_dir.name + ".staging"))
     write_status(sfile, status)
     return status
 
@@ -378,7 +396,7 @@ def _update(
     else:
         fetch_zip(vendor_dir, tip, repo_url, http_get)
     staging = venv_dir.with_name(venv_dir.name + ".staging")
-    shutil.rmtree(staging, ignore_errors=True)
+    _force_rmtree(staging)
     env = scrubbed_env()  # no PAYTIENCE_*, no *_API_KEY reaches pip or the package's build/install code
     _run_step(run, "venv create", (venv_cmd or _std_venv)(staging), env, None, PIP_TIMEOUT_S)
     spy = venv_python(staging, win)
@@ -386,36 +404,56 @@ def _update(
     version = smoke(spy, run)
     if reference_version and not on_tracked_line(version, reference_version):
         raise UpdateError(f"built version {version} is not on the {reference_version} line; not installed")
-    _swap(staging, venv_dir)
+    (staging / MARKER_NAME).write_text(tip, encoding="utf-8")  # travels with the venv: no window without a marker
+    (staging / ".paytience-ok").write_text("ok", encoding="utf-8")  # the desktop launcher's own readiness marker
+    moved = _swap(staging, venv_dir)
     try:
         smoke(venv_python(venv_dir, win), run)  # venvs are not guaranteed relocatable: prove it works where it lives
     except UpdateError:
-        # the swap itself broke it; the previous venv was kept aside for exactly this step
-        _restore(venv_dir)
+        if moved:  # only a venv THIS call moved aside may be put back
+            _restore(venv_dir)
+        else:  # first install and it does not run where it lives: leave nothing that looks installed
+            _force_rmtree(venv_dir)
         raise
-    old = venv_dir.with_name(venv_dir.name + ".old")
-    shutil.rmtree(old, ignore_errors=True)
-    (venv_dir / MARKER_NAME).write_text(tip, encoding="utf-8")
-    (venv_dir / ".paytience-ok").write_text("ok", encoding="utf-8")  # the desktop launcher's own readiness marker
+    _force_rmtree(venv_dir.with_name(venv_dir.name + ".old"))
     status.update(installed_commit=tip, installed_version=version, last_success=_now())
     log(f"  TradingAgents {version} ({tip[:10]}) installed.")
 
 
-def _swap(staging: Path, venv_dir: Path) -> None:
+def _swap(staging: Path, venv_dir: Path) -> bool:
+    """Put `staging` in place of `venv_dir`. Returns True when the previous venv was moved aside to `.old`. A leftover
+    `.old` that cannot be cleared stops the swap BEFORE the live venv is touched (it used to be promoted over it)."""
     old = venv_dir.with_name(venv_dir.name + ".old")
-    shutil.rmtree(old, ignore_errors=True)
+    _force_rmtree(old)
+    if old.exists():
+        raise UpdateError("an old environment folder is stuck (locked file?); not swapping, keeping the installed one")
+    moved = False
     try:
         if venv_dir.exists():
             os.replace(venv_dir, old)
+            moved = True
         os.replace(staging, venv_dir)
     except OSError as e:
-        _restore(venv_dir)
+        if moved:
+            _restore(venv_dir)
         raise UpdateError(f"could not swap the new environment in ({type(e).__name__}: {e})") from e
+    return moved
 
 
 def _restore(venv_dir: Path) -> None:
     old = venv_dir.with_name(venv_dir.name + ".old")
     if old.exists():
-        shutil.rmtree(venv_dir, ignore_errors=True)
+        _force_rmtree(venv_dir)
+        if venv_dir.exists():  # the broken one could not be removed: do not pile the old one on top of it
+            return
+        with contextlib.suppress(OSError):
+            os.replace(old, venv_dir)
+
+
+def recover_old(venv_dir: Path, win: bool | None = None) -> None:
+    """A launcher killed between the two renames leaves no live venv but a working `.old`: put it back."""
+    old = venv_dir.with_name(venv_dir.name + ".old")
+    if not venv_python(venv_dir, win).exists() and venv_python(old, win).exists():
+        _force_rmtree(venv_dir)
         with contextlib.suppress(OSError):
             os.replace(old, venv_dir)

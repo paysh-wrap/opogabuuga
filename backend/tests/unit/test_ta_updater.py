@@ -217,7 +217,14 @@ def test_pip_and_smoke_run_with_scrubbed_env(tmp_path, monkeypatch):
 def test_scrubbed_env_allowlist_and_extra():
     src = {"Path": "p", "SYSTEMROOT": "C:\\W", "LC_ALL": "C", "PAYTIENCE_X": "1", "FOO_API_KEY": "k", "RANDOM": "r"}
     out = u.scrubbed_env(src, {"DASHSCOPE_API_KEY": "run-key"})
-    assert out == {"Path": "p", "SYSTEMROOT": "C:\\W", "LC_ALL": "C", "DASHSCOPE_API_KEY": "run-key"}
+    assert out == {
+        "Path": "p",
+        "SYSTEMROOT": "C:\\W",
+        "LC_ALL": "C",
+        "DASHSCOPE_API_KEY": "run-key",
+        "GIT_TERMINAL_PROMPT": "0",  # never wait for a credential prompt
+        "GCM_INTERACTIVE": "never",
+    }
 
 
 def test_python_path_windows_vs_posix(tmp_path):
@@ -369,3 +376,63 @@ def test_git_autodetect(tmp_path, monkeypatch):
     venv, vendor = _paths(tmp_path)
     st = u.update(venv, vendor, runner=Fake(), win=False, http_get=_http(), log=lambda *_: None)
     assert st["last_error"] is None  # went through the API + zip path
+
+
+# ---- audit fixes (edge-case audit of D234) ----
+def test_force_rmtree_removes_read_only_files(tmp_path):
+    """Windows git writes .git objects read-only: the vendor dir must still be removable and re-creatable."""
+    import os
+    import stat
+
+    from app.bias.ta_updater import _force_rmtree
+
+    d = tmp_path / "vendor" / ".git" / "objects"
+    d.mkdir(parents=True)
+    f = d / "pack"
+    f.write_text("x")
+    os.chmod(f, stat.S_IREAD)
+    _force_rmtree(tmp_path / "vendor")
+    assert not (tmp_path / "vendor").exists()
+    _force_rmtree(tmp_path / "missing")  # a missing path is not an error
+
+
+def _venv(root, name, win=False):
+    py = root / name / ("Scripts/python.exe" if win else "bin/python")
+    py.parent.mkdir(parents=True)
+    py.write_text("py")
+    return root / name
+
+
+def test_swap_never_promotes_a_stuck_old_over_the_live_venv(tmp_path, monkeypatch):
+    import pytest
+
+    from app import bias
+    from app.bias import ta_updater as u
+
+    live = _venv(tmp_path, ".venv-ta")
+    staging = _venv(tmp_path, ".venv-ta.staging")
+    old = _venv(tmp_path, ".venv-ta.old")
+    monkeypatch.setattr(u, "_force_rmtree", lambda p: None)  # the leftover .old cannot be removed (locked file)
+    with pytest.raises(u.UpdateError):
+        u._swap(staging, live)
+    assert (live / "bin/python").exists() and (old / "bin/python").exists() and staging.exists()
+    assert bias  # module imported
+
+
+def test_recover_old_puts_a_working_old_venv_back(tmp_path):
+    from app.bias.ta_updater import recover_old
+
+    old = _venv(tmp_path, ".venv-ta.old")
+    recover_old(tmp_path / ".venv-ta")
+    assert (tmp_path / ".venv-ta" / "bin/python").exists() and not old.exists()
+    live = _venv(tmp_path, "live")
+    _venv(tmp_path, "live.old")
+    recover_old(live)  # a live venv is never replaced
+    assert (tmp_path / "live.old").exists()
+
+
+def test_scrubbed_env_never_prompts_for_git_credentials():
+    from app.bias.ta_updater import scrubbed_env
+
+    e = scrubbed_env({"PATH": "/bin", "PAYTIENCE_MASTER_KEY": "x"})
+    assert e["GIT_TERMINAL_PROMPT"] == "0" and "PAYTIENCE_MASTER_KEY" not in e

@@ -110,7 +110,10 @@ def main() -> None:
         say(f"Create your dashboard login (user name: {USERNAME}). Choose a strong password:")
         run([str(VPY), "-m", "app.cli", "create-admin", USERNAME], cwd=BACKEND)
 
-    install_tradingagents()
+    import threading
+
+    # D234: in the background - the server must be up for the 06:40 pre-flight even when a new commit needs minutes of pip
+    threading.Thread(target=install_tradingagents, name="ta-update", daemon=True).start()
 
     host = "127.0.0.1"
     if "--phone" in sys.argv:  # same Wi-Fi only; the dashboard still needs your login
