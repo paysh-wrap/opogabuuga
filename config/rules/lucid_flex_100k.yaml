@@ -355,7 +355,7 @@ bias:
   pinned_commit: "3e44faafa042daf953f6ec2422ae36bb1fd4f50f"
   repo_url: "https://github.com/TauricResearch/TradingAgents"
   proxy: {NQ: QQQ, ES: SPY, YM: DIA, GC: GLD}
-  timeout_min: 10
+  timeout_min: 20
   rating_map: {BUY: LONG_ONLY, OVERWEIGHT: NEUTRAL, HOLD: NEUTRAL, UNDERWEIGHT: NEUTRAL, SELL: SHORT_ONLY}   # D50 (user): block a side only on strong calls
   unknown: NO_TRADE
   backtest_source: recorded_only

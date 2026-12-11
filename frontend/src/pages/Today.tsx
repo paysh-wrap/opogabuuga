@@ -213,7 +213,7 @@ export default function Today() {
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold text-gold">Bias today (TradingAgents + Vibe-Trading + OpenBB)</h2>
           <button className="rounded-md border border-blue px-3 py-1 text-sm font-semibold text-blue disabled:opacity-50" disabled={runBias.isPending}
-            onClick={() => runBias.mutate()}>{runBias.isPending ? "Running… (up to 10 min)" : "Run now"}</button>
+            onClick={() => runBias.mutate()}>{runBias.isPending ? "Running… (can take up to 20 min)" : "Run now"}</button>
         </div>
         {runBias.isError && <p role="alert" className="mt-1 text-sm text-goldLight" data-testid="bias-run-error">⚠ Run failed: {runBias.error instanceof ApiError ? runBias.error.message : "request failed"}</p>}
         {runBias.isSuccess && (

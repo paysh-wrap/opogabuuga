@@ -77,6 +77,26 @@ def scrubbed_env(
     return out
 
 
+def kill_tree(pid: int) -> None:
+    """Stop a subprocess AND its children on any OS. POSIX: the process group (the child was started in its own
+    session). Windows has no killpg / SIGKILL (calling them raised AttributeError, so a timed-out TradingAgents run
+    ended as an 'internal error'): taskkill /T takes the whole tree."""
+    import signal
+
+    if os.name == "nt":
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            subprocess.run(  # noqa: S603
+                ["taskkill", "/F", "/T", "/PID", str(pid)],  # noqa: S607
+                capture_output=True,
+                timeout=20,
+                check=False,
+                stdin=subprocess.DEVNULL,
+            )
+        return
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pid, signal.SIGKILL)
+
+
 def venv_python(venv_dir: Path, win: bool | None = None) -> Path:
     win = os.name == "nt" if win is None else win
     return venv_dir / ("Scripts/python.exe" if win else "bin/python")

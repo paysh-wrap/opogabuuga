@@ -60,7 +60,7 @@ async def test_timeout_and_missing_install(tmp_path):
     hang.chmod(0o755)
     a = TradingAgentsAdapter(str(hang), "0.7.1", timeout_s=0.5)
     r = await a._call({"cmd": "run"}, timeout_s=0.5)
-    assert not r.ok and r.data["error"] == "timeout"
+    assert not r.ok and r.data["error"].startswith("timeout")
 
 
 async def test_parent_api_keys_not_leaked_to_runner(tmp_path, monkeypatch):
@@ -208,3 +208,26 @@ def test_qwen_base_url_reaches_tradingagents_through_its_own_setting():
     assert env["TRADINGAGENTS_LLM_BACKEND_URL"] == ws and env["DASHSCOPE_BASE_URL"] == ws
     env2 = TradingAgentsAdapter.env_for({"llm_provider": "qwen", "api_key": "k"}, None)
     assert env2["TRADINGAGENTS_LLM_BACKEND_URL"].startswith("https://dashscope-intl.aliyuncs.com")
+
+
+async def test_timeout_is_a_clear_result_not_an_internal_error(tmp_path, monkeypatch):
+    """A timed-out run used to call os.killpg / signal.SIGKILL, which do not exist on Windows (AttributeError ->
+    HTTP 500 'internal error'). It must come back as a normal failed result that names the limit."""
+    import sys
+
+    from app.bias import tradingagents_adapter as m
+
+    runner = tmp_path / "slow_runner.py"
+    runner.write_text("import time\ntime.sleep(60)\n")
+    monkeypatch.setattr(m, "RUNNER", runner)
+    ta = m.TradingAgentsAdapter(sys.executable, "0.7.1", timeout_s=1)
+    res = await ta._call({"cmd": "run"}, None, 1)
+    assert not res.ok and "timeout" in res.data["error"] and "min" in res.data["error"]
+
+
+def test_kill_tree_is_safe_for_a_missing_process():
+    import os
+
+    from app.bias.ta_updater import kill_tree
+
+    kill_tree(2**22 + os.getpid())  # no such process: must not raise
