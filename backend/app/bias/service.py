@@ -59,6 +59,10 @@ async def run_bias(
     `only` limits the run to these proxies (D109: the Order Flow advisor reuses this job for its own markets).
     `refresh` (D160, AR pre-session runs) re-runs a proxy that already has a call today; a failed re-run keeps the old
     call."""
+    # SQLite has ONE writer: never hold a write transaction across a TradingAgents run (up to 20 min). A caller's
+    # pending write (e.g. the job.bias.retry setting) was kept open for the whole run and locked the database:
+    # logins, trading and every other write failed with "internal error".
+    s.commit()
     cred = s.execute(select(ApiCredential).where(ApiCredential.provider == "tradingagents")).scalar_one_or_none()
     vcred = s.execute(select(ApiCredential).where(ApiCredential.provider == "vibetrading")).scalar_one_or_none()
     out: dict[str, str] = {}
@@ -136,6 +140,7 @@ async def run_bias(
         if alert:
             notify("error", f"Bias {proxy}: NO TRADE today", f"{raw}: {reasoning[:200]}")
         out[proxy] = mapped
+        s.commit()  # before the next proxy's long run
     s.commit()
     return out
 

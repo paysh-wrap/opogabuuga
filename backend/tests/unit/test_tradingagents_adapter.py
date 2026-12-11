@@ -231,3 +231,25 @@ def test_kill_tree_is_safe_for_a_missing_process():
     from app.bias.ta_updater import kill_tree
 
     kill_tree(2**22 + os.getpid())  # no such process: must not raise
+
+
+async def test_run_bias_holds_no_write_lock_during_a_run(tmp_path):
+    """A pending write before run_bias (the retry job's setting) must be committed first, so other writers (login,
+    trading) are never locked out for the length of a TradingAgents run."""
+    import contextlib
+
+    from sqlalchemy import text
+
+    from app.bias.service import run_bias
+    from app.db import make_engine, make_sessionmaker
+
+    eng = make_engine(f"sqlite:///{tmp_path / 'b.db'}")
+    with eng.begin() as c:
+        c.execute(text("create table t (x int)"))
+    s = make_sessionmaker(eng)()
+    s.execute(text("insert into t values (1)"))  # pending write, like set_setting before the call
+    with contextlib.suppress(Exception):  # no app tables here: only the lock matters
+        await run_bias(s, None, None, None, None, None, lambda *a: None, only=[])
+    other = make_sessionmaker(eng)()
+    other.execute(text("insert into t values (2)"))
+    other.commit()  # raised 'database is locked' before the fix
