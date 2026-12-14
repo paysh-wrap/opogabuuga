@@ -1461,3 +1461,5 @@ through the normal encrypted credential path; the secret reaches the script ONLY
 environment, is never returned or logged, and is redacted from all stored output; localhost only; the self-test is Sim-only; start/finish
 audited; no live gate, risk rule or bridge rule (D194 one bridge) changed. UNVERIFIED on a real Windows/NinjaTrader PC (tested with a fake
 installer that speaks the STEP/RESULT contract).
+D238 addendum (owner 2026-12-14): after a run finishes (PASS or FAIL) the card shows "Copy pairing secret": `POST /api/dev/ankhreflect/setup/secret`
+(dev token + login + CSRF; 409 before a run has finished) copies the saved secret straight to the clipboard; it is never displayed on the page and every copy is audited (dev.ankh_secret_copied).

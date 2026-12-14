@@ -14,6 +14,7 @@ function setup(final: "pass" | "fail", startStatus = 200) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
     calls.push({ url, method: init?.method });
+    if (url.endsWith("/setup/secret")) return json({ secret: "S".repeat(48) });
     if (url.endsWith("/api/dev/ankhreflect/setup")) {
       if (startStatus !== 200) return json({ detail: "the one-tap setup only runs on the Windows PC" }, startStatus);
       started = true;
@@ -61,4 +62,16 @@ test("server refusal message is shown", async () => {
   setup("pass", 400);
   fireEvent.click(await screen.findByText("Install & test AnkhReflect on this PC"));
   await screen.findByText(/only runs on the Windows PC/);
+});
+
+test("after completion the pairing secret is copied to the clipboard (never shown)", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  setup("pass");
+  fireEvent.click(await screen.findByText("Install & test AnkhReflect on this PC"));
+  await screen.findByTestId("ankh-setup-result", {}, { timeout: 5000 });
+  fireEvent.click(screen.getByText("Copy pairing secret"));
+  await screen.findByText(/Pairing secret copied/);
+  expect(writeText).toHaveBeenCalledWith("S".repeat(48));
+  expect(document.body.textContent).not.toContain("S".repeat(48));
 });

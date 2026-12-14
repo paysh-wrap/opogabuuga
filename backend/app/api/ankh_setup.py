@@ -231,3 +231,31 @@ def setup_status(
     if not ankh_unlocked(db):
         raise HTTPException(403, "unlock the developer options first")
     return _run_state(request.app).status()
+
+
+@router.post("/setup/secret")
+def setup_secret(
+    request: Request, p: Principal = Depends(current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """D238 (owner 2026-12-14): copy the pairing secret after a FINISHED run (dev token + login + CSRF; audited)."""
+    from app.crypto import MasterKeyMissing, Vault
+    from app.models import ApiCredential
+
+    if not ankh_unlocked(db):
+        raise HTTPException(403, "unlock the developer options first")
+    if _run_state(request.app).status()["state"] not in ("pass", "fail"):
+        raise HTTPException(409, "run Install & test first and wait until it finishes")
+    row = db.execute(select(ApiCredential).where(ApiCredential.provider == "ankhreflect")).scalar_one_or_none()
+    try:
+        tok = (
+            Vault(request.app.state.settings.master_key.get_secret_value()).open(row.ciphertext).get("token", "")
+            if row
+            else ""
+        )
+    except MasterKeyMissing as e:
+        raise HTTPException(400, "master key missing") from e
+    if not tok:
+        raise HTTPException(404, "no pairing secret is saved")
+    audit.record(db, request.app.state.clock, p.user.username, "dev.ankh_secret_copied", "ankhreflect")
+    db.commit()
+    return {"secret": tok}

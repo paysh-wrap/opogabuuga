@@ -143,3 +143,16 @@ def test_addon_dir_resolver(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
     assert ankh_setup.addon_dir() == tmp_path / "addon" / "AnkhReflect"
     assert ankh_setup.is_windows() is (sys.platform == "win32")
+
+
+def test_copy_secret_only_after_finish(authed, monkeypatch):
+    _mode(monkeypatch, "pass")
+    assert authed.post("/api/dev/ankhreflect/setup/secret").status_code == 403
+    _unlock(authed)
+    assert authed.post("/api/dev/ankhreflect/setup/secret").status_code == 409
+    authed.post("/api/dev/ankhreflect/setup")
+    _finish(authed)
+    r = authed.post("/api/dev/ankhreflect/setup/secret")
+    assert r.status_code == 200 and r.json()["secret"] == _secret(authed)
+    with authed.app.state.sessionmaker() as db:
+        assert any(a.action == "dev.ankh_secret_copied" for a in db.query(AuditLog).all())

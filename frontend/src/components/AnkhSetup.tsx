@@ -20,6 +20,7 @@ export default function AnkhSetup() {
   const [err, setErr] = useState("");
   const [showDiag, setShowDiag] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [secretMsg, setSecretMsg] = useState("");
   const st = useQuery({
     queryKey: ["ankh-setup"],
     queryFn: () => api<SetupStatus>("/api/dev/ankhreflect/setup/status"),
@@ -40,6 +41,15 @@ export default function AnkhSetup() {
   const copy = async () => {
     setShowDiag(true);
     try { await navigator.clipboard.writeText(lines.join("\n")); setCopied(true); } catch { setCopied(false); }
+  };
+  const copySecret = async () => {
+    try {
+      const r = await api<{ secret: string }>("/api/dev/ankhreflect/setup/secret", { method: "POST" });
+      await navigator.clipboard.writeText(r.secret);
+      setSecretMsg("Pairing secret copied — paste it where it is needed, then clear your clipboard.");
+    } catch (e) {
+      setSecretMsg(e instanceof ApiError ? e.message : "could not copy the pairing secret");
+    }
   };
   return (
     <div className="mt-3 border-t border-border pt-2" data-testid="ankh-setup">
@@ -65,6 +75,14 @@ export default function AnkhSetup() {
           <span className="rounded border px-1 text-[10px]" style={{ color: state === "pass" ? BADGE.PASS : BADGE.FAIL, borderColor: state === "pass" ? BADGE.PASS : BADGE.FAIL }}>{state === "pass" ? "PASS" : "FAIL"}</span>{" "}
           {state === "pass" ? "AnkhReflect is installed and working." : "Setup did not finish."} {s?.result}
         </p>
+      )}
+      {(state === "pass" || state === "fail") && (
+        <div className="mt-1">
+          <button type="button" className="rounded-md border border-gold px-2 py-0.5 text-xs font-semibold text-gold" onClick={() => void copySecret()}>
+            Copy pairing secret
+          </button>
+          {secretMsg && <span className="ml-2 text-xs text-goldLight" data-testid="ankh-secret-msg">{secretMsg}</span>}
+        </div>
       )}
       {lines.length > 0 && (
         <div className="mt-1">
