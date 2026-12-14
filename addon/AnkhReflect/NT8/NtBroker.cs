@@ -405,6 +405,9 @@ namespace NinjaTrader.NinjaScript.AddOns
             lock (_gate)
             {
                 if (_brackets.ContainsKey(cl)) throw new BrokerException("duplicate clOrdId " + cl + ": refusing to place twice", false);
+                // D244: durable check. The in-memory map is empty after a NinjaTrader / add-on restart; the account's own
+                // orders and today's executions still carry the name, so a replay after a restart is refused too.
+                if (KnownToday(a, e)) throw new BrokerException("duplicate clOrdId " + cl + ": " + e + " already exists in the account today; refusing to place twice", false);
                 b = new Bracket { ClOrdId = cl, Account = a, Instrument = inst, Qty = r.Qty, EntryBuy = buy };
                 _brackets[cl] = b;
             }
@@ -456,6 +459,53 @@ namespace NinjaTrader.NinjaScript.AddOns
             // VERIFY: OrderAction.BuyToCover / SellShort naming in the NinjaScript docs.
             b.Stop = b.Account.CreateOrder(b.Instrument, exit, OrderType.StopMarket, OrderEntry.Automated, TimeInForce.Gtc, qty, 0, stopPx, oco, stopName, NinjaTrader.Core.Globals.MaxDate, null);
             b.Target = b.Account.CreateOrder(b.Instrument, exit, OrderType.Limit, OrderEntry.Automated, TimeInForce.Gtc, qty, tpPx, 0, oco, tpName, NinjaTrader.Core.Globals.MaxDate, null);
+        }
+
+        /// <summary>True when the account has an order (any state) or an execution today named <paramref name="name"/>.
+        /// A read error counts as "known": refusing a place is safe, placing twice is not.</summary>
+        bool KnownToday(Account a, string name)
+        {
+            try
+            {
+                lock (a.Orders) { foreach (Order o in a.Orders) if (o.Name == name) return true; }
+                DateTime today = DateTime.Now.Date;
+                lock (a.Executions) // VERIFY: Account.Executions holds the session's executions; Execution.Time is local
+                {
+                    foreach (Execution x in a.Executions)
+                        if (x.Order != null && x.Order.Name == name && x.Time.Date == today) return true;
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _log("duplicate check could not read orders/executions: " + ex.Message);
+                throw new BrokerException("could not check for a duplicate order (" + ex.Message + "); nothing was sent", false);
+            }
+        }
+
+        /// <summary>Read-only: state of AR-&lt;cl&gt;-E/-S/-T from the account's order and execution collections.</summary>
+        public Task<OrderStatusInfo> OrderStatusAsync(string account, string clOrdId)
+        {
+            Account a = Find(account);
+            string cl = new string(clOrdId.Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '-').ToArray());
+            string e = "AR-" + cl + "-E", s = "AR-" + cl + "-S", t = "AR-" + cl + "-T";
+            var r = new OrderStatusInfo();
+            Order entry = null, stop = null, target = null;
+            lock (a.Orders)
+            {
+                foreach (Order o in a.Orders) // the last order of a name wins (NinjaTrader keeps one per name per bracket)
+                {
+                    if (o.Name == e) entry = o; else if (o.Name == s) stop = o; else if (o.Name == t) target = o;
+                }
+            }
+            if (entry != null)
+            {
+                r.Found = true; r.EntryState = entry.OrderState.ToString(); r.FilledQty = entry.Filled; // VERIFY: Order.Filled
+                if (entry.Filled > 0) r.AvgPrice = Math.Round((decimal)entry.AverageFillPrice, 4); // VERIFY: Order.AverageFillPrice
+            }
+            if (stop != null) { r.StopId = s; r.StopState = stop.OrderState.ToString(); }
+            if (target != null) { r.TargetId = t; r.TargetState = target.OrderState.ToString(); }
+            return Task.FromResult(r);
         }
 
         void Forget(string cl) { lock (_gate) _brackets.Remove(cl); }
@@ -528,7 +578,12 @@ namespace NinjaTrader.NinjaScript.AddOns
             if (o == null) throw new BrokerException("order " + orderId + " not found or not working", false);
             // Only an unfilled ENTRY may be cancelled by itself. Protective orders (our -S/-T, any stop, or any order that
             // reduces the open position) are refused: cancelling them would leave a position naked.
-            if (IsProtective(a, o)) throw new BrokerException("refusing to cancel protective order " + orderId + " (only an unfilled entry)", false);
+            // D244: the one exception is a LEFTOVER AR-…-S/-T on an instrument the account is FLAT in (NinjaTrader's OCO lives
+            // on the PC; if it died after the target filled, the stop can stay working at the broker). Nothing is naked then.
+            bool leftover = o.Name != null && o.Name.StartsWith("AR-", StringComparison.Ordinal)
+                && (o.Name.EndsWith("-S", StringComparison.Ordinal) || o.Name.EndsWith("-T", StringComparison.Ordinal))
+                && NetPos(a, o.Instrument) == 0;
+            if (IsProtective(a, o) && !leftover) throw new BrokerException("refusing to cancel protective order " + orderId + " (only an unfilled entry, or a leftover on a flat account)", false);
             CloseBracketOf(o);
             try { a.Cancel(new[] { o }); }
             catch (Exception ex) { throw new BrokerException("cancel failed (" + ex.Message + "); outcome unknown", true); }

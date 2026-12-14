@@ -8,6 +8,15 @@ namespace AnkhReflect.Core
     {
         static object D(decimal? v) { return v.HasValue ? (object)v.Value : null; }
 
+        public static Dictionary<string, object> OrderStatus(OrderStatusInfo s)
+        {
+            return new Dictionary<string, object>
+            {
+                { "found", s.Found }, { "entryState", s.EntryState }, { "filledQty", s.FilledQty }, { "avgPrice", D(s.AvgPrice) },
+                { "stopId", s.StopId }, { "stopState", s.StopState }, { "targetId", s.TargetId }, { "targetState", s.TargetState },
+            };
+        }
+
         public static Dictionary<string, object> Snapshot(IEnumerable<AccountSnapshot> accounts)
         {
             var list = new List<object>();

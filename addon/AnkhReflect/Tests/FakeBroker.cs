@@ -19,6 +19,7 @@ namespace AnkhReflect.Tests
             public decimal AvgPrice;
             public string Contract = "MNQ 12-26";
             public List<WorkingOrderInfo> Orders = new List<WorkingOrderInfo>();
+            public Dictionary<string, string> Done = new Dictionary<string, string>(); // order id -> final state (Filled/Cancelled)
         }
 
         readonly object _gate = new object();
@@ -103,7 +104,7 @@ namespace AnkhReflect.Tests
                 string why = BracketGuard.Check(r.AddOn, r.Action == "buy", a.NetPos, a.Orders.Select(o => new KeyValuePair<string, string>(o.OrderId, o.Action)));
                 if (why != null) throw new BrokerException("account " + why, false);
                 string e = "AR-" + r.ClOrdId + "-E", s = "AR-" + r.ClOrdId + "-S", t = "AR-" + r.ClOrdId + "-T";
-                if (a.Orders.Any(o => o.OrderId == e) || _fills.Any(f => f.OrderId == e))
+                if (a.Orders.Any(o => o.OrderId == e) || a.Done.ContainsKey(e) || _fills.Any(f => f.OrderId == e))
                     throw new BrokerException("duplicate clOrdId " + r.ClOrdId + ": refusing to place twice", false);
                 bool buy = r.Action == "buy";
                 a.Contract = r.Contract;
@@ -119,6 +120,7 @@ namespace AnkhReflect.Tests
         void FillLocked(Acct a, WorkingOrderInfo o, decimal price)
         {
             a.Orders.Remove(o);
+            a.Done[o.OrderId] = "Filled";
             ApplyFill(a, o.OrderId, o.Action, o.Qty, price, o.Contract);
             if (o.OrderId.EndsWith("-E"))
             {
@@ -157,7 +159,7 @@ namespace AnkhReflect.Tests
                 Acct a = Get(account);
                 WorkingOrderInfo o = a.Orders.First(x => x.OrderId == orderId);
                 FillLocked(a, o, price);
-                if (!orderId.EndsWith("-E")) a.Orders.Clear(); // OCO sibling
+                if (!orderId.EndsWith("-E")) { foreach (var x in a.Orders) a.Done[x.OrderId] = "Cancelled"; a.Orders.Clear(); } // OCO sibling
             }
         }
 
@@ -208,10 +210,51 @@ namespace AnkhReflect.Tests
                 Acct a = Get(account);
                 WorkingOrderInfo o = a.Orders.FirstOrDefault(x => x.OrderId == orderId);
                 if (o == null) throw new BrokerException("order " + orderId + " not found", false);
-                if (!orderId.EndsWith("-E")) throw new BrokerException("refusing to cancel protective order " + orderId + " (only an unfilled entry)", false);
+                bool leftover = orderId.StartsWith("AR-") && (orderId.EndsWith("-S") || orderId.EndsWith("-T")) && a.NetPos == 0;
+                if (!orderId.EndsWith("-E") && !leftover) throw new BrokerException("refusing to cancel protective order " + orderId + " (only an unfilled entry)", false);
                 a.Orders.Remove(o);
+                a.Done[orderId] = "Cancelled";
             }
         }
+
+        public Task<OrderStatusInfo> OrderStatusAsync(string account, string clOrdId)
+        {
+            lock (_gate)
+            {
+                Acct a = Get(account);
+                string e = "AR-" + clOrdId + "-E";
+                Func<string, string> state = id =>
+                {
+                    if (a.Orders.Any(o => o.OrderId == id)) return "Working";
+                    string d; return a.Done.TryGetValue(id, out d) ? d : null;
+                };
+                var r = new OrderStatusInfo { EntryState = state(e) };
+                r.Found = r.EntryState != null;
+                var fs = _fills.Where(f => f.Account == a.Name && f.OrderId == e).ToList();
+                r.FilledQty = fs.Sum(f => f.Qty);
+                if (r.FilledQty > 0) r.AvgPrice = fs.Sum(f => f.Price * f.Qty) / r.FilledQty;
+                string s = "AR-" + clOrdId + "-S", t = "AR-" + clOrdId + "-T";
+                r.StopState = state(s); if (r.StopState != null) r.StopId = s;
+                r.TargetState = state(t); if (r.TargetState != null) r.TargetId = t;
+                return Task.FromResult(r);
+            }
+        }
+
+        /// <summary>NinjaTrader died after the target filled: the position is gone but the stop stays working (test control).</summary>
+        public void TargetFilledStopLeft(string account, decimal price)
+        {
+            lock (_gate)
+            {
+                Acct a = Get(account);
+                WorkingOrderInfo t = a.Orders.First(x => x.OrderId.EndsWith("-T"));
+                a.Orders.Remove(t);
+                a.Done[t.OrderId] = "Filled";
+                ApplyFill(a, t.OrderId, t.Action, t.Qty, price, t.Contract);
+            }
+        }
+
+        /// <summary>A working order the user placed by hand (not named AR-).</summary>
+        public void AddManualOrder(string account, WorkingOrderInfo o) { lock (_gate) Get(account).Orders.Add(o); }
 
         public async Task FlattenAsync(string account)
         {

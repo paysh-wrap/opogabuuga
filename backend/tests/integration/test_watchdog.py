@@ -351,3 +351,38 @@ def test_close_of_an_already_booked_trade_only_stops_tracking(authed, clock):
     titles = [n["title"] for n in ctl.notices]
     assert titles.count("Exit fill missing — P&L unverified") == 1 and "Trade could not be booked" not in titles
     assert trade_row(authed).exit_reason == "TP"  # the booked result is never overwritten
+
+
+def test_watchdog_cancels_leftover_ar_stop_on_flat_ankh_account(authed, clock):
+    """D244: with the add-on connected, the watchdog pass cancels an AR- stop left on a flat account + notifies."""
+    import json
+
+    link = authed.app.state.ankh_link
+    sent: list[dict] = []
+    snap = {
+        "accounts": [
+            {"name": "SIM101", "positions": [], "workingOrders": [{"orderId": "AR-T9-A-S", "contract": "MNQZ6"}]}
+        ]
+    }
+
+    async def send(text: str) -> None:
+        msg = json.loads(text)
+        if msg.get("type") != "cmd":
+            return
+        sent.append(msg)
+        res = snap if msg["op"] == "snapshot" else {}
+        asyncio.get_running_loop().call_soon(
+            link.on_frame, json.dumps({"type": "reply", "id": msg["id"], "ok": True, "result": res})
+        )
+
+    session = link.attach(send, "t", ["SIM101"])
+    authed.app.state.ankh_leftover_confirm_s = 0
+    try:
+        asyncio.run(watchdog_once(authed.app))
+    finally:
+        link.detach(session)
+    assert [m["args"] for m in sent if m["op"] == "cancel_order"] == [{"account": "SIM101", "orderId": "AR-T9-A-S"}]
+    assert any(
+        n["title"].startswith("Leftover protective") and n["level"] == "error"
+        for n in authed.app.state.controller.notices
+    )

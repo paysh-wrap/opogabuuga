@@ -44,7 +44,9 @@ from app.monitor import latency
 
 MIN_SECRET_LEN = 32
 MAX_FRAME_BYTES = 1_000_000
-OPS = frozenset({"snapshot", "place_bracket", "modify_stop", "cancel_all", "cancel_order", "flatten", "status"})
+OPS = frozenset(
+    {"snapshot", "place_bracket", "modify_stop", "cancel_all", "cancel_order", "flatten", "status", "order_status"}
+)
 
 # per-task snapshot memo (see AnkhReflectAdapter.shared_snapshot); None = no memo, always read fresh
 _SNAP_MEMO: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("ankh_snap_memo", default=None)
@@ -423,6 +425,11 @@ class AnkhReflectAdapter:
     async def flatten(self, acct: str) -> None:
         await self.link.call("flatten", {"account": acct}, mutation=True)
 
+    async def order_status(self, acct: str, client_id: str) -> dict[str, Any]:
+        """D244 read-only: what NinjaTrader has for AR-<client_id>-E/-S/-T (found, entryState, filledQty, avgPrice,
+        stopId/stopState, targetId/targetState). For logs and notifications only: never a reason to resend."""
+        return await self.link.call("order_status", {"account": acct, "clOrdId": client_id[:64]}, mutation=False)
+
     # ---------- streams ----------
     def _fill(self, f: dict[str, Any]) -> Fill | None:
         key = str(f.get("executionId") or "")
@@ -482,3 +489,82 @@ class AnkhReflectAdapter:
         except BrokerError as e:
             return AdapterHealth(False, str(e))
         return AdapterHealth(True, f"ankhreflect {self.link.version}".strip())
+
+
+def _leftovers(accounts: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """account -> AR-...-S / AR-...-T orders still working on a contract the account is FLAT in. Orders not named AR-
+    and any contract with a position are never listed."""
+    out: dict[str, list[str]] = {}
+    for a in accounts:
+        if a.get("error"):
+            continue
+        held = {
+            str(p.get("contract"))
+            for p in a.get("positions") or []
+            if isinstance(p, dict) and p.get("netPos") not in (0, None)
+        }
+        ids = [
+            str(o["orderId"])
+            for o in a.get("workingOrders") or []
+            if isinstance(o, dict)
+            and str(o.get("orderId", "")).startswith("AR-")
+            and str(o.get("orderId", "")).endswith(("-S", "-T"))
+            and str(o.get("contract")) not in held
+        ]
+        if ids:
+            out[str(a.get("name", ""))] = ids
+    return out
+
+
+async def sweep_leftover_protective(
+    link: AnkhLink, notify: Callable[[str, str, str, str], None], confirm_delay_s: float = 2.0
+) -> dict[str, list[str]]:
+    """D244: NinjaTrader simulates OCO on the PC, so if it dies after a target fills the stop can stay working at the
+    broker. Cancels AR-...-S/-T orders on a contract the account is FLAT in, with the existing cancel_order op (the
+    add-on re-checks flat itself and refuses otherwise). Seen in TWO snapshots `confirm_delay_s` apart so a stop
+    submitted a moment before the position shows up is never touched. Sim and live alike. Every outcome is logged and
+    notified (error level); a failure blocks nothing else and never raises. Returns account -> cancelled ids."""
+    import structlog
+
+    log = structlog.get_logger()
+    done: dict[str, list[str]] = {}
+    try:
+        first = _leftovers(await _accounts(link))
+        if not first:
+            return done
+        await asyncio.sleep(confirm_delay_s)
+        second = _leftovers(await _accounts(link))
+    except Exception as e:  # read failed: nothing cancelled; say so (never silent)
+        log.error("ankh.leftover_check_failed", error=str(e)[:200])
+        notify("error", "Leftover-order check failed", f"Could not read NinjaTrader orders: {str(e)[:200]}", "broker")
+        return done
+    for acct, ids in first.items():
+        confirmed = [i for i in ids if i in second.get(acct, [])]
+        ok: list[str] = []
+        failed: list[str] = []
+        for oid in confirmed:
+            try:
+                await link.call("cancel_order", {"account": acct, "orderId": oid}, mutation=True)
+                ok.append(oid)
+            except Exception as e:
+                log.error("ankh.leftover_cancel_failed", account=acct, order=oid, error=str(e)[:200])
+                failed.append(f"{oid} ({str(e)[:120]})")
+        if ok:
+            done[acct] = ok
+        if ok or failed:
+            log.error("ankh.leftover_protective", account=acct, cancelled=ok, failed=failed)
+            body = f"{acct} was flat but still had working stop/target orders."
+            if ok:
+                body += f" Cancelled: {', '.join(ok)}."
+            if failed:
+                body += f" NOT cancelled, check NinjaTrader/Tradovate now: {', '.join(failed)}."
+            notify("error", "Leftover protective orders on a flat account", body, "broker")
+    return done
+
+
+async def _accounts(link: AnkhLink) -> list[dict[str, Any]]:
+    data = await link.call("snapshot", {}, mutation=False)
+    accts = data.get("accounts", [])
+    if not isinstance(accts, list):
+        raise BrokerError("ankhreflect: bad snapshot")
+    return [a for a in accts if isinstance(a, dict)]

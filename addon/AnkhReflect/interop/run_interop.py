@@ -211,6 +211,9 @@ async def main() -> int:
             dup = not isinstance(e, UnconfirmedError)
         check("same client id again is refused by the add-on, position unchanged", dup and (await adapter.get_positions(ACCT))[0].qty == 2)
 
+        st = await adapter.order_status(ACCT, "trade-0001")
+        check("order_status (read-only): entry Filled 2 @ 20000, stop + target Working", (st["found"], st["entryState"], st["filledQty"], st["avgPrice"], st["stopState"], st["targetState"]) == (True, "Filled", 2, "20000", "Working", "Working"), str(st))
+
         print("4. reconnect replays the history batch")
         await addon.cmd("ext LTP100K1 Buy 1 20011")
         await until(lambda: len(fills) >= 2, 5, "external fill")

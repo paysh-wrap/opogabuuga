@@ -326,6 +326,63 @@ namespace AnkhReflect.Tests
                 var r = await Send(d, "place_bracket", Bracket);
                 Eq(r["ok"], false); Eq(r["unknown"], false); Eq(fb.NetPos("LTP100K1"), 2);
             });
+            T("dispatch: duplicate clOrdId refused durably (fresh dispatcher = add-on restart; filled or cancelled entry)", async () =>
+            {
+                var fb = new FakeBroker();
+                Eq((await Send(new CommandDispatcher(fb), "place_bracket", Bracket))["ok"], true);
+                fb.FillWorking("LTP100K1", "AR-abc123-T", 20150m);                       // trade over, nothing working
+                var r = await Send(new CommandDispatcher(fb), "place_bracket", Bracket);
+                Eq(r["ok"], false); Eq(r["unknown"], false); True(((string)r["error"]).Contains("duplicate"));
+                Eq(fb.NetPos("LTP100K1"), 0);
+                var fb2 = new FakeBroker();
+                string lim = Bracket.Replace("\"market\"", "\"limit\",\"limitPrice\":\"19990\"");
+                await Send(new CommandDispatcher(fb2), "place_bracket", lim);
+                Eq((await Send(new CommandDispatcher(fb2), "cancel_order", "{\"account\":\"LTP100K1\",\"orderId\":\"AR-abc123-E\"}"))["ok"], true);
+                var r2 = await Send(new CommandDispatcher(fb2), "place_bracket", lim);
+                Eq(r2["ok"], false); Eq(r2["unknown"], false); Eq(fb2.Orders("LTP100K1").Count, 0);
+            });
+            T("dispatch: order_status reports entry, fills and protective orders (read-only)", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                var none = Json.Obj((await Send(d, "order_status", "{\"account\":\"LTP100K1\",\"clOrdId\":\"abc123\"}"))["result"]);
+                Eq(none["found"], false); Eq(none["filledQty"], 0L); Eq(none["avgPrice"], null);
+                await Send(d, "place_bracket", Bracket);
+                int calls = fb.PlaceCalls;
+                var r = Json.Obj((await Send(d, "order_status", "{\"account\":\"LTP100K1\",\"clOrdId\":\"abc123\"}"))["result"]);
+                Eq(r["found"], true); Eq(r["entryState"], "Filled"); Eq(r["filledQty"], 2L); Eq(r["avgPrice"], "20000");
+                Eq(r["stopId"], "AR-abc123-S"); Eq(r["stopState"], "Working"); Eq(r["targetId"], "AR-abc123-T"); Eq(r["targetState"], "Working");
+                Eq(fb.PlaceCalls, calls); Eq(fb.Orders("LTP100K1").Count, 2); Eq(fb.NetPos("LTP100K1"), 2);
+                var bad = await Send(d, "order_status", "{\"account\":\"LTP100K1\",\"clOrdId\":\"\"}");
+                Eq(bad["ok"], false); Eq(bad["unknown"], false);
+                var thr = await Send(new CommandDispatcher(new ThrowingBroker(new InvalidOperationException("x"))), "order_status", "{\"account\":\"A\",\"clOrdId\":\"c\"}");
+                Eq(thr["ok"], false); Eq(thr["unknown"], false);                       // a read is never "unknown"
+            });
+            T("dispatch: order_status answers while a mutation holds the mutex", async () =>
+            {
+                var release = new TaskCompletionSource<bool>();
+                var d = new CommandDispatcher(new SlowBroker(release.Task), TimeSpan.FromSeconds(4));
+                Task<Dictionary<string, object>> flat = Send(d, "flatten", "{\"account\":\"A\"}", "f1");
+                await Task.Delay(50);
+                var st = await Send(d, "order_status", "{\"account\":\"A\",\"clOrdId\":\"c\"}", "s1");
+                Eq(st["ok"], true); Eq(Json.Obj(st["result"])["found"], false);
+                True(!flat.IsCompleted, "flatten still running");
+                release.SetResult(true); Eq((await flat)["ok"], true);
+            });
+            T("dispatch: cancel_order cancels a LEFTOVER stop on a flat account, never with a position open", async () =>
+            {
+                var fb = new FakeBroker();
+                var d = new CommandDispatcher(fb);
+                await Send(d, "place_bracket", Bracket);
+                var open = await Send(d, "cancel_order", "{\"account\":\"LTP100K1\",\"orderId\":\"AR-abc123-S\"}");
+                Eq(open["ok"], false); Eq(open["unknown"], false); Eq(fb.Orders("LTP100K1").Count, 2);
+                fb.TargetFilledStopLeft("LTP100K1", 20150m);
+                Eq(fb.NetPos("LTP100K1"), 0); Eq(fb.Orders("LTP100K1").Count, 1);
+                Eq((await Send(d, "cancel_order", "{\"account\":\"LTP100K1\",\"orderId\":\"AR-abc123-S\"}"))["ok"], true);
+                Eq(fb.Orders("LTP100K1").Count, 0);
+                fb.AddManualOrder("LTP100K1", new WorkingOrderInfo { OrderId = "12345", Contract = "MNQ 12-26", Action = "Sell", Qty = 1, OrderType = "Stop", StopPrice = 19000m });
+                Eq((await Send(d, "cancel_order", "{\"account\":\"LTP100K1\",\"orderId\":\"12345\"}"))["ok"], false);
+            });
             T("dispatch: non-command and unreadable frames get no reply; reply echoes id", async () =>
             {
                 var d = new CommandDispatcher(new FakeBroker());
@@ -456,6 +513,7 @@ namespace AnkhReflect.Tests
             public Task<int> CancelAllAsync(string a) { CancelAllCalls++; return Task.FromResult(0); }
             public Task CancelOrderAsync(string a, string o) => Task.CompletedTask;
             public Task FlattenAsync(string a) => _release;
+            public Task<OrderStatusInfo> OrderStatusAsync(string a, string c) => Task.FromResult(new OrderStatusInfo { Found = false });
             public BrokerStatus Status() => new BrokerStatus();
             public IReadOnlyList<FillEvent> SessionFills() => new FillEvent[0];
             public IReadOnlyList<PnlEvent> PnlSnapshot() => new PnlEvent[0];
@@ -474,6 +532,7 @@ namespace AnkhReflect.Tests
             public Task<int> CancelAllAsync(string a) { throw _e; }
             public Task CancelOrderAsync(string a, string o) { throw _e; }
             public Task FlattenAsync(string a) { throw _e; }
+            public Task<OrderStatusInfo> OrderStatusAsync(string a, string c) { throw _e; }
             public BrokerStatus Status() => new BrokerStatus();
             public IReadOnlyList<FillEvent> SessionFills() => new FillEvent[0];
             public IReadOnlyList<PnlEvent> PnlSnapshot() => new PnlEvent[0];
