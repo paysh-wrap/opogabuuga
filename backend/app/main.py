@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -419,6 +420,13 @@ async def watchdog_once(app: FastAPI) -> None:
         log.error("watchdog.calendar_error", error=type(e).__name__)
         st.controller.notify("error", "Watchdog could not read the news calendar", type(e).__name__)
     await st.controller.watchdog_tick(events)
+    gap = getattr(st, "ankh_gap", None)
+    if gap is not None:
+        try:  # only when AnkhReflect is the saved bridge
+            if _ankh_saved(app):
+                gap.check(st.clock.now(), st.ankh_link.connected)
+        except Exception as e:
+            log.error("watchdog.ankh_gap_error", error=type(e).__name__)
     from app.signals import recovery
 
     try:  # lost signals: replay unprocessed heartbeats, flag a missed NOISE check minute (never silent)
@@ -427,6 +435,48 @@ async def watchdog_once(app: FastAPI) -> None:
     except Exception as e:
         log.error("watchdog.replay_error", error=type(e).__name__)
         st.controller.notify("error", "Lost-signal check failed", type(e).__name__)
+
+
+def _cred_fields(app: FastAPI, provider: str) -> dict[str, Any] | None:
+    from sqlalchemy import select
+
+    from app.crypto import Vault
+    from app.models import ApiCredential
+
+    with app.state.sessionmaker() as s:
+        cred = s.execute(select(ApiCredential).where(ApiCredential.provider == provider)).scalar_one_or_none()
+    if cred is None:
+        return None
+    return Vault(app.state.settings.master_key.get_secret_value()).open(cred.ciphertext)
+
+
+def _ankh_saved(app: FastAPI) -> bool:
+    from sqlalchemy import select
+
+    from app.models import ApiCredential
+
+    with app.state.sessionmaker() as s:
+        return s.execute(select(ApiCredential.id).where(ApiCredential.provider == "ankhreflect")).first() is not None
+
+
+def _wire_discord(app: FastAPI, settings: Any) -> None:
+    """Discord alerts: OFF until a webhook URL is saved on Connections → Discord (stored encrypted)."""
+    from app.discord_alerts import AnkhGapMonitor, DiscordAlerter, parse_hhmm
+
+    def url() -> str | None:
+        return ((_cred_fields(app, "discord") or {}).get("webhook_url") or "").strip() or None
+
+    alerter = DiscordAlerter(url, cooldown_s=settings.discord_alert_cooldown_s)
+    app.state.discord = alerter
+    app.state.bus.forward = alerter.forward
+    start, end = settings.ankh_gap_window.split("-")
+    app.state.ankh_gap = AnkhGapMonitor(
+        lambda lv, t, b, k: app.state.controller.notify(lv, t, b, k),
+        after_s=settings.ankh_gap_alert_s,
+        window_start=parse_hhmm(start),
+        window_end=parse_hhmm(end),
+        tz=settings.ankh_gap_tz,
+    )
 
 
 def _ankh_secret(app: FastAPI) -> str | None:
@@ -658,6 +708,12 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         app.state.http = http_client(settings.http_timeout_s)
         log.info("paytience.start", mode="PAPER")  # D186: LIVE only once the full checklist passes (gate loop)
         bg = _start_live(app)
+        note = os.environ.pop("PAYTIENCE_RESTART_NOTE", "")
+        if note:  # the desktop watchdog relaunched us after a crash; we start paused/disarmed like any fresh start
+            log.error("paytience.restarted_after_crash", note=note)
+            app.state.controller.notify(
+                "error", "Paytience restarted after a crash", f"{note}. Everything is paused; re-arm yourself.", "restart"
+            )
         try:  # restart recovery: rebuild order management from the stored open trades + broker positions
             await app.state.controller.recover_open_trades()
         except Exception as e:  # never silent (§1.8)
@@ -708,6 +764,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.state.sessionmaker = make_sessionmaker(engine)
     app.state.hub = Hub()
     app.state.bus = EventBus(app.state.hub, app.state.sessionmaker, app.state.clock.now)
+    _wire_discord(app, settings)
     app.state.login_limiter = RateLimiter(5, 60)
     app.state.webhook_limiter = SlidingWindow(rules.rules.webhook.rate_limit_per_min, 60)
     app.state.webhook_stats = WebhookStats()

@@ -75,6 +75,7 @@ class EventBus:
     loop: asyncio.AbstractEventLoop | None = None
     jobs: dict[str, Job] = field(default_factory=dict)
     _pending: set[asyncio.Future[Any] | Future[Any]] = field(default_factory=set)
+    forward: Callable[[str, str, str, str], Any] | None = None  # e.g. DiscordAlerter.forward; must not block
 
     # ---------- plumbing ----------
     def bind(self, loop: asyncio.AbstractEventLoop) -> None:
@@ -167,6 +168,11 @@ class EventBus:
         if level not in LEVELS:
             level = "error"
         self._submit(lambda: self._notify(level, title, body, kind))
+        if self.forward is not None:
+            try:
+                self.forward(level, title, body, kind)
+            except Exception as e:  # never into the trading path
+                log.error("events.forward_failed", error=type(e).__name__)
 
     # ---------- jobs ----------
     def job(self, jid: str, kind: str, label: str, status: str, progress: int = 0) -> None:
