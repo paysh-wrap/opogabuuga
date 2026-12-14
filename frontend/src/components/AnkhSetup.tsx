@@ -10,6 +10,7 @@ type SetupStatus = {
   result: string;
   started_at: string | null;
   finished_at: string | null;
+  server_url?: string;
 };
 
 const BADGE: Record<Step["state"], string> = { PASS: "#22C55E", FAIL: "#EF4444", WAIT: "#F59E0B", INFO: "#3B82F6" };
@@ -21,6 +22,10 @@ export default function AnkhSetup() {
   const [showDiag, setShowDiag] = useState(false);
   const [copied, setCopied] = useState(false);
   const [secretMsg, setSecretMsg] = useState("");
+  const [urlMsg, setUrlMsg] = useState("");
+  const copyUrl = async (url: string) => {
+    try { await navigator.clipboard.writeText(url); setUrlMsg("Server address copied."); } catch { setUrlMsg("Copy failed — select the address and copy it by hand."); }
+  };
   const st = useQuery({
     queryKey: ["ankh-setup"],
     queryFn: () => api<SetupStatus>("/api/dev/ankhreflect/setup/status"),
@@ -60,6 +65,16 @@ export default function AnkhSetup() {
         {running ? "Installing…" : "Install & test AnkhReflect on this PC"}
       </button>
       {err && <p className="mt-1 text-goldLight">{err}</p>}
+      {s?.server_url && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="ankh-server-url">
+          <span className="text-blueLight">Server address:</span>
+          <code className="select-all rounded border border-border px-1 text-blue">{s.server_url}</code>
+          <button type="button" className="rounded-md border border-gold px-2 py-0.5 font-semibold text-gold" onClick={() => void copyUrl(s.server_url ?? "")}>
+            Copy server address
+          </button>
+          {urlMsg && <span className="text-goldLight">{urlMsg}</span>}
+        </div>
+      )}
       {steps.length > 0 && (
         <ol className="mt-2 space-y-1 text-xs" data-testid="ankh-setup-steps">
           {steps.map((x) => (

@@ -205,10 +205,9 @@ async def start_setup(
     if d is None:
         raise HTTPException(400, f"the add-on setup files ({SCRIPT_NAME}) were not found in this Paytience copy")
     secret = await _ensure_secret(request, db, p.user.username)
-    server = request.scope.get("server") or ("127.0.0.1", 8000)
-    port = int(server[1] or 8000)
+    port = _local_port(request)
     cmd = [*INTERPRETER, str(d / "setup" / SCRIPT_NAME), "-NonInteractive"]
-    cmd += ["-ServerUrl", f"ws://127.0.0.1:{port}/api/ankh/ws", "-SecretFromEnv", SECRET_ENV]
+    cmd += ["-ServerUrl", server_url(request), "-SecretFromEnv", SECRET_ENV]
     env = scrubbed_env(extra={SECRET_ENV: secret})
     with run.lock:
         if run.state == "running":
@@ -230,7 +229,17 @@ def setup_status(
 ) -> dict[str, Any]:
     if not ankh_unlocked(db):
         raise HTTPException(403, "unlock the developer options first")
-    return _run_state(request.app).status()
+    return {**_run_state(request.app).status(), "server_url": server_url(request)}
+
+
+def _local_port(request: Request) -> int:
+    server = request.scope.get("server") or ("127.0.0.1", 8000)
+    return int(server[1] or 8000)
+
+
+def server_url(request: Request) -> str:
+    """The address the NinjaTrader add-on connects to (this Paytience, same PC). Not a secret."""
+    return f"ws://127.0.0.1:{_local_port(request)}/api/ankh/ws"
 
 
 @router.post("/setup/secret")

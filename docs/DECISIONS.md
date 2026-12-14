@@ -1463,3 +1463,4 @@ audited; no live gate, risk rule or bridge rule (D194 one bridge) changed. UNVER
 installer that speaks the STEP/RESULT contract).
 D238 addendum (owner 2026-12-14): after a run finishes (PASS or FAIL) the card shows "Copy pairing secret": `POST /api/dev/ankhreflect/setup/secret`
 (dev token + login + CSRF; 409 before a run has finished) copies the saved secret straight to the clipboard; it is never displayed on the page and every copy is audited (dev.ankh_secret_copied).
+D238 addendum 2 (owner 2026-12-14): the card always shows the server address the add-on connects to (ws://127.0.0.1:<port>/api/ankh/ws, from the status endpoint `server_url`; not a secret) with a one-click "Copy server address" button.

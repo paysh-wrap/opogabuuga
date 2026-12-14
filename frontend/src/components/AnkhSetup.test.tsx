@@ -20,7 +20,7 @@ function setup(final: "pass" | "fail", startStatus = 200) {
       started = true;
       return json({ started: true });
     }
-    if (!started) return json({ state: "idle", steps: [], last_lines: [], result: "", started_at: null, finished_at: null });
+    if (!started) return json({ state: "idle", steps: [], last_lines: [], result: "", started_at: null, finished_at: null, server_url: "ws://127.0.0.1:8000/api/ankh/ws" });
     polls += 1;
     const running = polls < 2;
     return json({
@@ -74,4 +74,13 @@ test("after completion the pairing secret is copied to the clipboard (never show
   await screen.findByText(/Pairing secret copied/);
   expect(writeText).toHaveBeenCalledWith("S".repeat(48));
   expect(document.body.textContent).not.toContain("S".repeat(48));
+});
+
+test("server address is shown and copied with one click", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  setup("pass");
+  fireEvent.click(await screen.findByText("Copy server address"));
+  await screen.findByText("Server address copied.");
+  expect(writeText).toHaveBeenCalledWith("ws://127.0.0.1:8000/api/ankh/ws");
 });

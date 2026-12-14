@@ -60,7 +60,9 @@ def _secret(authed) -> str:
 def test_pass_generates_secret_and_audits(authed, monkeypatch):
     _mode(monkeypatch, "pass")
     _unlock(authed)
-    assert authed.get("/api/dev/ankhreflect/setup/status").json()["state"] == "idle"
+    idle = authed.get("/api/dev/ankhreflect/setup/status").json()
+    assert idle["state"] == "idle" and idle["server_url"].startswith("ws://127.0.0.1:")
+    assert idle["server_url"].endswith("/api/ankh/ws")
     assert authed.post("/api/dev/ankhreflect/setup").json() == {"started": True}
     s = _finish(authed)
     assert s["state"] == "pass" and s["result"] == "all good"
