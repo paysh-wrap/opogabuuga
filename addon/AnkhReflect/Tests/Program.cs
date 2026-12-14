@@ -10,7 +10,7 @@ using AnkhReflect.Core;
 
 namespace AnkhReflect.Tests
 {
-    static class Program
+    static partial class Program
     {
         static int _pass, _fail;
         static readonly List<(string, Func<Task>)> Tests = new List<(string, Func<Task>)>();
@@ -36,7 +36,7 @@ namespace AnkhReflect.Tests
 
         static async Task<int> Main(string[] args)
         {
-            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2(); RegisterSafety(); RegisterSelfTest();
+            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2(); RegisterSafety(); RegisterSelfTest(); RegisterSettings(); RegisterAutoSelfTest();
             foreach (var (name, fn) in Tests)
             {
                 try { await fn(); _pass++; Console.WriteLine("  ok    " + name); }

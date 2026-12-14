@@ -1479,3 +1479,30 @@ The AnkhReflect-specific wait (D194: accounts stay PAPER until the NinjaTrader a
 card step 4) is removed. Code never enforced it (`_bridge_connected` only needs the add-on connected); the card text and spec now say so.
 NOT changed (non-negotiable 5): the Settings live toggle, the typed phrase "I ACCEPT LIVE RISK", the Live-Readiness Checklist
 (paper sessions, pre-flight, VERIFY values, broker read-back) and exactly-one-bridge. The add-on's own tests still exist under addon/AnkhReflect/Tests.
+
+## D237 (owner 2026-12-14 "auto AnkhReflect install software ... test by itself")
+Built (addon/ and docs only; no trading, risk, engine, phase or Lucid rule code touched):
+- `addon/AnkhReflect/setup/Install-AnkhReflect.ps1` (+ `Setup-AnkhReflect.cmd`, `Test-Install.ps1`, `settings.sample.json`): Windows PowerShell 5.1,
+  no admin, idempotent. Steps: 1 preflight, 2 address (https/wss/bare host -> `wss://host/api/ankh/ws`, `ws://` localhost only, GET /api/health),
+  3 pairing secret (paste hidden / `-SecretFromEnv NAME` / generate 48 chars shown once; min 32), 4 copy Core+NT8 (old copy moved OUTSIDE Custom),
+  5 references (none needed), 6 `settings.json` (enabled=true, autoSelfTestOnStart=true), 7 restart prompt, 8 compile check, 9 "Connected to Paytience"
+  log line, 10 self-test result file, 11 redacted diagnostics zip on the Desktop. Contract for the Paytience desktop button: `-NonInteractive`,
+  `-ServerUrl`, `-SecretFromEnv` (never an argument), `-NtRoot`, `-DryRun`; output `STEP <n> <name> <PASS|FAIL|INFO|WAIT> <msg>` + `RESULT <PASS|FAIL> <msg>`;
+  exit 0 / 1 / 2 (NinjaTrader not found or never started). Sources are found relative to the script (repo, zip or packaged app folder).
+- Add-on: `Core/SettingsFile.cs` (settings.json format, pure, unit-tested incl. the installer's sample file), `Core/AutoSelfTest.cs` + `autoSelfTestOnStart`
+  (default false; installer sets true) and `selfTestedVersion`: on the first start of a NEW add-on version the Sim self-test runs by itself on
+  Playback101 / Sim101 / another `Sim*` account only, after waiting (worker thread, never blocks startup) for a Sim account + MNQ price; skipped and NOT
+  recorded when none/not flat; the Paytience link is off during the run and re-applied; same result file `AnkhReflect-selftest-<stamp>.txt`. Version 0.2.0.
+- DPAPI now by `crypt32.dll` P/Invoke (`DpapiNative` in NtBroker.cs, same blob as `ProtectedData` CurrentUser, entropy `AnkhReflect/v1`): the add-on needs NO
+  System.Security reference, so nothing in NinjaTrader's csproj/Config.xml is edited (NinjaTrader owns and rewrites them).
+- Docs: README "A4 one-click test" = run Setup-AnkhReflect.cmd; `TROUBLESHOOTING.md` (new NinjaTrader without Connections > Configure: Tools > Options > General
+  Multi-provider per NinjaTrader staff forum replies, sources vs guesses separated); D236 (owner removed the AnkhReflect-only paper wait) noted, the general
+  Live-Readiness Checklist stays. Zip `addon/dist/AnkhReflect-addon.zip` rebuilt.
+Safety kept: Sim accounts only for the self-test (`SelfTestRunner.AccountAllowed`, tested); no password ever stored or asked by the script (Tradovate/Lucid login is typed
+into NinjaTrader); pairing secret never printed/logged/in settings in clear (DPAPI CurrentUser, redacted from the diagnostics zip, never a command-line argument);
+`ws://` only for localhost; non-Windows test branch can never run on Windows; no new live path, non-negotiable 5 unchanged.
+Verified here: 66 C# tests, NT8check build (net48, C# 7.3), interop 27/27. NOT verified here (no Windows, no NinjaTrader, no PowerShell in the container, so the
+.ps1 files were never parsed or run): VERIFY on PC list = run `Test-Install.ps1` first; PS 5.1 syntax of both scripts; DPAPI blob written by PowerShell
+`ProtectedData` is read by the add-on's `crypt32` P/Invoke (same user) and the reverse; P/Invoke struct/flags; NinjaTrader compiles new files at startup (else F5);
+`NinjaTrader.Custom.dll` location and the string-heap scan for the type names; `ankhreflect.log` timestamp parsing; `Documents\NinjaTrader 8` detection incl. OneDrive;
+`NinjaTrader` process name; account/price access from a worker thread (auto self-test), 20 s start delay enough; self-test steps themselves (A4); the Multi-provider fix.

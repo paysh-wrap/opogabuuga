@@ -4,6 +4,6 @@
   <ItemGroup>
     <Compile Include="NinjaScriptStubs.cs" /><Compile Include="..\Core\*.cs" /><Compile Include="..\NT8\*.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <Reference Include="System.Security" /><Reference Include="PresentationFramework" /><Reference Include="PresentationCore" /><Reference Include="WindowsBase" /><Reference Include="System.Xaml" />
+    <Reference Include="PresentationFramework" /><Reference Include="PresentationCore" /><Reference Include="WindowsBase" /><Reference Include="System.Xaml" />
   </ItemGroup>
 </Project>

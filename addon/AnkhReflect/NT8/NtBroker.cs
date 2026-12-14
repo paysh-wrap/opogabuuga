@@ -22,13 +22,13 @@
 //   (never disguised as manual, non-negotiable 4).
 //
 // INSTALL: copy Core/*.cs and NT8/*.cs into  Documents\NinjaTrader 8\bin\Custom\AddOns\AnkhReflect\  then
-//   NinjaScript Editor -> F5. Also add references (right-click in the editor -> References...): System.Security.
+//   NinjaScript Editor -> F5. No extra references are needed since D237 (DPAPI is called through crypt32.dll P/Invoke, DpapiNative below).
 // =====================================================================================================================
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;   // ProtectedData (DPAPI). VERIFY: needs a reference to System.Security.dll
+using System.Runtime.InteropServices; // DPAPI by P/Invoke (crypt32.dll): no System.Security.dll reference needed (D237)
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,6 +43,56 @@ using AnkhReflect.Core;
 namespace NinjaTrader.NinjaScript.AddOns
 {
     // -----------------------------------------------------------------------------------------------------------------
+    // Windows DPAPI (current user) through crypt32.dll. Same blob format as System.Security.Cryptography.ProtectedData with
+    // DataProtectionScope.CurrentUser (flags CRYPTPROTECT_UI_FORBIDDEN, no LOCAL_MACHINE), so no System.Security.dll reference is
+    // needed in the NinjaScript editor. VERIFY on PC: a secret written by the PowerShell installer (ProtectedData) is read back here.
+    // -----------------------------------------------------------------------------------------------------------------
+    static class DpapiNative
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct DATA_BLOB { public int cbData; public IntPtr pbData; }
+
+        [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool CryptProtectData(ref DATA_BLOB pDataIn, string szDataDescr, ref DATA_BLOB pOptionalEntropy, IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DATA_BLOB pDataOut);
+        [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool CryptUnprotectData(ref DATA_BLOB pDataIn, IntPtr ppszDataDescr, ref DATA_BLOB pOptionalEntropy, IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DATA_BLOB pDataOut);
+        [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr h);
+
+        const int UI_FORBIDDEN = 0x1;
+
+        static DATA_BLOB ToBlob(byte[] b, out IntPtr mem)
+        {
+            mem = Marshal.AllocHGlobal(b.Length == 0 ? 1 : b.Length);
+            if (b.Length > 0) Marshal.Copy(b, 0, mem, b.Length);
+            return new DATA_BLOB { cbData = b.Length, pbData = mem };
+        }
+
+        static byte[] Run(bool protect, byte[] data, byte[] entropy)
+        {
+            IntPtr m1 = IntPtr.Zero, m2 = IntPtr.Zero; DATA_BLOB outb = new DATA_BLOB();
+            try
+            {
+                DATA_BLOB i = ToBlob(data, out m1), e = ToBlob(entropy, out m2);
+                bool ok = protect ? CryptProtectData(ref i, "AnkhReflect", ref e, IntPtr.Zero, IntPtr.Zero, UI_FORBIDDEN, out outb)
+                                  : CryptUnprotectData(ref i, IntPtr.Zero, ref e, IntPtr.Zero, IntPtr.Zero, UI_FORBIDDEN, out outb);
+                if (!ok) throw new InvalidOperationException("DPAPI call failed (Win32 error " + Marshal.GetLastWin32Error() + ")");
+                byte[] res = new byte[outb.cbData];
+                Marshal.Copy(outb.pbData, res, 0, outb.cbData);
+                return res;
+            }
+            finally
+            {
+                if (outb.pbData != IntPtr.Zero) LocalFree(outb.pbData);
+                if (m1 != IntPtr.Zero) Marshal.FreeHGlobal(m1);
+                if (m2 != IntPtr.Zero) Marshal.FreeHGlobal(m2);
+            }
+        }
+
+        public static byte[] Protect(byte[] data, byte[] entropy) { return Run(true, data, entropy); }
+        public static byte[] Unprotect(byte[] data, byte[] entropy) { return Run(false, data, entropy); }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
     // Settings: server URL, on/off, pairing secret. The secret is stored ONLY encrypted with Windows DPAPI
     // (current Windows user), never as plain text, never logged.
     // -----------------------------------------------------------------------------------------------------------------
@@ -54,17 +104,18 @@ namespace NinjaTrader.NinjaScript.AddOns
         // Audit #5 safety limits. Empty list / 0 = off = today's behaviour.
         public List<string> AllowedAccounts = new List<string>();
         public int MaxOrdersPerAccountPerDay;
+        // Installer option: run the Sim self-test once per NEW add-on version (Sim accounts only). Default off.
+        public bool AutoSelfTestOnStart;
+        public string SelfTestedVersion = "";
 
         public SafetyLimits Limits()
         {
             return new SafetyLimits { AllowedAccounts = AllowedAccounts, MaxOrdersPerAccountPerDay = MaxOrdersPerAccountPerDay };
         }
 
-        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("AnkhReflect/v1");
-
         public static string Dir
         {
-            // VERIFY: NinjaTrader.Core.Globals.UserDataDir = Documents\NinjaTrader 8\
+            // VERIFY on PC: NinjaTrader.Core.Globals.UserDataDir = Documents\NinjaTrader 8\
             get { return Path.Combine(NinjaTrader.Core.Globals.UserDataDir, "AnkhReflect"); }
         }
         static string FilePath { get { return Path.Combine(Dir, "settings.json"); } }
@@ -75,28 +126,22 @@ namespace NinjaTrader.NinjaScript.AddOns
             try
             {
                 if (!File.Exists(FilePath)) return s;
-                var o = Json.Obj(Json.Parse(File.ReadAllText(FilePath, Encoding.UTF8)));
-                s.ServerUrl = Json.Str(o, "serverUrl", false) ?? "";
-                s.SecretProtected = Json.Str(o, "secretProtected", false) ?? "";
-                object en;
-                s.Enabled = o.TryGetValue("enabled", out en) && en is bool && (bool)en;
-                object al;
-                if (o.TryGetValue("allowedAccounts", out al) && al is List<object>)
-                    foreach (object x in (List<object>)al) { var t = (x as string ?? "").Trim(); if (t.Length > 0) s.AllowedAccounts.Add(t); }
-                object mx;
-                if (o.TryGetValue("maxOrdersPerAccountPerDay", out mx) && mx is long && (long)mx > 0 && (long)mx < 100000) s.MaxOrdersPerAccountPerDay = (int)(long)mx;
+                SettingsData d = SettingsFile.Parse(File.ReadAllText(FilePath, Encoding.UTF8)); // unreadable file = defaults (disabled)
+                s.ServerUrl = d.ServerUrl; s.Enabled = d.Enabled; s.SecretProtected = d.SecretProtected;
+                s.AllowedAccounts = d.AllowedAccounts; s.MaxOrdersPerAccountPerDay = d.MaxOrdersPerAccountPerDay;
+                s.AutoSelfTestOnStart = d.AutoSelfTestOnStart; s.SelfTestedVersion = d.SelfTestedVersion;
             }
-            catch (Exception) { /* unreadable file = defaults (disabled); the settings window shows the empty state */ }
+            catch (Exception) { }
             return s;
         }
 
         public void Save()
         {
             Directory.CreateDirectory(Dir);
-            string json = Json.Write(new Dictionary<string, object>
+            string json = SettingsFile.ToJson(new SettingsData
             {
-                { "serverUrl", ServerUrl }, { "enabled", Enabled }, { "secretProtected", SecretProtected },
-                { "allowedAccounts", new List<object>(AllowedAccounts) }, { "maxOrdersPerAccountPerDay", (long)MaxOrdersPerAccountPerDay },
+                ServerUrl = ServerUrl, Enabled = Enabled, SecretProtected = SecretProtected, AllowedAccounts = AllowedAccounts,
+                MaxOrdersPerAccountPerDay = MaxOrdersPerAccountPerDay, AutoSelfTestOnStart = AutoSelfTestOnStart, SelfTestedVersion = SelfTestedVersion,
             });
             File.WriteAllText(FilePath, json, Encoding.UTF8);
         }
@@ -105,19 +150,14 @@ namespace NinjaTrader.NinjaScript.AddOns
 
         public void SetSecret(string plain)
         {
-            byte[] enc = ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), Entropy, DataProtectionScope.CurrentUser);
-            SecretProtected = Convert.ToBase64String(enc);
+            SecretProtected = SettingsFile.ProtectSecret(plain, (d, e) => DpapiNative.Protect(d, e));
         }
 
         /// <summary>Decrypts the secret in memory only. Returns null if it cannot be decrypted (other Windows user / profile).</summary>
         public string GetSecret()
         {
             if (!HasSecret) return null;
-            try
-            {
-                byte[] plain = ProtectedData.Unprotect(Convert.FromBase64String(SecretProtected), Entropy, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(plain);
-            }
+            try { return SettingsFile.UnprotectSecret(SecretProtected, (d, e) => DpapiNative.Unprotect(d, e)); }
             catch (Exception) { return null; }
         }
     }

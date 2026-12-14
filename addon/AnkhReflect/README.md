@@ -11,7 +11,8 @@ Accounts stay **PAPER** in Paytience until phase A4 passes. This add-on does not
 |---|---|---|
 | `Core/` | Plain C#, no NinjaTrader references: JSON, contract mapping, `IBroker`, `CommandDispatcher`, `RelayClient`. Targets `net48` + `net8.0`, C# 7.3. | inside NT8 and in tests |
 | `NT8/` | `NtBroker.cs` (order layer on the NinjaScript Account API, DPAPI settings) and `AnkhReflectAddOn.cs` (AddOn entry, menu, settings window). | only inside NinjaTrader 8 |
-| `Tests/` | 47 tests with a `FakeBroker` (own tiny runner, no NuGet test packages). | here / CI |
+| `setup/` | `Install-AnkhReflect.ps1` + `Setup-AnkhReflect.cmd` (one-run installer/test driver), `Test-Install.ps1`, `settings.sample.json`. | Windows PC |
+| `Tests/` | 66 tests with a `FakeBroker` (own tiny runner, no NuGet test packages). | here / CI |
 | `interop/` | The real Paytience backend + the real Python adapter against the C# Core. One command. | here / CI |
 | `NT8check/` | Compiles `NT8/*.cs` against hand-written stubs (syntax and typing only). | here |
 
@@ -26,18 +27,26 @@ dotnet build addon/AnkhReflect/NT8check               # compile check of the Nin
 1. Close nothing: NinjaTrader can stay open. Find the folder `Documents\NinjaTrader 8\bin\Custom\AddOns\`.
 2. Create `AnkhReflect` inside it and copy **all** files from `Core\*.cs` and `NT8\*.cs` into it (flat, source files).
    (Tools -> Import -> NinjaScript Add-On needs a packaged zip; build one with Tools -> Export -> NinjaScript Add-On after the first successful compile if you want to move it to another PC.)
-3. Open the NinjaScript Editor (New -> NinjaScript Editor), right-click the editor -> **References...** -> add `System.Security` (needed for Windows DPAPI).
+3. (No reference needed since D237: DPAPI goes through crypt32.dll.) Open the NinjaScript Editor (New -> NinjaScript Editor).
 4. Press **F5** (compile). Fix anything listed in "Verify inside NinjaTrader" below if the compiler complains; the layer was written without access to NinjaTrader.
 5. In the Control Center open **New -> AnkhReflect**.
 
-## A4 one-click test (Windows, Sim only)
-1. Run `powershell -ExecutionPolicy Bypass -File install.ps1` in this folder (copies `Core\*.cs` + `NT8\*.cs` into `Documents\NinjaTrader 8\bin\Custom\AddOns\AnkhReflect\`, backs up an older copy outside the compiled folder, safe to re-run).
-2. NinjaTrader: New -> NinjaScript Editor -> right-click -> References -> add `System.Security` (once) -> **F5**. Send any compile error text back.
-3. Connections: connect **Simulated Data Feed** or Playback (Sim101 and MNQ prices must exist).
-4. New -> **AnkhReflect** -> **Self-test (Sim101 only)**. It runs on Sim101 (or another `Sim*` account) and refuses any other name.
-5. Steps (MNQ front month, 1 micro): snapshot, market bracket (stop 40 / target 80 pts) with OCO check, stop moved to 30 pts, cancel_all keeps both protectives, flatten, far limit bracket + cancel entry, second bracket refused while a position exists, SellShort bracket, flatten.
-6. Each step shows PASS/FAIL in the window and in `Documents\NinjaTrader 8\AnkhReflect-selftest-<date>.txt`. Any FAIL stops the test and flattens the Sim account. Send that file back.
-7. The test switches the Paytience link off (so Paytience never sees test fills); click **Save and apply** afterwards to reconnect. No market data? Type a reference price in the window.
+## A4 one-click test (Windows, Sim only): run `setup\Setup-AnkhReflect.cmd` (D237)
+Double-click `setup\Setup-AnkhReflect.cmd` (no admin needed, safe to re-run). It asks for the Paytience address and the pairing secret
+(paste one, or let it generate one and show it once), copies the add-on, writes `settings.json` (DPAPI-encrypted secret, `enabled=true`,
+`autoSelfTestOnStart=true`), tells you to restart NinjaTrader, then waits and checks: compile (`NinjaTrader.Custom.dll`), the log line
+"Connected to Paytience", and the automatic Sim self-test result file. At the end it prints a PASS/FAIL table and writes a redacted
+diagnostics zip to the Desktop (no secrets, no `settings.json`). Unattended form (used by the Paytience desktop app):
+`powershell -ExecutionPolicy Bypass -File setup\Install-AnkhReflect.ps1 -NonInteractive -ServerUrl wss://host/api/ankh/ws -SecretFromEnv ANKH_PAIRING_SECRET`
+with machine-readable `STEP <n> <name> <PASS|FAIL|INFO|WAIT> <msg>` / `RESULT <PASS|FAIL> <msg>` lines, exit 0 / 1 / 2 (2 = NinjaTrader not found or never started once).
+Extra switches: `-DryRun` (write nothing), `-NtRoot <path>`, `-NoWait`, `-RerunSelfTest`.
+
+What you still do yourself, inside NinjaTrader: log in to the Tradovate/Lucid connection (typed there only) and connect **Simulated Data Feed** (or Playback) so a Sim account has MNQ prices. The self-test then runs by itself once per new add-on version, on `Playback101`/`Sim101`/another `Sim*` account only, and refuses anything else (`SelfTestRunner.AccountAllowed`). It skips (and tries again next start) when there is no Sim account, no price, or the Sim account is not flat. It never blocks NinjaTrader's startup (worker thread) and switches the Paytience link off while it runs, then reconnects.
+No System.Security reference is needed any more: DPAPI is called through `crypt32.dll` (P/Invoke), so nothing in NinjaTrader's project files is edited.
+Manual way (without the installer): `install.ps1` copies the sources only; then F5 in the NinjaScript Editor and use New -> AnkhReflect -> **Self-test (Sim101 only)**; the steps are the same as below.
+Steps of the self-test (MNQ front month, 1 micro): snapshot, market bracket (stop 40 / target 80 pts) with OCO check, stop moved to 30 pts, cancel_all keeps both protectives, flatten, far limit bracket + cancel entry, second bracket refused while a position exists, SellShort bracket, flatten. Any FAIL stops the test and flattens the Sim account. Result file: `Documents\NinjaTrader 8\AnkhReflect-selftest-<date>.txt` (send it back).
+If the NinjaTrader Connections > Configure button never shows up on a new install: `TROUBLESHOOTING.md`.
+Owner decision D236 (2026-12-14): the AnkhReflect-only "stay PAPER until the add-on passes the Sim tests" wait is removed. The general Live-Readiness Checklist, the Settings live toggle and the typed "I ACCEPT LIVE RISK" are unchanged.
 
 ## Settings
 - **Server URL**: `wss://<your-domain>/api/ankh/ws` (`ws://` is accepted only for localhost).

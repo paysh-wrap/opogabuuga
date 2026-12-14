@@ -20,7 +20,7 @@ namespace NinjaTrader.NinjaScript.AddOns
     public sealed class AnkhController
     {
         public static readonly AnkhController Instance = new AnkhController();
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         readonly object _gate = new object();
         CancellationTokenSource _cts;
@@ -30,6 +30,45 @@ namespace NinjaTrader.NinjaScript.AddOns
         public event Action StatusChanged;
 
         public bool Running { get { return _cts != null; } }
+
+        bool _autoStarted;      // once per NinjaTrader process
+        CancellationTokenSource _autoCts;
+
+        /// <summary>autoSelfTestOnStart: on the first start of a NEW add-on version run the Sim self-test once (Sim accounts only).
+        /// Runs on a worker thread, never blocks NinjaTrader startup, waits for a Sim account + MNQ price, records the version only
+        /// when a run really happened. The Paytience link is switched off for the run (so Paytience never sees test fills) and
+        /// re-applied afterwards. VERIFY on PC: Account/Instrument access from a worker thread (same as the settings window button).</summary>
+        void StartAutoSelfTest(AnkhSettings s)
+        {
+            if (_autoStarted || !AutoSelfTest.ShouldRun(s.AutoSelfTestOnStart, Version, s.SelfTestedVersion)) return;
+            _autoStarted = true;
+            _autoCts = new CancellationTokenSource();
+            CancellationToken ct = _autoCts.Token;
+            Task.Run(async () =>
+            {
+                var lines = new List<string>();
+                Action<string> report = line => { lock (lines) lines.Add(line); Log(line); };
+                try
+                {
+                    await Task.Delay(20000, ct); // let NinjaTrader finish starting and the data feed connect
+                    var broker = new NtBroker(Log);
+                    Action<string> mark = v =>
+                    {
+                        AnkhSettings cur = AnkhSettings.Load(); cur.SelfTestedVersion = v; cur.Save();
+                    };
+                    // The link goes off only once a run is certain; AutoSelfTest.RunAsync skips without touching anything otherwise.
+                    var outcome = await AutoSelfTest.RunAsync(broker, broker.LastPrice, broker.OcoOf, report, Version, mark, ct, 5000, 600000, null, 10000, () => Stop());
+                    if (outcome != AutoSelfTestOutcome.Skipped)
+                    {
+                        Apply(); // reconnect the Paytience link (it was off during the run)
+                        string file = Path.Combine(NinjaTrader.Core.Globals.UserDataDir, "AnkhReflect-selftest-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".txt");
+                        try { lock (lines) File.WriteAllLines(file, lines.ToArray(), Encoding.UTF8); Log("Self-test report written to " + file); } catch (Exception ex) { Log("Could not write the self-test report: " + ex.Message); }
+                    }
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { Log("AUTO-SELFTEST STOPPED  " + ex.GetType().Name + ": " + ex.Message); }
+            });
+        }
 
         public void Log(string msg)
         {
@@ -75,6 +114,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                     RelayClient r = _relay;
                     Task.Run(() => r.RunAsync(ct));
                     SetStatus("Starting ...");
+                    StartAutoSelfTest(s);
                 }
                 catch (Exception ex) { _cts = null; SetStatus("Off: " + ex.Message); }
             }

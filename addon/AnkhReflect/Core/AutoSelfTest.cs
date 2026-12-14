@@ -1,0 +1,73 @@
+// Automatic Sim self-test on the first start of a NEW add-on version (setting autoSelfTestOnStart, default false; the installer sets it).
+// Pure Core logic so it is unit-tested with FakeBroker. Rules: Sim accounts ONLY (SelfTestRunner.AccountAllowed), never blocks the
+// caller (the NT8 layer runs this on a worker thread), waits for market data with a timeout, skips (and does NOT record the version)
+// when there is no Sim account / no price / the Sim account is not flat, records the version once a run actually happened (PASS or FAIL).
+// C# 7.3 / net48 compatible.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AnkhReflect.Core
+{
+    public enum AutoSelfTestOutcome { Skipped, Passed, Failed }
+
+    public static class AutoSelfTest
+    {
+        /// <summary>Playback101 (carries prices when Playback is connected), else Sim101, else the first allowed Sim* account, else null.</summary>
+        public static string PickSimAccount(IEnumerable<string> names)
+        {
+            List<string> l = (names ?? new string[0]).ToList();
+            string pb = l.FirstOrDefault(n => string.Equals(n, "Playback101", StringComparison.OrdinalIgnoreCase));
+            if (pb != null) return pb;
+            string s101 = l.FirstOrDefault(n => string.Equals(n, "Sim101", StringComparison.OrdinalIgnoreCase));
+            if (s101 != null) return s101;
+            return l.FirstOrDefault(n => SelfTestRunner.AccountAllowed(n));
+        }
+
+        public static bool ShouldRun(bool autoEnabled, string version, string testedVersion)
+        {
+            return autoEnabled && !string.IsNullOrEmpty(version) && !string.Equals(version, testedVersion ?? "", StringComparison.Ordinal);
+        }
+
+        /// <param name="beforeRun">called once, only when a run is certain (account flat, price present), before the first order</param>
+        /// <param name="markTested">called with the version once a run really happened (never for a skip)</param>
+        public static async Task<AutoSelfTestOutcome> RunAsync(IBroker broker, Func<string, decimal?> lastPrice, Func<string, string, string> ocoOf,
+            Action<string> report, string version, Action<string> markTested, CancellationToken ct,
+            int pollMs = 5000, int maxWaitMs = 600000, Func<DateTime> now = null, int stepWaitMs = 10000, Action beforeRun = null)
+        {
+            Func<DateTime> clock = now ?? (() => DateTime.UtcNow);
+            string contract = ContractMap.FrontQuarterly("MNQ", clock());
+            DateTime end = DateTime.UtcNow.AddMilliseconds(maxWaitMs);
+            string acct = null; string why = "";
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                acct = PickSimAccount(broker.AccountNames());
+                if (acct == null) why = "no Sim account visible (connect Simulated Data Feed or Playback)";
+                else
+                {
+                    decimal? px = lastPrice(contract);
+                    if (!px.HasValue || px.Value <= 0) why = "no market price for " + contract + " yet (connect Simulated Data Feed or Playback)";
+                    else why = "";
+                }
+                if (why.Length == 0 || DateTime.UtcNow >= end) break;
+                await Task.Delay(pollMs, ct);
+            }
+            if (why.Length > 0) { report("AUTO-SELFTEST SKIPPED  " + why + ". It will try again at the next NinjaTrader start."); return AutoSelfTestOutcome.Skipped; }
+            // Never start on a Sim account that is busy: the runner itself also refuses a non-flat account.
+            IReadOnlyList<AccountSnapshot> snap = await broker.SnapshotAsync();
+            AccountSnapshot a = snap.FirstOrDefault(x => string.Equals(x.Name, acct, StringComparison.OrdinalIgnoreCase));
+            if (a == null || !string.IsNullOrEmpty(a.Error) || a.Positions.Count != 0 || a.WorkingOrders.Count != 0)
+            { report("AUTO-SELFTEST SKIPPED  " + acct + " is not flat / not readable. Clear it and restart NinjaTrader."); return AutoSelfTestOutcome.Skipped; }
+            if (beforeRun != null) { try { beforeRun(); } catch (Exception) { } } // e.g. switch the Paytience link off
+            report("AUTO-SELFTEST START  version " + version + " on " + acct + " (Sim only)");
+            var runner = new SelfTestRunner(broker, lastPrice, ocoOf, report, clock, 0.25m, stepWaitMs);
+            bool ok = await runner.RunAsync(acct, null);
+            try { markTested(version); } catch (Exception) { }
+            report(ok ? "RESULT: PASS" : "RESULT: FAIL (see above)");
+            return ok ? AutoSelfTestOutcome.Passed : AutoSelfTestOutcome.Failed;
+        }
+    }
+}

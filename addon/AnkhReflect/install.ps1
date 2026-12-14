@@ -33,7 +33,7 @@ if (-not $skip) {
 Write-Host ""
 Write-Host "Next steps:"
 Write-Host " 1. In NinjaTrader 8: New -> NinjaScript Editor."
-Write-Host " 2. Right-click in the editor -> References... -> add System.Security (first install only)."
+Write-Host " 2. (No reference needed any more: DPAPI is called through crypt32.dll.) Prefer setup\Setup-AnkhReflect.cmd for the full one-click flow."
 Write-Host " 3. Press F5 (compile). Fix nothing silently: send me any error text."
 Write-Host " 4. Connect 'Simulated Data Feed' (or Playback) in Connections so Sim101 and MNQ prices exist."
 Write-Host " 5. New -> AnkhReflect -> click 'Self-test (Sim101 only)'. Report: Documents\NinjaTrader 8\AnkhReflect-selftest-<date>.txt"
