@@ -30,6 +30,8 @@ copied (non-negotiable 6).
   - wrong token, compared in constant time: close 4401;
   - no secret saved: close 4403;
   - a second add-on while one is connected: close 4409.
+  - the SAME add-on process reconnecting (same `instanceId` in hello): the old socket is replaced at once and closed with 4410
+    (retryable; its pending mutations become unconfirmed). After its own drop the add-on retries a 4409 10 × 2 s before stopping.
 
 ## Protocol (JSON text frames)
 

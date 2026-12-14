@@ -32,6 +32,7 @@ class Hub:
         self._clients: dict[WebSocket, _Client] = {}
         self._queue_max = queue_max
         self._send_timeout_s = send_timeout_s
+        self._closing: set[asyncio.Task[None]] = set()
 
     async def add(self, ws: WebSocket) -> None:
         c = _Client(ws, self._queue_max)
@@ -58,7 +59,9 @@ class Hub:
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(c.ws.close(code=1013), self._send_timeout_s)
 
-        asyncio.get_running_loop().create_task(_close())
+        t = asyncio.get_running_loop().create_task(_close())
+        self._closing.add(t)  # keep a reference until it finishes
+        t.add_done_callback(self._closing.discard)
 
     async def _writer(self, c: _Client) -> None:
         while True:

@@ -14,6 +14,7 @@ Safety rules enforced here:
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -31,6 +32,8 @@ from app.management.dynamic_trail import TrailParams, dynamic_stop
 from app.management.exits import adverse_half_due, early_exit_allowed, exit_allowed_now
 from app.management.profit_lock import PROFIT_LOCK_REASON, lock_stop
 from app.management.trade_manage import ManageCfg, managed_stop
+
+ORDER_STATUS_READ_S = 2.0  # D244 read after an unconfirmed bracket: short, so it never delays the orphan mark
 
 _log = structlog.get_logger()
 
@@ -309,7 +312,7 @@ class OrderManager:
         if read is None:
             return "order status: not available on this bridge"
         try:
-            st = await read(account, client_id)
+            st = await asyncio.wait_for(read(account, client_id), ORDER_STATUS_READ_S)
         except Exception as ex:  # a read failing must never change what happens next (§1.8: logged + in the text)
             _log.error("order_status.failed", account=account, client_id=client_id, error=str(ex)[:200])
             return f"order status: could not read ({type(ex).__name__})"

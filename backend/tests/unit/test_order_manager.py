@@ -978,3 +978,25 @@ async def test_order_status_failure_or_absence_changes_nothing(env):
     with pytest.raises(UnconfirmedError) as e3:
         await om.open_trade("A", "MNQ", plan, 1, False, T, TV, AT, WIN)
     assert "NOT found" in str(e3.value)
+
+
+async def test_slow_order_status_read_gives_up_quickly(env, monkeypatch):
+    import asyncio
+
+    from app.execution import order_manager as omod
+    from app.execution.adapters.crosstrade import UnconfirmedError
+
+    sim, om, _ = env
+    plan = build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20)
+
+    async def unconfirmed(acct, req):
+        raise UnconfirmedError("lost")
+
+    async def slow(acct, cid):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(omod, "ORDER_STATUS_READ_S", 0.01)
+    sim.place_bracket, sim.order_status = unconfirmed, slow
+    with pytest.raises(UnconfirmedError) as e:
+        await asyncio.wait_for(om.open_trade("A", "MNQ", plan, 1, False, T, TV, AT, WIN), 1)
+    assert "could not read (TimeoutError)" in str(e.value)

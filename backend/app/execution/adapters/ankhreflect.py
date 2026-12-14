@@ -9,7 +9,8 @@ carries out commands on the Tradovate account NinjaTrader is logged into. This m
   * a mutation that times out, loses the socket before its reply, or comes back `unknown` → UnconfirmedError
     (never resent blind; the caller pauses and reconciles);
   * a stop move counts only after a snapshot shows the new stop on that order;
-  * fills deduped by executionId; the first history batch after start is history, not new events.
+  * fills deduped by executionId; the first history batch after start (chunks merged until `last`) is history,
+    not new events.
 Clean-room: built from the app's adapter contract + NinjaTrader's public docs; no CrossTrade code (non-negotiable 6).
 """
 
@@ -46,6 +47,11 @@ MIN_SECRET_LEN = 32
 MAX_FRAME_BYTES = 1_000_000
 REPLACED_CLOSE_CODE = 4410  # old socket replaced by a newer one from the same add-on process (retryable)
 MAX_HISTORY_FILLS = 100_000  # chunked history accumulates at most this many fills
+
+
+class HistoryTooLarge(BrokerError):
+    """The add-on sent more history than MAX_HISTORY_FILLS: the caller closes (1009) and notifies."""
+
 OPS = frozenset(
     {"snapshot", "place_bracket", "modify_stop", "cancel_all", "cancel_order", "flatten", "status", "order_status"}
 )
@@ -93,6 +99,7 @@ class AnkhLink:
         self._close: Callable[[int], Awaitable[None]] | None = None
         self._closing: set[asyncio.Task[None]] = set()
         self._hist: list[dict[str, Any]] = []  # chunked history being accumulated until `last`
+        self._hist_drop = False  # set after an overflow: drop chunks up to `last` (never deliver part of the history)
 
     @property
     def connected(self) -> bool:
@@ -132,6 +139,7 @@ class AnkhLink:
         self._session += 1
         self._send, self._close, self.instance_id = send, close, iid
         self._hist = []
+        self._hist_drop = False
         self.connected_at = self.last_frame_at = now
         self.version, self.accounts = version[:40], [str(a)[:64] for a in accounts][:50]
         return self._session
@@ -205,6 +213,8 @@ class AnkhLink:
                     send(json.dumps({"type": "cmd", "id": cid, "op": op, "args": args})), self.call_timeout_s
                 )
             except Exception as e:  # socket broke while sending: a mutation may or may not have left
+                if self._send is send and self._close is not None:  # a cut-off frame may corrupt the stream: drop it
+                    self._spawn_close(self._close, 1011)
                 if mutation:
                     raise UnconfirmedError(f"ankhreflect: send failed on {op}; outcome unknown") from e
                 raise BrokerError(f"ankhreflect: send failed on {op}") from e
@@ -252,11 +262,15 @@ class AnkhLink:
             batch = [f for f in fills if isinstance(f, dict)] if isinstance(fills, list) else []
             if "part" in msg or "last" in msg:  # chunked: accumulate until last (older add-ons send one frame)
                 if msg.get("part") == 0:
-                    self._hist = []
+                    self._hist, self._hist_drop = [], False
+                if self._hist_drop:  # overflowed: never deliver part of the history as if it were all of it
+                    if msg.get("last") is True:
+                        self._hist_drop = False
+                    return
                 self._hist.extend(batch)
                 if len(self._hist) > MAX_HISTORY_FILLS:
-                    self._hist = []
-                    raise BrokerError("ankhreflect: history too large")
+                    self._hist, self._hist_drop = [], True
+                    raise HistoryTooLarge("ankhreflect: history too large")
                 if msg.get("last") is not True:
                     return
                 batch, self._hist = self._hist, []
@@ -592,6 +606,7 @@ async def sweep_leftover_protective(
         confirmed = [i for i in ids if i in second.get(acct, [])]
         ok: list[str] = []
         failed: list[str] = []
+        failed_ids: list[str] = []
         for oid in confirmed:
             try:
                 await link.call("cancel_order", {"account": acct, "orderId": oid}, mutation=True)
@@ -599,6 +614,15 @@ async def sweep_leftover_protective(
             except Exception as e:
                 log.error("ankh.leftover_cancel_failed", account=acct, order=oid, error=str(e)[:200])
                 failed.append(f"{oid} ({str(e)[:120]})")
+                failed_ids.append(oid)
+        if failed:  # a second sweep or a flatten may have cancelled it first: re-read before calling it NOT cancelled
+            try:
+                still = _leftovers(await _accounts(link)).get(acct, [])
+                gone = [f for f, oid in zip(failed, failed_ids, strict=True) if oid not in still]
+                ok += [oid for oid in failed_ids if oid not in still]
+                failed = [f for f in failed if f not in gone]
+            except Exception as e:
+                log.error("ankh.leftover_recheck_failed", error=str(e)[:200])
         if ok:
             done[acct] = ok
         if ok or failed:

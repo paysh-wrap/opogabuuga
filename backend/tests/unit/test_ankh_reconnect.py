@@ -145,3 +145,73 @@ def test_oversized_frame_closes_with_1009_and_notifies(monkeypatch: pytest.Monke
     asyncio.run(asyncio.wait_for(main.ankh_session(app, ws), 3))  # type: ignore[arg-type]
     assert ws.closed == 1009
     assert ("error", "AnkhReflect frame too large") in notes and not link.connected
+
+
+def test_history_overflow_drops_rest_until_last_and_session_closes_1009(monkeypatch: pytest.MonkeyPatch):
+    from app import main
+    from app.execution.adapters import ankhreflect as ar
+
+    monkeypatch.setattr(ar, "MAX_HISTORY_FILLS", 2)
+    link = AnkhLink()
+    link.attach(_noop, "1", [])
+    f = [{"executionId": str(i)} for i in range(3)]
+    with pytest.raises(ar.HistoryTooLarge):
+        link.on_frame(json.dumps({"type": "history", "part": 0, "fills": f}))
+    link.on_frame(json.dumps({"type": "history", "part": 1, "fills": f[:1]}))
+    link.on_frame(json.dumps({"type": "history", "part": 2, "last": True, "fills": f[:1]}))
+    assert link.fills.empty()  # partial history is never delivered as if complete
+    link.on_frame(json.dumps({"type": "history", "part": 0, "last": True, "fills": f[:1]}))
+    assert link.fills.get_nowait()["fills"] == f[:1]  # the next full history works again
+
+    secret = "s" * 40
+    monkeypatch.setattr(main, "_ankh_secret", lambda app: secret)
+    notes: list[tuple[str, str]] = []
+    link2 = AnkhLink()
+    app = SimpleNamespace(
+        state=SimpleNamespace(
+            ankh_link=link2, controller=SimpleNamespace(notify=lambda lvl, title, *a: notes.append((lvl, title)))
+        )
+    )
+    hello = json.dumps({"type": "hello", "token": secret, "version": "1", "accounts": [], "instanceId": "i1"})
+    ws = _FakeWS([hello, json.dumps({"type": "history", "part": 0, "fills": f})])
+    asyncio.run(asyncio.wait_for(main.ankh_session(app, ws), 3))  # type: ignore[arg-type]
+    assert ws.closed == 1009 and ("error", "AnkhReflect history too large") in notes
+    main._big_frame_notice(app, "AnkhReflect history too large")  # type: ignore[arg-type]
+    assert notes.count(("error", "AnkhReflect history too large")) == 1  # once per 10 min, not per reconnect
+
+
+def test_failed_send_closes_socket_so_a_cut_frame_never_lingers():
+    async def run() -> None:
+        async def boom(_t: str) -> None:
+            raise OSError("broken")
+
+        closed: list[int] = []
+        link = AnkhLink()
+        link.attach(boom, "1", [], close=_closer(closed))
+        with pytest.raises(UnconfirmedError):
+            await link.call("flatten", {"account": "A"}, mutation=True)
+        await asyncio.sleep(0.01)
+        assert closed == [1011]
+
+    asyncio.run(run())
+
+
+def test_only_one_leftover_sweep_runs_at_a_time(monkeypatch: pytest.MonkeyPatch):
+    from app import main
+    from app.execution.adapters import ankhreflect as ar
+
+    calls: list[int] = []
+
+    async def slow(*_a: Any) -> dict[str, list[str]]:
+        calls.append(1)
+        await asyncio.sleep(0.05)
+        return {}
+
+    monkeypatch.setattr(ar, "sweep_leftover_protective", slow)
+    app = SimpleNamespace(state=SimpleNamespace(ankh_link=AnkhLink(), controller=SimpleNamespace(notify=print)))
+
+    async def run() -> None:
+        await asyncio.gather(main._leftover_sweep(app), main._leftover_sweep(app))  # type: ignore[arg-type]
+
+    asyncio.run(run())
+    assert calls == [1]

@@ -1555,3 +1555,26 @@ threshold/window/tz in Settings). The desktop launcher restarts the server after
 after > 5 crashes in 600 s); each restart is a fresh create_app, so the app comes back PAPER, paused and disarmed (never auto-resumes)
 and sends "Paytience restarted after a crash". A hard process kill is not restarted (would need an OS service). NinjaTrader is not
 restarted; only the outage alert covers it.
+
+## D244 (review items: duplicate check, order status, leftover stops; 2026-12-14)
+- Duplicate refusal survives a restart: the add-on refuses `place_bracket` when `AR-<clOrdId>-E` is in the account's orders or today's
+  executions.
+- `order_status` is READ-ONLY (no mutex), used only AFTER the emergency flatten of an unconfirmed bracket, for the log and the notice
+  text. It never skips the flatten, resumes a pause or resends; it gives up after 2 s so the orphan mark is never delayed.
+- Leftover sweep: NinjaTrader simulates OCO on the PC, so a stop can outlive its filled target at the broker. On every connect and every
+  watchdog pass (last, after the lost-signal check; one sweep at a time), `AR-…-S/-T` orders on an instrument the account is FLAT in,
+  seen in two snapshots 2 s apart, are cancelled. `cancel_order` allows this one case; the add-on re-checks flat itself and refuses
+  otherwise. Sim and live alike. Every outcome is an error notice; a failed cancel is re-read before it is called "NOT cancelled";
+  a sweep failure blocks nothing. Sim test steps: docs/ANKHREFLECT_OCO_TEST.md.
+
+## D245 (more connection speed-ups, 2026-12-14)
+- Instant reconnect: hello carries `instanceId`; the same add-on process replaces its old socket at once (old one closed 4410,
+  retryable). A different add-on still gets 4409; right after its own drop the add-on retries that 10 × 2 s (covers the 15 s stale).
+- Add-on: Nagle off; one outbound FIFO writer (fills never dropped, overflow aborts the socket; P&L coalesced); history sorted, kept
+  ≤ 24 h / ≤ 2000 fills, sent in chunks of ≤ 200 (`part`/`last`). The app merges chunks; an overflow closes 1009 and never delivers
+  partial history. Oversized frames close 1009 (notice at most every 10 min).
+- App: a command send is bounded by the call timeout; a failed or cut-off send closes the socket (1011). UI hub: per-client queue +
+  writer, 1 s send limit, slow or dead tabs are dropped instead of slowing the others.
+- README: use `ws://127.0.0.1:<port>/api/ankh/ws` when the app and NinjaTrader are on the same PC.
+- Skipped: moving more DB writes off the main loop. There is one shared engine, `_mark_processed` already runs in the threadpool, and the
+  rest (`_commit`, on_bar) are not safe to move without a wider change.

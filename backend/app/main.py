@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -427,9 +428,6 @@ async def watchdog_once(app: FastAPI) -> None:
                 gap.check(st.clock.now(), st.ankh_link.connected)
         except Exception as e:
             log.error("watchdog.ankh_gap_error", error=type(e).__name__)
-    link = getattr(st, "ankh_link", None)
-    if link is not None and link.connected:  # D244: same leftover check on every watchdog pass (two reads, 2 s apart)
-        await _leftover_sweep(app)
     from app.signals import recovery
 
     try:  # lost signals: replay unprocessed heartbeats, flag a missed NOISE check minute (never silent)
@@ -438,6 +436,9 @@ async def watchdog_once(app: FastAPI) -> None:
     except Exception as e:
         log.error("watchdog.replay_error", error=type(e).__name__)
         st.controller.notify("error", "Lost-signal check failed", type(e).__name__)
+    link = getattr(st, "ankh_link", None)
+    if link is not None and link.connected:  # D244: same leftover check on every pass, last so it delays nothing
+        await _leftover_sweep(app)
 
 
 def _cred_fields(app: FastAPI, provider: str) -> dict[str, Any] | None:
@@ -499,7 +500,7 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
     import hmac
     import json
 
-    from app.execution.adapters.ankhreflect import MAX_FRAME_BYTES
+    from app.execution.adapters.ankhreflect import MAX_FRAME_BYTES, HistoryTooLarge
     from app.execution.adapters.base import BrokerError
 
     link = app.state.ankh_link
@@ -546,13 +547,16 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
             text = await ws.receive_text()
             if len(text) > MAX_FRAME_BYTES:  # never skipped silently: close so the add-on reconnects (+ history)
                 log.error("ankh.frame_too_large", size=len(text))
-                app.state.controller.notify(
-                    "error", "AnkhReflect frame too large", "Closed the connection; the add-on reconnects.", "broker"
-                )
+                _big_frame_notice(app, "AnkhReflect frame too large")
                 await _close(ws, 1009)
                 break
             try:
                 link.on_frame(text, session)
+            except HistoryTooLarge:
+                log.error("ankh.history_too_large")
+                _big_frame_notice(app, "AnkhReflect history too large")
+                await _close(ws, 1009)
+                break
             except BrokerError as e:
                 log.error("ankh.bad_frame", error=str(e)[:200])
     except WebSocketDisconnect:
@@ -576,14 +580,29 @@ async def _leftover_sweep(app: FastAPI) -> None:
     """D244: cancel AR- stop/target orders left working on a flat account (never raises; logged + notified)."""
     from app.execution.adapters.ankhreflect import sweep_leftover_protective
 
+    lock = getattr(app.state, "ankh_sweep_lock", None)
+    if lock is None:
+        lock = app.state.ankh_sweep_lock = asyncio.Lock()
+    if lock.locked():  # one sweep at a time: two would race on the same cancels and report false failures
+        return
     try:
-        await sweep_leftover_protective(
-            app.state.ankh_link,
-            lambda lv, t, b, k: app.state.controller.notify(lv, t, b, k),
-            getattr(app.state, "ankh_leftover_confirm_s", 2.0),
-        )
+        async with lock:
+            await sweep_leftover_protective(
+                app.state.ankh_link,
+                lambda lv, t, b, k: app.state.controller.notify(lv, t, b, k),
+                getattr(app.state, "ankh_leftover_confirm_s", 2.0),
+            )
     except Exception as e:  # pragma: no cover - the sweep itself never raises
         log.error("ankh.leftover_sweep_error", error=type(e).__name__)
+
+
+def _big_frame_notice(app: FastAPI, title: str) -> None:
+    """Notify once per 10 min: a frame that is always too big would otherwise notify on every reconnect."""
+    now = time.monotonic()
+    last = getattr(app.state, "ankh_big_frame_at", None)
+    if last is None or now - last >= 600:
+        app.state.ankh_big_frame_at = now
+        app.state.controller.notify("error", title, "Closed the connection; the add-on reconnects.", "broker")
 
 
 async def _close(ws: WebSocket, code: int) -> None:

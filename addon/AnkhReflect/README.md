@@ -57,7 +57,7 @@ Owner decision D236 (2026-12-14): the AnkhReflect-only "stay PAPER until the add
 - **Allowed accounts** (`allowedAccounts` in `settings.json`, comma separated in the window): a `place_bracket` for an account that is not on a NON-EMPTY list is refused (`ok:false, unknown:false`, nothing sent to NinjaTrader; Paytience treats it as an order failure). **Empty = all accounts = the old behaviour.**
 - **Max orders per account per day** (`maxOrdersPerAccountPerDay`): the (N+1)th `place_bracket` for one account on the same PC-local day is refused the same way. **0 = no cap = the old behaviour.** Only orders that passed validation are counted; the count resets at local midnight and on restart.
 - These two limits apply to new entries only. `flatten`, `cancel_all`, `cancel_order` and `modify_stop` are never blocked by them. The per-order quantity limit (100) is unchanged.
-- The status line shows why it is not connected. Close codes **4401** (wrong secret), **4403** (Paytience has no secret saved) and **4409** (another add-on already connected) stop reconnecting on purpose. Everything else reconnects with backoff (1 s up to 30 s).
+- The status line shows why it is not connected. Close codes **4401** (wrong secret), **4403** (Paytience has no secret saved) and **4409** (another add-on already connected) stop reconnecting on purpose; right after its own drop, a 4409 is retried 10 times 2 s apart first (Paytience may still hold the dead socket). **4410** means Paytience swapped in a newer connection from this same add-on: it reconnects. Everything else reconnects with backoff (1 s up to 30 s).
 - Log: NinjaTrader Output tab 1 and `Documents\NinjaTrader 8\AnkhReflect\ankhreflect.log`.
 
 ## Test on NinjaTrader Sim accounts first

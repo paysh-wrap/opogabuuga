@@ -529,3 +529,19 @@ def test_sweep_needs_two_reads_and_failures_are_notified_not_raised():
     notes2: list[Any] = []
     assert asyncio.run(sweep_leftover_protective(link2, lambda *n: notes2.append(n), 0)) == {}
     assert notes2[0][0] == "error"
+
+
+def test_sweep_counts_a_failed_cancel_as_done_when_the_order_is_already_gone():
+    from app.execution.adapters.ankhreflect import sweep_leftover_protective
+
+    snaps = iter([[_acct("A1", 0, ["AR-x-S"])], [_acct("A1", 0, ["AR-x-S"])], [_acct("A1", 0, [])]])
+
+    def handler(op, a):
+        if op == "snapshot":
+            return _ok({"accounts": next(snaps)})
+        return {"ok": False, "error": "order AR-x-S not found or not working", "unknown": False}
+
+    link, _, _ = _setup(handler)
+    notes: list[Any] = []
+    assert asyncio.run(sweep_leftover_protective(link, lambda *n: notes.append(n), 0)) == {"A1": ["AR-x-S"]}
+    assert "NOT cancelled" not in notes[0][2] and "Cancelled: AR-x-S" in notes[0][2]

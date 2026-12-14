@@ -585,9 +585,9 @@ namespace NinjaTrader.NinjaScript.AddOns
                 && (o.Name.EndsWith("-S", StringComparison.Ordinal) || o.Name.EndsWith("-T", StringComparison.Ordinal))
                 && NetPos(a, o.Instrument) == 0;
             if (IsProtective(a, o) && !leftover) throw new BrokerException("refusing to cancel protective order " + orderId + " (only an unfilled entry, or a leftover on a flat account)", false);
-            CloseBracketOf(o);
             try { a.Cancel(new[] { o }); }
             catch (Exception ex) { throw new BrokerException("cancel failed (" + ex.Message + "); outcome unknown", true); }
+            CloseBracketOf(o); // only once the cancel went out: a failed cancel leaves the bracket able to protect a late fill
             await Task.Yield();
         }
 
