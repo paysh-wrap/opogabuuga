@@ -84,5 +84,19 @@ namespace AnkhReflect.Core
             foreach (FillEvent f in fills) l.Add(Fill(f, false));
             return Json.Write(new Dictionary<string, object> { { "type", "history" }, { "fills", l } });
         }
+    
+        /// <summary>Health check: the app sends {"type":"ping","t":&lt;ms&gt;}; answer {"type":"pong","t":&lt;same&gt;}.
+        /// Returns null for anything that is not a ping with an integer t (nothing to answer).</summary>
+        public static string Pong(string frame)
+        {
+            Dictionary<string, object> msg;
+            try { msg = Json.Obj(Json.Parse(frame)); }
+            catch (JsonException) { return null; }
+            object t;
+            try { if (Json.Str(msg, "type", false) != "ping") return null; }
+            catch (JsonException) { return null; }
+            if (!msg.TryGetValue("t", out t) || !(t is long)) return null;
+            return Json.Write(new Dictionary<string, object> { { "type", "pong" }, { "t", (long)t } });
+        }
     }
 }

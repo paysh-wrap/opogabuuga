@@ -141,6 +141,7 @@ def ankh_status(st: Any, db: Session) -> dict[str, Any] | None:
         "accounts": list(link.accounts),
         "last_frame_at": link.last_frame_at.isoformat() if link.last_frame_at else None,
         "disconnects": link.disconnects,
+        "addon_rtt_ms": link.addon_rtt_ms,
     }
 
 

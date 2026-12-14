@@ -399,3 +399,58 @@ def test_entry_fill_pushed_before_the_bracket_reply_is_booked_as_entry():
     ack = asyncio.run(go())
     assert ack.bracket_id == "AR-cid-1-E"
     assert len(got) == 1 and (got[0].bracket_id, got[0].role) == ("AR-cid-1-E", "ENTRY")
+
+
+# --- app -> add-on health check (ping/pong, addon_rtt_ms) ---
+
+
+def test_default_stale_is_15s() -> None:
+    assert AnkhLink().stale_s == 15.0
+
+
+def test_ping_sends_frame_and_pong_records_rtt() -> None:
+    from app.monitor import latency
+
+    async def go() -> None:
+        link = AnkhLink()
+        sent: list[str] = []
+
+        async def send(t: str) -> None:
+            sent.append(t)
+
+        s = link.attach(send, "1", [])
+        assert await link.ping() is True
+        msg = json.loads(sent[-1])
+        assert msg["type"] == "ping" and isinstance(msg["t"], int)
+        link.on_frame(json.dumps({"type": "pong", "t": msg["t"] - 1}), s)  # wrong t: ignored
+        assert link.addon_rtt_ms is None
+        link.on_frame(json.dumps({"type": "pong", "t": msg["t"]}), s)
+        assert link.addon_rtt_ms is not None and link.addon_rtt_ms >= 0
+        assert "addon_rtt_ms" in latency.BOARD.snapshot()
+        link.on_frame(json.dumps({"type": "pong", "t": "x"}), s)  # garbage pong never raises
+
+    asyncio.run(go())
+
+
+def test_ping_loop_cadence_and_stops_on_detach() -> None:
+    async def go() -> None:
+        link = AnkhLink()
+        sent: list[str] = []
+
+        async def send(t: str) -> None:
+            sent.append(t)
+
+        s = link.attach(send, "1", [])
+        task = asyncio.create_task(link.ping_loop(s, every_s=0.01))
+        await asyncio.sleep(0.055)
+        n = len(sent)
+        assert 3 <= n <= 7
+        link.detach(s)
+        await asyncio.sleep(0.03)
+        assert task.done() and len(sent) == n
+
+    asyncio.run(go())
+
+
+def test_ping_without_link_is_false() -> None:
+    assert asyncio.run(AnkhLink().ping()) is False
