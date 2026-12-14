@@ -1,6 +1,6 @@
 # AnkhReflect NinjaTrader 8 add-on (D194, phase A3)
 
-Connects OUT from NinjaTrader 8 to Paytience (`wss://<your-domain>/api/ankh/ws`) and carries out Paytience's commands on the
+Connects OUT from NinjaTrader 8 to Paytience (`ws://127.0.0.1:<port>/api/ankh/ws` when Paytience runs on the same PC, else `wss://<your-domain>/api/ankh/ws`) and carries out Paytience's commands on the
 Tradovate account NinjaTrader is logged into. No port is opened on your PC. Protocol: `docs/ANKHREFLECT_SPEC.md` (binding).
 Clean-room: NinjaTrader's public NinjaScript docs + our spec only. No CrossTrade code.
 
@@ -49,7 +49,8 @@ If the NinjaTrader Connections > Configure button never shows up on a new instal
 Owner decision D236 (2026-12-14): the AnkhReflect-only "stay PAPER until the add-on passes the Sim tests" wait is removed. The general Live-Readiness Checklist, the Settings live toggle and the typed "I ACCEPT LIVE RISK" are unchanged.
 
 ## Settings
-- **Server URL**: `wss://<your-domain>/api/ankh/ws` (`ws://` is accepted only for localhost).
+- **Server URL**: same PC as NinjaTrader (preferred): `ws://127.0.0.1:<port>/api/ankh/ws` (no tunnel, lowest latency).
+  Different PC: `wss://<your-domain>/api/ankh/ws`. (`ws://` is accepted only for localhost.)
 - **Pairing secret**: at least 32 random characters, the same one you saved on the Paytience **Connections -> AnkhReflect** card.
   Stored encrypted with Windows DPAPI (current Windows user) in `Documents\NinjaTrader 8\AnkhReflect\settings.json`; never plain text, never logged. The field is write-only: empty = keep the saved one.
 - **Enabled** toggle: connect while NinjaTrader runs. Off = no connection at all.
