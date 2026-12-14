@@ -21,22 +21,8 @@ class _Row:
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow)
 
 
-class TenantRow:
-    """Mixin for tenant-owned tables. Nullable in the model: legacy rows are backfilled to the owner tenant by the
-    migration, and call sites that don't yet pass a tenant must keep working (later tasks scope them)."""
-
-    tenant_id: Mapped[int | None] = mapped_column(ForeignKey("tenants.id"), index=True, nullable=True)
-
-
-class Tenant(_Row, Base):
-    __tablename__ = "tenants"
-    slug: Mapped[str] = mapped_column(String(64), unique=True)
-    name: Mapped[str] = mapped_column(String(128))
-    disabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-
-
 # ---------- auth ----------
-class User(_Row, TenantRow, Base):
+class User(_Row, Base):
     __tablename__ = "users"
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))  # Argon2 hash only
@@ -51,7 +37,7 @@ class AuthSession(_Row, Base):
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
-class License(_Row, TenantRow, Base):
+class License(_Row, Base):
     """Per-user license issued by the owner (design 2026-12-07, §8.2). The token itself is Ed25519-signed and
     lives only with the customer; this row is the server's record of it, so it can be revoked and (Plan 2) bound
     to one active session. tier: "master" | "lesser"."""
@@ -69,7 +55,7 @@ class License(_Row, TenantRow, Base):
 
 
 # ---------- accounts / profiles ----------
-class Account(_Row, TenantRow, Base):
+class Account(_Row, Base):
     __tablename__ = "accounts"
     broker_account_id: Mapped[str] = mapped_column(String(64), unique=True)
     label: Mapped[str] = mapped_column(String(64), default="")
@@ -108,7 +94,7 @@ class AccountStageHistory(_Row, Base):
     reason: Mapped[str] = mapped_column(Text, default="")
 
 
-class RuleProfile(_Row, TenantRow, Base):
+class RuleProfile(_Row, Base):
     __tablename__ = "rule_profiles"
     version: Mapped[int] = mapped_column(Integer, unique=True)
     body: Mapped[str] = mapped_column(Text)  # JSON object of firm-rule overrides (dotted key → value)
@@ -129,7 +115,7 @@ class RuleProfile(_Row, TenantRow, Base):
         return json.dumps(d, sort_keys=True)
 
 
-class RiskProfile(_Row, TenantRow, Base):
+class RiskProfile(_Row, Base):
     __tablename__ = "risk_profiles"
     __table_args__ = (UniqueConstraint("kind", "version"),)
     kind: Mapped[str] = mapped_column(String(12))  # standard | evaluation | fast_eval | lab (§17 approved tunables)
@@ -141,7 +127,7 @@ class RiskProfile(_Row, TenantRow, Base):
     active: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
-class StrategyConfig(_Row, TenantRow, Base):
+class StrategyConfig(_Row, Base):
     __tablename__ = "strategy_configs"
     version: Mapped[int] = mapped_column(Integer, unique=True)
     role: Mapped[str] = mapped_column(String(12))  # champion | challenger | retired
@@ -150,7 +136,7 @@ class StrategyConfig(_Row, TenantRow, Base):
 
 
 # ---------- signals / trading ----------
-class Signal(_Row, TenantRow, Base):
+class Signal(_Row, Base):
     __tablename__ = "signals"
     __table_args__ = (
         UniqueConstraint("model_key", name="uq_signals_model_key"),
@@ -215,7 +201,7 @@ class Fill(_Row, Base):
     filled_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
-class Trade(_Row, TenantRow, Base):
+class Trade(_Row, Base):
     __tablename__ = "trades"
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
     signal_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id"), nullable=True)
@@ -268,7 +254,7 @@ class Cooldown(_Row, Base):
     until_session: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
-class BiasDecision(_Row, TenantRow, Base):
+class BiasDecision(_Row, Base):
     __tablename__ = "bias_decisions"
     session_date: Mapped[date] = mapped_column(Date)
     proxy: Mapped[str] = mapped_column(String(8))
@@ -279,14 +265,14 @@ class BiasDecision(_Row, TenantRow, Base):
     cost_usd: Mapped[Decimal | None] = mapped_column(DecimalType, nullable=True)
 
 
-class Attestation(_Row, TenantRow, Base):
+class Attestation(_Row, Base):
     __tablename__ = "attestations"
     session_date: Mapped[date] = mapped_column(Date)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     text: Mapped[str] = mapped_column(Text)
 
 
-class Payout(_Row, TenantRow, Base):
+class Payout(_Row, Base):
     __tablename__ = "payouts"
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
     week: Mapped[str] = mapped_column(String(10))  # ISO week, e.g. 2026-W45
@@ -328,7 +314,7 @@ class Event(_Row, Base):
     processed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
 
 
-class BacktestRun(_Row, TenantRow, Base):
+class BacktestRun(_Row, Base):
     __tablename__ = "backtest_runs"
     kind: Mapped[str] = mapped_column(String(12))  # NIGHTLY|ON_DEMAND|WHAT_IF|SHADOW|PARITY
     status: Mapped[str] = mapped_column(String(12), default="queued")
@@ -352,7 +338,7 @@ class OptimizerRun(_Row, Base):
     result: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
-class Proposal(_Row, TenantRow, Base):
+class Proposal(_Row, Base):
     __tablename__ = "proposals"
     challenger_version: Mapped[int] = mapped_column(Integer)
     diff: Mapped[dict[str, Any]] = mapped_column(JSON)
@@ -362,7 +348,7 @@ class Proposal(_Row, TenantRow, Base):
 
 
 # ---------- connections (D3) ----------
-class ApiCredential(_Row, TenantRow, Base):
+class ApiCredential(_Row, Base):
     """Encrypted, write-only provider credentials. Plaintext never leaves the backend."""
 
     __tablename__ = "api_credentials"
@@ -410,7 +396,7 @@ class AuditLog(Base):
     hash: Mapped[str] = mapped_column(String(64), unique=True)
 
 
-class Notification(_Row, TenantRow, Base):
+class Notification(_Row, Base):
     __tablename__ = "notifications"
     level: Mapped[str] = mapped_column(String(8))  # info | warn | error
     title: Mapped[str] = mapped_column(String(160))
