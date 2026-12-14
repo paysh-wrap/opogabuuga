@@ -16,9 +16,11 @@ Clean-room: built from the app's adapter contract + NinjaTrader's public docs; n
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
 import json
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -41,6 +43,9 @@ from app.execution.adapters.crosstrade import UnconfirmedError
 MIN_SECRET_LEN = 32
 MAX_FRAME_BYTES = 1_000_000
 OPS = frozenset({"snapshot", "place_bracket", "modify_stop", "cancel_all", "cancel_order", "flatten", "status"})
+
+# per-task snapshot memo (see AnkhReflectAdapter.shared_snapshot); None = no memo, always read fresh
+_SNAP_MEMO: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("ankh_snap_memo", default=None)
 
 
 def _d(x: Any) -> Decimal:
@@ -187,7 +192,9 @@ class AnkhReflectAdapter:
         tv_symbols: dict[str, str],
         contract_for: Callable[[str], str] | None = None,
         verify_delay_s: float = 1.0,
+        verify_poll_s: float = 0.12,
     ) -> None:
+        self.verify_poll_s = verify_poll_s
         self.link, self.tv_symbols, self.contract_for, self.verify_delay_s = (
             link,
             tv_symbols,
@@ -205,7 +212,30 @@ class AnkhReflectAdapter:
                 return s[:n]
         return s
 
+    @contextlib.contextmanager
+    def shared_snapshot(self) -> Iterator[None]:
+        """Within this block (and this task's context) one snapshot serves every account read: open_positions
+        reads all accounts once per call instead of once per account. Nested blocks reuse the outer memo; the
+        memo ends with the block, so every new block (e.g. each hedge-lock pass) reads fresh."""
+        if _SNAP_MEMO.get() is not None:
+            yield
+            return
+        tok = _SNAP_MEMO.set({})
+        try:
+            yield
+        finally:
+            _SNAP_MEMO.reset(tok)
+
     async def _snapshot(self) -> list[dict[str, Any]]:
+        memo = _SNAP_MEMO.get()
+        if memo is not None and "accounts" in memo:
+            return memo["accounts"]
+        out = await self._read_snapshot()
+        if memo is not None:
+            memo["accounts"] = out
+        return out
+
+    async def _read_snapshot(self) -> list[dict[str, Any]]:
         data = await self.link.call("snapshot", {}, mutation=False)
         accts = data.get("accounts", [])
         if not isinstance(accts, list):
@@ -325,12 +355,19 @@ class AnkhReflectAdapter:
             await self.link.call("modify_stop", {"account": acct, "orderId": order_id, "stopPrice": str(price)}, True)
         except BrokerError:
             return False
-        await asyncio.sleep(self.verify_delay_s)  # a broker can reject shortly after accepting
-        try:
-            orders = await self.get_orders(acct)
-        except BrokerError:
-            return False
-        return any(o.order_id == order_id and o.price is not None and o.price == price for o in orders)
+        # poll the read-back (~every verify_poll_s) up to verify_delay_s; accept only when it shows the new stop
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.verify_delay_s
+        while True:
+            await asyncio.sleep(max(0.0, min(self.verify_poll_s, deadline - loop.time())))
+            try:
+                orders = await self.get_orders(acct)
+            except BrokerError:
+                return False
+            if any(o.order_id == order_id and o.price is not None and o.price == price for o in orders):
+                return True
+            if loop.time() >= deadline:
+                return False
 
     async def cancel_all(self, acct: str) -> None:
         await self.link.call("cancel_all", {"account": acct}, mutation=True)

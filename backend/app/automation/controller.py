@@ -388,11 +388,12 @@ class Controller:
 
     async def open_positions(self, s: Session) -> list[OpenPosition]:
         out = []
-        for a in s.execute(select(Account)).scalars():
-            if a.broker_account_id not in self.adapter.accounts:
-                continue
-            for p in await self.adapter.get_positions(a.broker_account_id):
-                out.append(OpenPosition(a.broker_account_id, p.symbol, "?", "LONG" if p.qty > 0 else "SHORT"))
+        with self.adapter.shared_snapshot():  # one snapshot per call serves every account (fresh each call)
+            for a in s.execute(select(Account)).scalars():
+                if a.broker_account_id not in self.adapter.accounts:
+                    continue
+                for p in await self.adapter.get_positions(a.broker_account_id):
+                    out.append(OpenPosition(a.broker_account_id, p.symbol, "?", "LONG" if p.qty > 0 else "SHORT"))
         return out
 
     def inflight_positions(self, s: Session) -> list[OpenPosition]:

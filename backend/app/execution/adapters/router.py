@@ -8,6 +8,7 @@ Live fills/P&L arrive from background pollers and are queued; the controller dra
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
@@ -45,6 +46,7 @@ class RoutingAdapter:
         self.live_ok: Callable[[], bool] = lambda: False
         self.live_accounts: set[str] = set()
         self._live_fills: list[Fill] = []
+        self.fill_event = asyncio.Event()  # set when a live fill arrives; main.fills_loop wakes on it
         self._live_pnl: dict[str, PnlUpdate] = {}
         # Code review 2026-12-08 #2: when the last live P&L arrived (server monotonic clock, not the PC's timestamp).
         # The add-on pushes every 5 s; older than pnl_max_age_s = no live P&L → the controller's NO_LIVE_PNL pause.
@@ -88,6 +90,7 @@ class RoutingAdapter:
                 async for f in self.live.stream_fills():
                     if f.account_id in self.live_accounts:
                         self._live_fills.append(f)
+                        self.fill_event.set()
             except BrokerError as e:
                 self.last_error = f"fills: {e}"
             except Exception as e:  # code review 2026-12-08 #12: never let the fill pump die silently
@@ -112,6 +115,23 @@ class RoutingAdapter:
 
     def push_live_fill(self, f: Fill) -> None:  # also used by tests
         self._live_fills.append(f)
+        self.fill_event.set()
+
+    async def wait_fill(self, timeout_s: float) -> bool:
+        """Wait until a live fill arrives or timeout_s passes (backstop poll). Returns True if woken by a fill."""
+        try:
+            await asyncio.wait_for(self.fill_event.wait(), timeout_s)
+            woke = True
+        except TimeoutError:
+            woke = False
+        self.fill_event.clear()
+        return woke
+
+    def shared_snapshot(self) -> contextlib.AbstractContextManager[None]:
+        """One broker snapshot serves every account read inside the block (live adapter permitting)."""
+        if self.live is not None and hasattr(self.live, "shared_snapshot"):
+            return self.live.shared_snapshot()  # type: ignore[no-any-return]
+        return contextlib.nullcontext()
 
     def push_live_pnl(self, u: PnlUpdate) -> None:
         self._live_pnl[u.account_id] = u

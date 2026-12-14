@@ -598,7 +598,7 @@ def _start_live(app: FastAPI) -> list[asyncio.Task[None]]:
             except Exception as e:
                 log.error("live.fills_error", error=type(e).__name__)
                 st.controller.notify("error", "Live fill processing failed", type(e).__name__)
-            await asyncio.sleep(2)
+            await st.controller.adapter.wait_fill(2)  # wakes at once on a pushed fill; 2 s stays as the backstop
 
     return [asyncio.create_task(gate_loop()), asyncio.create_task(fills_loop())]
 
