@@ -712,7 +712,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         if note:  # the desktop watchdog relaunched us after a crash; we start paused/disarmed like any fresh start
             log.error("paytience.restarted_after_crash", note=note)
             app.state.controller.notify(
-                "error", "Paytience restarted after a crash", f"{note}. Everything is paused; re-arm yourself.", "restart"
+                "error",
+                "Paytience restarted after a crash",
+                f"{note}. Everything is paused; re-arm yourself.",
+                "restart",
             )
         try:  # restart recovery: rebuild order management from the stored open trades + broker positions
             await app.state.controller.recover_open_trades()

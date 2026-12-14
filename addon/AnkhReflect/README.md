@@ -74,7 +74,7 @@ Owner decision D236 (2026-12-14): the AnkhReflect-only "stay PAPER until the add
 - Order ids are names `AR-<clOrdId>-E|S|T`. A repeated `clOrdId` is refused, so a replay cannot double a position.
 - A mutation is never retried by the add-on. A command whose reply was lost in a disconnect is not re-run; Paytience treats it as unconfirmed and reconciles.
 - `cancel_order` only cancels an unfilled entry; protective orders (our stop/target, any stop, anything reducing the position) are refused.
-- Health: the add-on answers Paytience's 5 s `ping` with `pong` (same `t`), aborts and reconnects after 15 s with no frame received (dead-socket watchdog), and spreads reconnect backoff by ±20 %. 4401/4403/4409 still stop it for good.
+- Health: the add-on answers Paytience's 5 s `ping` with `pong` (same `t`), aborts and reconnects after 15 s with no frame received once Paytience has pinged on that connection (dead-socket watchdog; off with an older app), and spreads reconnect backoff by ±20 %. 4401/4403/4409 still stop it for good.
 - Contract mapping: `MNQZ6` -> `MNQ 12-26` (month codes F G H J K M N Q U V X Z; one-digit year resolves to the nearest year from last year onward).
 
 ## Verify inside NinjaTrader (cannot be proven here)

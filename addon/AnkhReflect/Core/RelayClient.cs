@@ -44,6 +44,7 @@ namespace AnkhReflect.Core
         readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
         ClientWebSocket _ws;
         long _lastRxTicks;
+        volatile bool _appPings; // set once the app pings on this connection; an older app never pings, so the watchdog stays off
         static readonly Random _rng = new Random();
         static readonly object _rngLock = new object();
 
@@ -164,6 +165,7 @@ namespace AnkhReflect.Core
                 _broker.FillReceived += onFill; _broker.PnlUpdated += onPnl; subscribed = true;
                 await SendAsync(ws, Wire.History(_broker.SessionFills()), conn.Token).ConfigureAwait(false);
                 Interlocked.Exchange(ref _lastRxTicks, DateTime.UtcNow.Ticks);
+                _appPings = false;
                 Connects++;
                 Set(RelayState.Connected, "Connected to Paytience");
                 loops.Add(Task.Run(() => PingLoop(ws, conn.Token)));
@@ -205,6 +207,7 @@ namespace AnkhReflect.Core
                 string pong = Wire.Pong(text);
                 if (pong != null)
                 {
+                    _appPings = true;
                     try { await SendAsync(ws, pong, ct).ConfigureAwait(false); }
                     catch (Exception) { } // socket ending: the receive loop reports it
                     continue;
@@ -244,6 +247,7 @@ namespace AnkhReflect.Core
                 while (!ct.IsCancellationRequested)
                 {
                     await Task.Delay(tick, ct).ConfigureAwait(false);
+                    if (!_appPings) continue; // mixed versions: an app without pings must not cause a reconnect every 15 s
                     long last = Interlocked.Read(ref _lastRxTicks);
                     if (DateTime.UtcNow - new DateTime(last, DateTimeKind.Utc) > _o.DeadAfter)
                     {

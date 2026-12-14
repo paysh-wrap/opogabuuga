@@ -1,4 +1,5 @@
-from datetime import UTC, datetime, time as dtime, timedelta
+from datetime import UTC, datetime, timedelta
+from datetime import time as dtime
 
 from app.discord_alerts import AnkhGapMonitor, DiscordAlerter
 
@@ -53,7 +54,7 @@ def test_rate_limit_per_title():
 
 
 def test_send_failure_never_raises():
-    a, http, _ = make(fail=True)
+    a, _http, _ = make(fail=True)
     assert a.forward("error", "x") is True
 
 

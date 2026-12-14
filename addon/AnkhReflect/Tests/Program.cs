@@ -676,7 +676,8 @@ namespace AnkhReflect.Tests
                             catch { break; }
                             await Task.Delay(100);
                         }
-                    // n == 1: never sends anything (half-open link)
+                    // n == 1: one app ping (arms the watchdog), then silence (half-open link)
+                    if (n == 1) await ws.SendAsync(Encoding.UTF8.GetBytes("{\"type\":\"ping\",\"t\":1}"), WebSocketMessageType.Text, true, CancellationToken.None);
                 };
                 var op = Opt(srv); op.DeadAfter = TimeSpan.FromMilliseconds(500);
                 var rc = new RelayClient(op, fb, new CommandDispatcher(fb), null);
@@ -686,6 +687,20 @@ namespace AnkhReflect.Tests
                 Eq(rc.WatchdogAborts, 1);
                 await Task.Delay(1500);
                 Eq(rc.WatchdogAborts, 1, "a talking link is never aborted"); Eq(rc.Connects, 2);
+                cts.Cancel(); await run;
+            });
+            T("relay: watchdog stays off when the app never pings (older app)", async () =>
+            {
+                var fb = new FakeBroker();
+                using var srv = new LocalServer();
+                srv.OnConnect = (n, ws) => Task.CompletedTask; // never sends a frame
+                var op = Opt(srv); op.DeadAfter = TimeSpan.FromMilliseconds(300);
+                var rc = new RelayClient(op, fb, new CommandDispatcher(fb), null);
+                using var cts = new CancellationTokenSource();
+                var run = rc.RunAsync(cts.Token);
+                await Until(() => rc.State == RelayState.Connected, 5000);
+                await Task.Delay(1200);
+                Eq(rc.WatchdogAborts, 0, "no ping from the app: no watchdog abort"); Eq(rc.Connects, 1);
                 cts.Cancel(); await run;
             });
             T("relay: reconnect backoff has bounded jitter", () =>

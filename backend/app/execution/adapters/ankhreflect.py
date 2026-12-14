@@ -19,8 +19,8 @@ import asyncio
 import contextlib
 import contextvars
 import json
-import uuid
 import time
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -68,7 +68,8 @@ class AnkhLink:
     """The single add-on connection. `attach` refuses a second add-on while one is connected."""
 
     def __init__(self, call_timeout_s: float = 10.0, stale_s: float = 15.0) -> None:
-        # 15 s (was 30): the app pings every PING_EVERY_S and the add-on answers, so a live link is never silent that long
+        # 15 s (was 30): the app pings every PING_EVERY_S and the add-on answers,
+        # so a live link is never silent that long
         self.call_timeout_s, self.stale_s = call_timeout_s, stale_s
         self.addon_rtt_ms: float | None = None  # last app->add-on ping round trip (observation only)
         self.pings_sent = 0
@@ -86,16 +87,17 @@ class AnkhLink:
 
     @property
     def connected(self) -> bool:
-        """Attached AND heard from within `stale_s` (the app pings every 5 s and the add-on answers). A silent link (PC asleep,
-        half-open TCP) is not connected: calls fail closed at once instead of timing out as unknown outcomes."""
+        """Attached AND heard from within `stale_s` (the app pings every 5 s and the add-on answers).
+        A silent link (PC asleep, half-open TCP) is not connected: calls fail closed at once instead of timing
+        out as unknown outcomes."""
         if self._send is None or self.last_frame_at is None:
             return False
         return (datetime.now(UTC) - self.last_frame_at).total_seconds() < self.stale_s
 
     def attach(self, send: Callable[[str], Awaitable[None]], version: str, accounts: list[str]) -> int:
         """Returns a session number (0 = refused). A second add-on is refused while the current one is alive; a link
-        silent for `stale_s` (the app pings every 5 s and the add-on answers) is treated as a dead socket and replaced, so a reconnect
-        after a network drop is not locked out."""
+        silent for `stale_s` (the app pings every 5 s and the add-on answers) is treated as a dead socket and
+        replaced, so a reconnect after a network drop is not locked out."""
         now = datetime.now(UTC)
         if self._send is not None:
             silent = (now - self.last_frame_at).total_seconds() if self.last_frame_at else 0.0
@@ -270,7 +272,8 @@ class AnkhReflectAdapter:
     async def _snapshot(self) -> list[dict[str, Any]]:
         memo = _SNAP_MEMO.get()
         if memo is not None and "accounts" in memo:
-            return memo["accounts"]
+            cached: list[dict[str, Any]] = memo["accounts"]
+            return cached
         out = await self._read_snapshot()
         if memo is not None:
             memo["accounts"] = out

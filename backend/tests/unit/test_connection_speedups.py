@@ -41,8 +41,14 @@ class Addon:
                     "openPnl": "0",
                     "positions": [{"symbol": "MNQ", "netPos": n, "netPrice": "20000"}],
                     "workingOrders": [
-                        {"orderId": "S1", "symbol": "MNQ", "action": "Sell", "qty": 1, "orderType": "Stop",
-                         "stopPrice": self.stop}  # fmt: skip
+                        {
+                            "orderId": "S1",
+                            "symbol": "MNQ",
+                            "action": "Sell",
+                            "qty": 1,
+                            "orderType": "Stop",
+                            "stopPrice": self.stop,
+                        }
                     ],
                 }
                 for a, n in self.positions.items()
@@ -96,7 +102,7 @@ def test_hedge_lock_still_sees_a_position_that_appears_between_accounts():
 
     first, second = asyncio.run(go())
     assert first == []
-    assert [(p.account, p.side) for p in second] == [("SIM3", "SHORT")]
+    assert [(p.account, p.direction) for p in second] == [("SIM3", "SHORT")]
 
 
 def test_without_a_memo_block_every_read_is_fresh():

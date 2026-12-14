@@ -60,8 +60,8 @@ copied (non-negotiable 6).
 - Health check (app → add-on): every 5 s Paytience sends `{"type":"ping","t":<ms>}`; the add-on answers
   `{"type":"pong","t":<same>}` and Paytience records the round trip as `addon_rtt_ms` (latency board + Live panel).
   Paytience treats a link silent for 15 s as not connected; the add-on aborts and reconnects when it has received no
-  frame for 15 s. Reconnect backoff has ±20 % jitter. App and add-on must be updated together (an older app sends no
-  ping, so a new add-on would reconnect every 15 s).
+  frame for 15 s, but only after the app has pinged on that connection (an older app sends no ping, so the watchdog stays
+  off and mixed versions keep working). Reconnect backoff has ±20 % jitter.
 
 ## Add-on brackets (D196)
 - Default: the add-on refuses a bracket while the account has a position or any working order on that instrument.

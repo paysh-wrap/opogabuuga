@@ -12,7 +12,8 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, time as dtime
+from datetime import datetime
+from datetime import time as dtime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -63,14 +64,14 @@ class DiscordAlerter:
             else:
                 self._send(text)
             return True
-        except Exception as e:  # noqa: BLE001 - never into the caller
+        except Exception as e:
             log.error("discord.forward_failed", error=type(e).__name__)
             return False
 
     def _send(self, text: str) -> None:
         try:
             url = self.webhook_url()
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.error("discord.url_read_failed", error=type(e).__name__)
             return
         if not url:
@@ -80,7 +81,7 @@ class DiscordAlerter:
             return
         try:
             self.transport(url, {"content": text[:1900]}, self.timeout_s)
-        except Exception as e:  # noqa: BLE001 - logged, never raised (§1.8)
+        except Exception as e:
             log.error("discord.send_failed", error=type(e).__name__)
 
 

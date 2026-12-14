@@ -1534,3 +1534,24 @@ D238 addendum (owner 2026-12-14): after a run finishes (PASS or FAIL) the card s
 `AutoSelfTest` now skips (version NOT recorded, link never touched) on weekdays 06:00-17:00 ET and when any non-Sim account has an open
 position, a working order, or cannot be read; the NinjaTrader layer ALWAYS re-applies the Paytience link in a `finally` if the test
 switched it off (also after an exception or cancel). Tests: 69 add-on tests, NT8 stub build, interop 27/27. VERIFY on PC unchanged (D237).
+
+## D241 (review items 1-3, 2026-12-14, owner "1-6"): faster live path
+Live fills are event-driven: `RoutingAdapter.fill_event` wakes `fills_loop` at once; the 2 s poll stays only as a backstop.
+`Controller.open_positions` reads ONE AnkhReflect snapshot per call (`shared_snapshot`, a per-task memo), so N reads instead of N² per
+signal; the hedge lock is still re-read on every account check, plus the inflight set. `modify_stop` polls the read-back about every
+120 ms up to the same 1 s limit and accepts only when the new stop shows; failure handling unchanged. Tests: test_connection_speedups.py.
+
+## D242 (review item 4, 2026-12-14): the app pings the AnkhReflect add-on
+The app sends `{"type":"ping","t"}` every 5 s; the add-on answers pong; the round trip is `addon_rtt_ms` (observation only, shown in
+ankh status and the latency board). `AnkhLink.stale_s` tightened 30 → 15 s. The add-on aborts and reconnects after 15 s with no frame
+received, but ONLY once the app has pinged on that connection (an older app never pings, so mixed versions cannot cause a reconnect
+every 15 s); reconnect backoff has ±20 % jitter; 4401/4403/4409 stay final. Tests: 75 add-on tests, NT8 stub build, interop 27/27.
+
+## D243 (review item 10 part, 2026-12-14): Discord alerts + restart watchdog
+Discord alerts reuse the notify hub (`EventBus.forward`) and the encrypted "Discord (notifications)" connection: OFF until the owner saves
+a webhook; fire-and-forget (5 s timeout, daemon thread), never blocks trading, rate-limited per title (600 s), URL never logged. Sent:
+every error notification plus pause, kill switch, broker, restart and add-on outage (> 60 s down on weekdays 06:00-17:00 New York;
+threshold/window/tz in Settings). The desktop launcher restarts the server after an exception crash (backoff 2/5/15/30/60 s, gives up
+after > 5 crashes in 600 s); each restart is a fresh create_app, so the app comes back PAPER, paused and disarmed (never auto-resumes)
+and sends "Paytience restarted after a crash". A hard process kill is not restarted (would need an OS service). NinjaTrader is not
+restarted; only the outage alert covers it.
