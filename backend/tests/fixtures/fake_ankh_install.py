@@ -16,7 +16,7 @@ ok = (
     len(secret) >= 32
     and secret not in " ".join(sys.argv)
     and args[args.index("-SecretFromEnv") + 1] == "ANKH_SECRET"
-    and args[args.index("-ServerUrl") + 1].startswith("ws://127.0.0.1:")
+    and args[args.index("-ServerUrl") + 1].startswith(("ws://127.0.0.1:", "wss://"))
     and "-NonInteractive" in args
     and "PAYTIENCE_MASTER_KEY" not in os.environ
 )

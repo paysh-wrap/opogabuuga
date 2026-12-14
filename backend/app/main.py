@@ -21,6 +21,7 @@ from app.api.ai_ledger import router as ai_ledger_router
 from app.api.ankh_setup import router as ankh_setup_router
 from app.api.automation import router as automation_router
 from app.api.backtest import router as backtest_router
+from app.api.client_setup import router as client_setup_router
 from app.api.dashboard import router as dashboard_router
 from app.api.dev import DevTokenMiddleware
 from app.api.dev import router as dev_router
@@ -461,10 +462,17 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
         await _close(ws, 4400)
         return
     secret = _ankh_secret(app)
-    if secret is None:
-        await _close(ws, 4403)
-        return
-    if not hmac.compare_digest(str(hello.get("token", "")).encode(), secret.encode()):
+    token = str(hello.get("token", ""))
+    if secret is None or not hmac.compare_digest(token.encode(), secret.encode()):
+        from app.api.client_setup import client_for_token
+
+        client = client_for_token(app, token)  # D239: a client's own secret → its own link, never the order link
+        if client is not None:
+            await _client_session(app, ws, client, hello)
+            return
+        if secret is None:
+            await _close(ws, 4403)
+            return
         log.warning("ankh.bad_token")
         await _close(ws, 4401)
         return
@@ -499,6 +507,38 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
             )
         else:
             log.info("ankh.old_session_closed")
+
+
+async def _client_session(app: FastAPI, ws: WebSocket, client: str, hello: dict[str, Any]) -> None:
+    """D239: a client's add-on (paired with its own secret). Own AnkhLink per client that NO order adapter reads,
+    so it can never receive the owner's orders; used for connection status + the add-on's Sim self-test only."""
+    from app.api.client_setup import client_links, client_sockets
+    from app.execution.adapters.ankhreflect import MAX_FRAME_BYTES, AnkhLink
+    from app.execution.adapters.base import BrokerError
+
+    link = client_links(app).setdefault(client, AnkhLink())
+    accounts = hello.get("accounts") if isinstance(hello.get("accounts"), list) else []
+    session = link.attach(ws.send_text, str(hello.get("version", "")), accounts)
+    if not session:
+        await _close(ws, 4409)
+        return
+    client_sockets(app)[client] = ws
+    log.info("ankh.client_connected", client=client)
+    try:
+        while True:
+            text = await ws.receive_text()
+            if len(text) > MAX_FRAME_BYTES:
+                continue
+            try:
+                link.on_frame(text, session)
+            except BrokerError as e:
+                log.error("ankh.client_bad_frame", client=client, error=str(e)[:200])
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        if link.detach(session):
+            client_sockets(app).pop(client, None)
+            log.info("ankh.client_disconnected", client=client)
 
 
 async def _close(ws: WebSocket, code: int) -> None:
@@ -778,6 +818,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.include_router(strategy_gates_router)  # D106: per-strategy gates (read-only)
     app.include_router(updates_router)
     app.include_router(system_router)  # D97: local-only shutdown for a newer start
+    app.include_router(client_setup_router)  # D239: secondary client pass + per-client add-on secrets
     app.include_router(ankh_setup_router)  # D238: one-tap add-on install (developer-only)
     app.include_router(dev_router)  # D195: developer lock for the AnkhReflect option
     app.add_middleware(DevTokenMiddleware)  # D201: dev mode per tab + per run (token in memory only)

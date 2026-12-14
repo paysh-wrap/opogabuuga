@@ -12,6 +12,7 @@ import { etDateTime } from "../lib/time";
 import { isMandatoryConnection, isOptionalUrlConnection, PUBLIC_URL_NOTE } from "../lib/mandatory";
 import MandatoryChecklist from "../components/MandatoryChecklist";
 import DevUnlock from "../components/DevUnlock";
+import ClientSetupCard from "../components/ClientSetupCard";
 
 const GROUPS: [string, string][] = [
   ["signals", "Signals"],
@@ -296,6 +297,7 @@ export default function Connections() {
         );
       })}
       <DevUnlock />
+      <ClientSetupCard />
       <AiPricing />
     </div>
   );

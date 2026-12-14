@@ -19,7 +19,9 @@ import { installFancy } from "./fancy";
 import { installLuxe } from "./luxe";
 import { applyStyle } from "./style-switch";
 import { installFx } from "./motion/fx";
+import { captureHelper } from "./lib/clientHelper";
 
+captureHelper(); // D239: local add-on helper address from the client app (hidden setup card)
 installFx(); // D228: html[data-fx] + data-motion before first paint
 applyStyle();
 installLuxe();

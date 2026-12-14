@@ -1464,3 +1464,18 @@ installer that speaks the STEP/RESULT contract).
 D238 addendum (owner 2026-12-14): after a run finishes (PASS or FAIL) the card shows "Copy pairing secret": `POST /api/dev/ankhreflect/setup/secret`
 (dev token + login + CSRF; 409 before a run has finished) copies the saved secret straight to the clipboard; it is never displayed on the page and every copy is audited (dev.ankh_secret_copied).
 D238 addendum 2 (owner 2026-12-14): the card always shows the server address the add-on connects to (ws://127.0.0.1:<port>/api/ankh/ws, from the status endpoint `server_url`; not a secret) with a one-click "Copy server address" button.
+
+## D239 — Secondary client pass + client-app add-on setup + per-client pairing secrets (owner 2026-12-14)
+What: the Paytience CLIENT app (Part B, desktop/paytience_client.py) now ships the AnkhReflect add-on + installer and runs a
+127.0.0.1-only helper (desktop/ankh_helper.py; random per-launch token passed in the URL fragment, CORS pinned to the
+owner's server origin, up for 30 min). On the Connections page a hidden card "Add-on setup on this PC (installer only)"
+appears ONLY when the page was opened by that client app. The owner's secondary client pass (argon2 hash only, in
+backend/app/api/client_setup.py) unlocks that card and NOTHING else: its token works only on /api/client-setup/* and never
+sets developer mode. The card shows numbered copy-paste steps, Install & test (Sim self-test), Copy server address
+(wss://<server>/api/ankh/ws), Copy pairing secret (clipboard only, never shown) and Copy diagnostics.
+Per-client secrets: each client login gets its own 48-char secret (encrypted, provider row "ankhreflect_clients"); the owner
+lists (names only) and revokes them one at a time in developer mode (/api/dev/ankhreflect/clients). SAFETY: an add-on
+paired with a client secret attaches to its OWN link that no order adapter reads — it can never receive the owner's orders;
+the owner's single order link (D194) is unchanged. Routing client orders is NOT built (needs the Plan 2 multi-tenant relay).
+Secret only via ANKH_SECRET env + redacted; unlock/pair/revoke audited; no live gate changed. UNVERIFIED on a real
+Windows/NinjaTrader PC and in a real PyInstaller client build; browsers may ask to allow the page to reach the local helper.
