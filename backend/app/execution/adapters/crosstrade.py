@@ -102,6 +102,10 @@ class CrossTradeAdapter:
                 raise UnconfirmedError(f"timeout on {path}; outcome unknown") from e
             raise BrokerError(f"timeout on {path}") from e
         except httpx.HTTPError as e:
+            # ConnectError = the request never left: known not done. ReadError / WriteError / RemoteProtocolError can
+            # happen AFTER the broker received the order (more likely with kept-alive connections): outcome unknown.
+            if mutation and not isinstance(e, httpx.ConnectError):
+                raise UnconfirmedError(f"{type(e).__name__} on {path}; outcome unknown") from e
             raise BrokerError(f"network error on {path}: {type(e).__name__}") from e
         try:
             data = r.json() if r.content else {}

@@ -53,9 +53,17 @@ export class LiveSocket {
       if (this.everUp) this.onReconnect(); // missed events while down → refetch
       this.everUp = true;
       if (this.ping) clearInterval(this.ping);
+      let lastTick = Date.now();
       this.ping = setInterval(() => {
         if (ws.readyState !== 1) return;
-        if (Date.now() - this.lastRx > DEAD_AFTER_MS) {
+        const now = Date.now();
+        const late = now - lastTick > PING_MS * 3; // a hidden tab slows timers to ~1/min: that is not a dead socket
+        lastTick = now;
+        if (late) {
+          ws.send("ping"); // judge on the next on-time tick, after the server had a chance to answer
+          return;
+        }
+        if (now - this.lastRx > DEAD_AFTER_MS) {
           ws.close(); // half-open: the server stopped answering. onclose reconnects.
           return;
         }

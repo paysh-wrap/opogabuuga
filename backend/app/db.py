@@ -62,8 +62,10 @@ class Base(DeclarativeBase):
 def make_engine(url: str) -> Engine:
     kwargs: dict[str, Any] = {}
     if url.startswith("sqlite"):
-        # timeout=30: a writer waits up to 30 s for a busy lock instead of failing "database is locked" after 5 s.
-        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
+        # timeout=3: a writer waits up to 3 s for a busy lock. The event loop (webhook acks, order sending, kill switch,
+        # AnkhReflect reads) uses these connections too, so a LONG wait here freezes the whole app (a 30 s wait did).
+        # The real lock holders (long bias runs) now commit before they start, so short waits are enough.
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 3}
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
 
@@ -71,7 +73,7 @@ def make_engine(url: str) -> Engine:
         def _pragmas(dbapi_conn: Any, _rec: Any) -> None:
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
-            cur.execute("PRAGMA busy_timeout=30000")  # same wait, enforced by SQLite itself (mirrors timeout=30)
+            cur.execute("PRAGMA busy_timeout=3000")  # same 3 s wait, enforced by SQLite itself (mirrors timeout=3)
             cur.execute("PRAGMA journal_mode=WAL")
             cur.close()
 

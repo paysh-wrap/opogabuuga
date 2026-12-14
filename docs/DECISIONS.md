@@ -1506,3 +1506,11 @@ Verified here: 66 C# tests, NT8check build (net48, C# 7.3), interop 27/27. NOT v
 `ProtectedData` is read by the add-on's `crypt32` P/Invoke (same user) and the reverse; P/Invoke struct/flags; NinjaTrader compiles new files at startup (else F5);
 `NinjaTrader.Custom.dll` location and the string-heap scan for the type names; `ankhreflect.log` timestamp parsing; `Documents\NinjaTrader 8` detection incl. OneDrive;
 `NinjaTrader` process name; account/price access from a worker thread (auto self-test), 20 s start delay enough; self-test steps themselves (A4); the Multi-provider fix.
+
+## D238 (Opus overseer review of D235, 2026-12-14): fixes to the speed release
+R1 DB lock wait 30 s -> 3 s (the event loop shares those connections: a long wait froze webhook acks, AnkhReflect reads, kill switch);
+R2 STALE_AT_EXECUTE: the bar's age is re-checked against the existing heartbeat/event limits right before an automatic execute
+(tighten-only); R3 ws.ts: a late (hidden-tab) timer tick is not judged as a dead socket; R6 CrossTrade: ReadError / WriteError /
+RemoteProtocolError on an order mutation are UNCONFIRMED (not "known not done"); ConnectError stays a plain failure.
+Open from the review (docs/results/connection_review/opus_overseer.md): wake on each fill, one snapshot per account, faster stop
+read-back, app->add-on ping + instanceId takeover, per-client UI queues, self-test only when flat (add-on), OCO/standing-orders (owner decisions).

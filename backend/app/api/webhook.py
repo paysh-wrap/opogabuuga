@@ -194,10 +194,24 @@ async def _process(app: Any, acc: Accepted, replay: bool) -> None:
                 if (x := st.market.states.get((acc.symbol, prof))) is not None
             }
             await ctl.defence_check(acc.symbol, p.price.h, p.price.l, ss.mso, ss.mso_events, by_profile)
-    await dispatch_updates(st, updates)
+    await dispatch_updates(st, updates, bar_time_ms=p.bar_time_ms, event=p.event)
 
 
-async def dispatch_updates(st: Any, updates: list[SignalUpdate]) -> None:
+def stale_at_execute(st: Any, bar_time_ms: int | None, event: str | None) -> int | None:
+    """Age in s when the triggering bar is older than the webhook freshness limit AT THE MOMENT of execution (it was
+    fresh at ingest, but the request may have waited behind a database lock or a slow step). Tighten-only: it can only
+    skip an automatic execution, never create one; the limits are the existing heartbeat/event ones."""
+    if bar_time_ms is None or event is None:
+        return None
+    cfg = st.rules.rules.webhook
+    limit = cfg.heartbeat_max_age_s if event == "HEARTBEAT" else cfg.event_max_age_s
+    age_s = int(st.clock.now().timestamp() * 1000 - bar_time_ms) // 1000
+    return age_s if age_s > limit else None
+
+
+async def dispatch_updates(
+    st: Any, updates: list[SignalUpdate], bar_time_ms: int | None = None, event: str | None = None
+) -> None:
     """A PASS → automation (SEMI approval / FULL execute); every update → WS. Shared by every strategy signal."""
     ctl = st.controller
     for u in updates:
@@ -206,6 +220,12 @@ async def dispatch_updates(st: Any, updates: list[SignalUpdate]) -> None:
             if what in ("APPROVAL", "EXECUTE_AND_APPROVAL"):  # FULL + SEMI-override accounts → approval for those
                 await st.hub.broadcast("approval.created", {"signal": u.signal_id})
             if what in ("EXECUTE", "EXECUTE_AND_APPROVAL") and not ctl.entries_blocked_by_time():
+                late = stale_at_execute(st, bar_time_ms, event)
+                if late is not None:  # STALE_AT_EXECUTE: never send an order on an old price (never silent)
+                    log.warning("signal.stale_at_execute", signal=u.signal_id, age_s=late)
+                    ctl.notify("warn", "Entry skipped: signal too old", f"signal {u.signal_id}: {late} s old", "feed")
+                    await st.hub.broadcast("signal.updated", {"id": u.signal_id, "status": "STALE_AT_EXECUTE"})
+                    continue
                 res = await ctl.execute(u.signal_id, "automation")
                 await st.hub.broadcast("order.updated", {"signal": u.signal_id, "results": len(res)})
 
