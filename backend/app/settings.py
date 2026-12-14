@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     admin_password: SecretStr = SecretStr("")  # only used once by `make create-admin`; never stored
     http_timeout_s: float = 10.0
     scheduler_enabled: bool = True  # in-process jobs (payouts, calendar); tests turn it off
+    discord_alert_cooldown_s: float = 600.0  # same Discord alert title at most once per this many seconds
+    ankh_gap_alert_s: float = 60.0  # alert when the AnkhReflect add-on is down longer than this...
+    ankh_gap_window: str = "06:00-17:00"  # ...inside this weekday window...
+    ankh_gap_tz: str = "America/New_York"  # ...in this time zone
     watchdog_interval_s: float = 5.0  # wall-clock flat-time / news / MLL watchdog (needs scheduler_enabled)
     ta_python: str = str(  # isolated TradingAgents venv (Windows keeps Python in Scripts\python.exe)
         REPO_ROOT / ".venv-ta" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")

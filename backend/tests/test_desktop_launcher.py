@@ -203,3 +203,36 @@ def test_fresh_env_gets_a_random_webhook_secret_and_a_master_key(launcher, monke
     lines = dict(x.split("=", 1) for x in (tmp_path / ".env").read_text(encoding="utf-8").splitlines())
     assert "{" not in lines["PAYTIENCE_WEBHOOK_SECRET"] and len(lines["PAYTIENCE_WEBHOOK_SECRET"]) >= 40
     assert lines["PAYTIENCE_MASTER_KEY"] and lines["PAYTIENCE_COOKIE_SECURE"] == "false"
+
+
+def test_supervise_restarts_crash_with_backoff_then_clean_exit(launcher, monkeypatch):
+    monkeypatch.setattr(launcher, "publish_shutdown_token", lambda: None)
+    runs, sleeps = [], []
+
+    def run():
+        runs.append(1)
+        if len(runs) < 3:
+            raise RuntimeError("crash")
+
+    assert launcher.supervise(run, sleep=sleeps.append, monotonic=lambda: 0.0) == 2
+    assert sleeps == [2, 5] and "after RuntimeError" in os.environ.pop(launcher.RESTART_NOTE_ENV)
+
+
+def test_supervise_never_restarts_clean_or_systemexit(launcher):
+    with pytest.raises(SystemExit):
+        launcher.supervise(lambda: (_ for _ in ()).throw(SystemExit(1)), sleep=lambda s: None)
+    assert launcher.supervise(lambda: None, sleep=lambda s: None) == 0
+
+
+def test_supervise_gives_up_after_cap(launcher, monkeypatch):
+    monkeypatch.setattr(launcher, "publish_shutdown_token", lambda: None)
+    n = []
+
+    def run():
+        n.append(1)
+        raise RuntimeError("x")
+
+    with pytest.raises(RuntimeError):
+        launcher.supervise(run, max_restarts=2, sleep=lambda s: None, monotonic=lambda: 0.0)
+    assert len(n) == 3
+    os.environ.pop(launcher.RESTART_NOTE_ENV, None)

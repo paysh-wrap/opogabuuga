@@ -431,6 +431,37 @@ def serve(host: str) -> None:
         TOKEN_FILE.unlink(missing_ok=True)
 
 
+RESTART_NOTE_ENV = "PAYTIENCE_RESTART_NOTE"  # read once by the new server's startup → error notification (+ Discord)
+
+
+def supervise(run_once, *, max_restarts: int = 5, window_s: float = 600.0, backoff=(2, 5, 15, 30, 60),
+              sleep=time.sleep, monotonic=time.monotonic) -> int:
+    """Restart watchdog: run the server again after an unexpected crash (an exception out of serve). A clean exit
+    (window closed, /api/system/shutdown, port in use = SystemExit, Ctrl+C) is never restarted. Capped: more than
+    `max_restarts` crashes inside `window_s` → give up and say so. Each restart is a FRESH create_app(), so the
+    app comes back exactly as on a fresh start: PAPER, paused/disarmed; nothing is auto-armed or resumed."""
+    crashes: list[float] = []
+    while True:
+        try:
+            run_once()
+            return len(crashes)
+        except (SystemExit, KeyboardInterrupt):
+            raise
+        except Exception as e:  # noqa: BLE001 - the crash we supervise
+            now = monotonic()
+            crashes = [c for c in crashes if now - c < window_s] + [now]
+            if len(crashes) > max_restarts:
+                print(f"\n✗ Paytience crashed {len(crashes)} times in {int(window_s)} s — not restarting again.",
+                      flush=True)
+                raise
+            wait = backoff[min(len(crashes) - 1, len(backoff) - 1)]
+            print(f"\n⚠ Paytience server crashed ({type(e).__name__}); restarting in {wait} s "
+                  f"(restart {len(crashes)}/{max_restarts}, comes back PAUSED).", flush=True)
+            os.environ[RESTART_NOTE_ENV] = f"restart {len(crashes)}/{max_restarts} after {type(e).__name__}"
+            sleep(wait)
+            publish_shutdown_token()
+
+
 def main() -> None:
     sys.path.insert(0, str(BUNDLE / "backend"))
     os.chdir(BUNDLE / "backend")
@@ -496,7 +527,7 @@ def main() -> None:
         keep_awake()
     except Exception:  # noqa: BLE001 - never stop the launch over this
         pass
-    serve(host)
+    supervise(lambda: serve(host))
 
 
 if __name__ == "__main__":
