@@ -70,12 +70,37 @@ namespace AnkhReflect.Core
             };
         }
 
-        public static string Hello(string token, string version, IEnumerable<string> accounts)
+        public static string Hello(string token, string version, IEnumerable<string> accounts, string instanceId = null)
         {
-            return Json.Write(new Dictionary<string, object>
+            var o = new Dictionary<string, object>
             {
                 { "type", "hello" }, { "token", token }, { "version", version }, { "accounts", new List<string>(accounts) },
-            });
+            };
+            // Random per add-on process: a reconnect from the SAME process replaces its own old socket at once (no 4409 wait).
+            if (!string.IsNullOrEmpty(instanceId)) o["instanceId"] = instanceId;
+            return Json.Write(o);
+        }
+
+        public const int HistoryChunk = 200;
+
+        /// <summary>History sorted by time, in frames of at most `chunk` fills: {"type":"history","fills":[..],"part":n,"last":bool}.
+        /// Always at least one frame (an empty history is one frame with last=true). Older apps read each frame as a batch.</summary>
+        public static List<string> HistoryChunks(IEnumerable<FillEvent> fills, int chunk = HistoryChunk)
+        {
+            var sorted = new List<FillEvent>(System.Linq.Enumerable.OrderBy(fills, f => f.Timestamp)); // stable sort
+            if (chunk < 1) chunk = 1;
+            var frames = new List<string>();
+            int part = 0;
+            for (int start = 0; start == 0 || start < sorted.Count; start += chunk)
+            {
+                var l = new List<object>();
+                for (int i = start; i < Math.Min(sorted.Count, start + chunk); i++) l.Add(Fill(sorted[i], false));
+                bool last = start + chunk >= sorted.Count;
+                frames.Add(Json.Write(new Dictionary<string, object> { { "type", "history" }, { "fills", l }, { "part", (long)part }, { "last", last } }));
+                part++;
+                if (last) break;
+            }
+            return frames;
         }
 
         public static string History(IEnumerable<FillEvent> fills)

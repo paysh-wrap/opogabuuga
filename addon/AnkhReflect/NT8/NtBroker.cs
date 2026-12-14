@@ -184,6 +184,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         }
 
         readonly object _gate = new object();
+        const int MaxSessionFills = 2000; // bounded history list (chunked to the app 200 per frame)
         readonly List<FillEvent> _fills = new List<FillEvent>();
         readonly HashSet<string> _seenExec = new HashSet<string>();
         readonly HashSet<string> _attached = new HashSet<string>();
@@ -606,7 +607,16 @@ namespace NinjaTrader.NinjaScript.AddOns
                 Account = account, ExecutionId = execId, OrderId = IdOf(order), Contract = inst.FullName,
                 Action = ActionName(order.OrderAction), Qty = qty, Price = (decimal)price, Timestamp = utc,
             };
-            lock (_gate) { if (!_seenExec.Add(execId)) return; _fills.Add(f); }
+            lock (_gate)
+            {
+                if (!_seenExec.Add(execId)) return;
+                // History replays only the current session (bounded): fills older than 24 h are dropped and at most
+                // the newest MaxSessionFills are kept. _seenExec still dedups them.
+                _fills.Add(f);
+                DateTime cutoff = DateTime.UtcNow.AddHours(-24);
+                _fills.RemoveAll(x => x.Timestamp < cutoff);
+                if (_fills.Count > MaxSessionFills) _fills.RemoveRange(0, _fills.Count - MaxSessionFills);
+            }
             if (!raise) return;
             Action<FillEvent> h = FillReceived;
             if (h != null) h(f);

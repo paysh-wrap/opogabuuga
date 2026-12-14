@@ -44,6 +44,8 @@ from app.monitor import latency
 
 MIN_SECRET_LEN = 32
 MAX_FRAME_BYTES = 1_000_000
+REPLACED_CLOSE_CODE = 4410  # old socket replaced by a newer one from the same add-on process (retryable)
+MAX_HISTORY_FILLS = 100_000  # chunked history accumulates at most this many fills
 OPS = frozenset({"snapshot", "place_bracket", "modify_stop", "cancel_all", "cancel_order", "flatten", "status"})
 
 # per-task snapshot memo (see AnkhReflectAdapter.shared_snapshot); None = no memo, always read fresh
@@ -84,6 +86,11 @@ class AnkhLink:
         self.version = ""
         self.accounts: list[str] = []
         self.disconnects = 0
+        self.instance_id: str | None = None
+        self.replaced = 0  # same-instance reconnects that replaced the old socket at once
+        self._close: Callable[[int], Awaitable[None]] | None = None
+        self._closing: set[asyncio.Task[None]] = set()
+        self._hist: list[dict[str, Any]] = []  # chunked history being accumulated until `last`
 
     @property
     def connected(self) -> bool:
@@ -94,21 +101,50 @@ class AnkhLink:
             return False
         return (datetime.now(UTC) - self.last_frame_at).total_seconds() < self.stale_s
 
-    def attach(self, send: Callable[[str], Awaitable[None]], version: str, accounts: list[str]) -> int:
+    def attach(
+        self,
+        send: Callable[[str], Awaitable[None]],
+        version: str,
+        accounts: list[str],
+        instance_id: str | None = None,
+        close: Callable[[int], Awaitable[None]] | None = None,
+    ) -> int:
         """Returns a session number (0 = refused). A second add-on is refused while the current one is alive; a link
         silent for `stale_s` (the app pings every 5 s and the add-on answers) is treated as a dead socket and
-        replaced, so a reconnect after a network drop is not locked out."""
+        replaced, so a reconnect after a network drop is not locked out. A reconnect carrying the SAME `instance_id`
+        as the live link is that add-on process itself (its old socket is dead to it): the old link is detached at
+        once (pending mutations → UnconfirmedError, as for a stale replace) and its socket closed with 4410."""
         now = datetime.now(UTC)
+        iid = instance_id if isinstance(instance_id, str) and 0 < len(instance_id) <= 64 else None
         if self._send is not None:
             silent = (now - self.last_frame_at).total_seconds() if self.last_frame_at else 0.0
-            if silent < self.stale_s:
+            same = iid is not None and iid == self.instance_id
+            if silent < self.stale_s and not same:
                 return 0
-            self.detach(self._session)  # dead socket: pending mutations become UnconfirmedError
+            old_close = self._close
+            self.detach(self._session)  # dead / replaced socket: pending mutations become UnconfirmedError
+            if same:
+                self.replaced += 1
+                if old_close is not None:
+                    self._spawn_close(old_close, REPLACED_CLOSE_CODE)
         self._session += 1
-        self._send = send
+        self._send, self._close, self.instance_id = send, close, iid
+        self._hist = []
         self.connected_at = self.last_frame_at = now
         self.version, self.accounts = version[:40], [str(a)[:64] for a in accounts][:50]
         return self._session
+
+    def _spawn_close(self, close: Callable[[int], Awaitable[None]], code: int) -> None:
+        async def run() -> None:
+            with contextlib.suppress(Exception):
+                await close(code)
+
+        try:
+            t = asyncio.get_running_loop().create_task(run())
+        except RuntimeError:  # no loop (sync caller): nothing to close on
+            return
+        self._closing.add(t)
+        t.add_done_callback(self._closing.discard)
 
     async def ping(self) -> bool:
         """Health check: send {"type":"ping","t":<ms>}; the add-on answers {"type":"pong","t":<same>}. Never raises."""
@@ -137,7 +173,8 @@ class AnkhLink:
             return False
         if self._send is None:
             return False
-        self._send = None
+        self._send = self._close = None
+        self._hist = []
         self.disconnects += 1
         pending, self._pending = self._pending, {}
         for fut, mutation in pending.values():
@@ -161,7 +198,10 @@ class AnkhLink:
         self._pending[cid] = (fut, mutation)
         try:
             try:
-                await send(json.dumps({"type": "cmd", "id": cid, "op": op, "args": args}))
+                # bounded: a send stuck on a full socket buffer must not hang the caller (§B)
+                await asyncio.wait_for(
+                    send(json.dumps({"type": "cmd", "id": cid, "op": op, "args": args})), self.call_timeout_s
+                )
             except Exception as e:  # socket broke while sending: a mutation may or may not have left
                 if mutation:
                     raise UnconfirmedError(f"ankhreflect: send failed on {op}; outcome unknown") from e
@@ -208,6 +248,16 @@ class AnkhLink:
         elif kind == "history":  # the batch travels inside the queue item, so two quick batches never mix
             fills = msg.get("fills", [])
             batch = [f for f in fills if isinstance(f, dict)] if isinstance(fills, list) else []
+            if "part" in msg or "last" in msg:  # chunked: accumulate until last (older add-ons send one frame)
+                if msg.get("part") == 0:
+                    self._hist = []
+                self._hist.extend(batch)
+                if len(self._hist) > MAX_HISTORY_FILLS:
+                    self._hist = []
+                    raise BrokerError("ankhreflect: history too large")
+                if msg.get("last") is not True:
+                    return
+                batch, self._hist = self._hist, []
             self.fills.put_nowait({"type": "history", "fills": batch})
         elif kind == "pnl":
             self.pnl.put_nowait(msg)

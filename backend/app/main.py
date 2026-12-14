@@ -519,20 +519,34 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
         await _close(ws, 4401)
         return
     accounts = hello.get("accounts") if isinstance(hello.get("accounts"), list) else []
-    session = link.attach(ws.send_text, str(hello.get("version", "")), accounts)
+    iid = hello.get("instanceId")
+    replaced = link.replaced
+    session = link.attach(
+        ws.send_text,
+        str(hello.get("version", "")),
+        accounts,
+        instance_id=iid if isinstance(iid, str) else None,
+        close=lambda code: _close(ws, code),
+    )
     if not session:
         log.warning("ankh.second_addon_refused")
         await _close(ws, 4409)
         return
+    if link.replaced != replaced:
+        log.info("ankh.same_instance_replaced")  # its old socket was closed with 4410; pending mutations unconfirmed
     log.info("ankh.connected", version=link.version, accounts=len(link.accounts))
     app.state.controller.notify("info", "AnkhReflect connected", f"add-on {link.version}", "broker")
     pinger = asyncio.create_task(link.ping_loop(session))  # app -> add-on health check (pong gives addon_rtt_ms)
     try:
         while True:
             text = await ws.receive_text()
-            if len(text) > MAX_FRAME_BYTES:
-                log.error("ankh.frame_too_large")
-                continue
+            if len(text) > MAX_FRAME_BYTES:  # never skipped silently: close so the add-on reconnects (+ history)
+                log.error("ankh.frame_too_large", size=len(text))
+                app.state.controller.notify(
+                    "error", "AnkhReflect frame too large", "Closed the connection; the add-on reconnects.", "broker"
+                )
+                await _close(ws, 1009)
+                break
             try:
                 link.on_frame(text, session)
             except BrokerError as e:

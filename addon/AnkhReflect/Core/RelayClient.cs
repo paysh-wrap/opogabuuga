@@ -1,9 +1,12 @@
 // Outbound WebSocket client to Paytience wss://<app>/api/ankh/ws (docs/ANKHREFLECT_SPEC.md).
-// hello -> history -> {ping every 10 s, pong to the app's 5 s ping, dead-socket watchdog (15 s silent → reconnect), pnl every <= 5 s, fill pushes, command replies}. Reconnects with backoff.
+// hello(instanceId) -> history (chunks of <= 200 fills) -> {ping every 10 s, pong to the app's 5 s ping, dead-socket watchdog (15 s silent → reconnect), pnl every <= 5 s, fill pushes, command replies}. Reconnects with backoff.
 // Close codes 4401 (wrong secret), 4403 (no secret saved in Paytience), 4409 (another add-on connected) are FINAL:
-// reconnecting cannot fix them, so the client stops and says why. The token is never logged.
+// reconnecting cannot fix them, so the client stops and says why (4409 right after our own drop is retried, see StaleRetries).
+// 4410 = Paytience replaced this socket with a newer one from the same add-on process (same instanceId): retryable.
+// Every frame after hello leaves through ONE FIFO queue drained by one writer task (fills in order). The token is never logged.
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
@@ -25,8 +28,12 @@ namespace AnkhReflect.Core
         public int MaxFrameBytes = 1000000;
         /// <summary>After OUR connection dropped, Paytience may still hold the dead socket for a while and answer 4409
         /// to the reconnect. That is not a second add-on: retry this many times, StaleDelay apart, before stopping.</summary>
-        public int StaleRetries = 6; // server replaces a link silent for 30 s → 6 × 10 s covers it
-        public TimeSpan StaleDelay = TimeSpan.FromSeconds(10);
+        public int StaleRetries = 10; // server replaces a link silent for 15 s → 10 × 2 s covers it (same instanceId: replaced at once)
+        public TimeSpan StaleDelay = TimeSpan.FromSeconds(2);
+        /// <summary>Random per add-on process; sent in hello so the app can replace our own stale socket at once.</summary>
+        public string InstanceId = RelayClient.ProcessInstanceId;
+        /// <summary>Outbound queue bound (frames). Overflow drops P&amp;L only; a fill that does not fit aborts the socket.</summary>
+        public int QueueCapacity = 5000;
         /// <summary>No frame received for this long (the app pings every 5 s) = dead socket: abort and reconnect.</summary>
         public TimeSpan DeadAfter = TimeSpan.FromSeconds(15);
         /// <summary>Reconnect backoff is spread by ±Jitter (0.2 = ±20 %) so many restarts do not retry in lockstep.</summary>
@@ -36,6 +43,8 @@ namespace AnkhReflect.Core
     public sealed class RelayClient
     {
         public static readonly int[] FatalCloseCodes = { 4401, 4403, 4409 };
+        public const int ReplacedCloseCode = 4410;
+        public static readonly string ProcessInstanceId = Guid.NewGuid().ToString("N");
 
         readonly RelayOptions _o;
         readonly IBroker _broker;
@@ -54,6 +63,7 @@ namespace AnkhReflect.Core
         public int FatalCode { get; private set; }
         public int Connects { get; private set; }
         public int WatchdogAborts { get; private set; }
+        public int OverflowAborts { get; private set; }
         public event Action<RelayState, string> StatusChanged;
 
         public RelayClient(RelayOptions options, IBroker broker, CommandDispatcher dispatcher, Action<string> log)
@@ -152,26 +162,30 @@ namespace AnkhReflect.Core
             var ws = new ClientWebSocket();
             ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
             var conn = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            Action<FillEvent> onFill = f => Push(ws, conn.Token, Json.Write(Wire.Fill(f, true)));
-            Action<PnlEvent> onPnl = p => Push(ws, conn.Token, Json.Write(Wire.Pnl(p)));
+            var q = new OutQueue(_o.QueueCapacity);
+            Action<FillEvent> onFill = f => Push(ws, q, Json.Write(Wire.Fill(f, true)));
+            Action<PnlEvent> onPnl = p => q.EnqueuePnl(p.Account, Json.Write(Wire.Pnl(p)));
             bool subscribed = false;
             var loops = new List<Task>();
             try
             {
+                DisableNagle();
                 await ws.ConnectAsync(_o.Url, conn.Token).ConfigureAwait(false);
                 _ws = ws;
-                await SendAsync(ws, Wire.Hello(_o.Token, _o.Version, _broker.AccountNames()), conn.Token).ConfigureAwait(false);
+                await SendAsync(ws, Wire.Hello(_o.Token, _o.Version, _broker.AccountNames(), _o.InstanceId), conn.Token).ConfigureAwait(false);
                 // Subscribe BEFORE reading history so a fill in between is not lost (Paytience dedups by executionId).
                 _broker.FillReceived += onFill; _broker.PnlUpdated += onPnl; subscribed = true;
-                await SendAsync(ws, Wire.History(_broker.SessionFills()), conn.Token).ConfigureAwait(false);
+                foreach (string h in Wire.HistoryChunks(_broker.SessionFills()))
+                    await SendAsync(ws, h, conn.Token).ConfigureAwait(false);
+                loops.Add(Task.Run(() => WriterLoop(ws, q, conn.Token)));
                 Interlocked.Exchange(ref _lastRxTicks, DateTime.UtcNow.Ticks);
                 _appPings = false;
                 Connects++;
                 Set(RelayState.Connected, "Connected to Paytience");
-                loops.Add(Task.Run(() => PingLoop(ws, conn.Token)));
-                loops.Add(Task.Run(() => PnlLoop(ws, conn.Token)));
+                loops.Add(Task.Run(() => PingLoop(ws, q, conn.Token)));
+                loops.Add(Task.Run(() => PnlLoop(q, conn.Token)));
                 loops.Add(Task.Run(() => WatchdogLoop(ws, conn.Token)));
-                return await ReceiveLoop(ws, conn.Token).ConfigureAwait(false);
+                return await ReceiveLoop(ws, q, conn.Token).ConfigureAwait(false);
             }
             finally
             {
@@ -184,7 +198,7 @@ namespace AnkhReflect.Core
             }
         }
 
-        async Task<int> ReceiveLoop(ClientWebSocket ws, CancellationToken ct)
+        async Task<int> ReceiveLoop(ClientWebSocket ws, OutQueue q, CancellationToken ct)
         {
             var buf = new byte[16384];
             var ms = new System.IO.MemoryStream();
@@ -208,8 +222,7 @@ namespace AnkhReflect.Core
                 if (pong != null)
                 {
                     _appPings = true;
-                    try { await SendAsync(ws, pong, ct).ConfigureAwait(false); }
-                    catch (Exception) { } // socket ending: the receive loop reports it
+                    Push(ws, q, pong);
                     continue;
                 }
                 // Each command runs on its own task so a slow broker call never blocks the socket.
@@ -219,20 +232,20 @@ namespace AnkhReflect.Core
                 {
                     string reply = await _disp.HandleAsync(text).ConfigureAwait(false);
                     if (reply == null) return;
-                    try { await SendAsync(ws, reply, ct).ConfigureAwait(false); }
-                    catch (Exception) { _log("Reply could not be sent (connection lost); command is NOT repeated"); }
+                    Push(ws, q, reply); // queued behind the fills it caused; if the socket dies first the reply is lost and
+                                        // Paytience treats the mutation as UNCONFIRMED. Nothing is ever re-sent or re-run here.
                 });
             }
         }
 
-        async Task PingLoop(ClientWebSocket ws, CancellationToken ct)
+        async Task PingLoop(ClientWebSocket ws, OutQueue q, CancellationToken ct)
         {
             try
             {
                 while (!ct.IsCancellationRequested)
                 {
                     await Task.Delay(_o.PingEvery, ct).ConfigureAwait(false);
-                    await SendAsync(ws, "{\"type\":\"ping\"}", ct).ConfigureAwait(false);
+                    Push(ws, q, "{\"type\":\"ping\"}");
                 }
             }
             catch (Exception) { /* connection ending: the receive loop reports it */ }
@@ -261,7 +274,7 @@ namespace AnkhReflect.Core
             catch (Exception) { }
         }
 
-        async Task PnlLoop(ClientWebSocket ws, CancellationToken ct)
+        async Task PnlLoop(OutQueue q, CancellationToken ct)
         {
             try
             {
@@ -270,10 +283,9 @@ namespace AnkhReflect.Core
                     try
                     {
                         foreach (PnlEvent p in _broker.PnlSnapshot())
-                            await SendAsync(ws, Json.Write(Wire.Pnl(p)), ct).ConfigureAwait(false);
+                            q.EnqueuePnl(p.Account, Json.Write(Wire.Pnl(p)));
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (WebSocketException) { throw; }
                     catch (Exception e) { _log("P&L read failed: " + e.Message); } // loud, but keep the link
                     await Task.Delay(_o.PnlEvery, ct).ConfigureAwait(false);
                 }
@@ -281,15 +293,37 @@ namespace AnkhReflect.Core
             catch (Exception) { }
         }
 
-        void Push(ClientWebSocket ws, CancellationToken ct, string frame)
+        /// <summary>Queues a non-P&amp;L frame. Never dropped: if the queue is full the socket is aborted, the run loop
+        /// reconnects and the history replay carries every session fill again (Paytience dedups by executionId).</summary>
+        void Push(ClientWebSocket ws, OutQueue q, string frame)
         {
-            // Event pushes (fills / P&L from NinjaTrader threads). If the socket is down the frame is skipped on purpose:
-            // the next hello+history replays every session fill, so nothing is lost.
-            Task.Run(async () =>
+            if (q.Enqueue(frame)) return;
+            OverflowAborts++;
+            _log("Outbound queue full: dropping the connection so the reconnect replays history");
+            try { ws.Abort(); } catch (Exception) { }
+        }
+
+        async Task WriterLoop(ClientWebSocket ws, OutQueue q, CancellationToken ct)
+        {
+            // The ONE writer of this connection: frames leave in the order they were queued.
+            try
             {
-                try { await SendAsync(ws, frame, ct).ConfigureAwait(false); }
-                catch (Exception) { }
-            });
+                while (!ct.IsCancellationRequested)
+                {
+                    string frame = await q.DequeueAsync(ct).ConfigureAwait(false);
+                    await SendAsync(ws, frame, ct).ConfigureAwait(false);
+                }
+            }
+            catch (Exception) { /* connection ending: the receive loop reports it; history replays on reconnect */ }
+        }
+
+        static void DisableNagle()
+        {
+            // Small frames (fills, replies) must not wait for Nagle's 200 ms coalescing. Honoured on .NET Framework 4.8
+            // (NinjaTrader); a no-op on .NET 8 (sockets there already send immediately for WebSockets).
+#pragma warning disable 0618, SYSLIB0014
+            try { ServicePointManager.UseNagleAlgorithm = false; } catch (Exception) { }
+#pragma warning restore 0618, SYSLIB0014
         }
 
         async Task SendAsync(ClientWebSocket ws, string text, CancellationToken ct)

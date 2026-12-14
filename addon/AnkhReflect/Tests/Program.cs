@@ -36,7 +36,7 @@ namespace AnkhReflect.Tests
 
         static async Task<int> Main(string[] args)
         {
-            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2(); RegisterSafety(); RegisterSelfTest(); RegisterSettings(); RegisterAutoSelfTest();
+            RegisterJson(); RegisterContract(); RegisterDispatcher(); RegisterRelay(); RegisterRelay2(); RegisterQueue(); RegisterSafety(); RegisterSelfTest(); RegisterSettings(); RegisterAutoSelfTest();
             foreach (var (name, fn) in Tests)
             {
                 try { await fn(); _pass++; Console.WriteLine("  ok    " + name); }
