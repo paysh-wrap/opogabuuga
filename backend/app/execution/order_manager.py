@@ -20,14 +20,19 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
+import structlog
+
 from app.engine.trade_plan import Direction, Skip, TradePlan, rebuild_after_fill, round_to_tick
 from app.execution.adapters.base import BracketRequest, BrokerAdapter, BrokerError, Fill, Side
+from app.execution.adapters.crosstrade import UnconfirmedError
 from app.indicators.bars import Bar
 from app.management.drawdown_guard import ratchet, runner_stop, split_legs
 from app.management.dynamic_trail import TrailParams, dynamic_stop
 from app.management.exits import adverse_half_due, early_exit_allowed, exit_allowed_now
 from app.management.profit_lock import PROFIT_LOCK_REASON, lock_stop
 from app.management.trade_manage import ManageCfg, managed_stop
+
+_log = structlog.get_logger()
 
 if TYPE_CHECKING:
     from app.risk.holder import RulesHolder
@@ -275,7 +280,13 @@ class OrderManager:
                     ),
                 )
             except BrokerError as e:
-                if not await self._emergency_flatten(t):
+                flattened = await self._emergency_flatten(t)  # ALWAYS first; the status read below never replaces it
+                if isinstance(e, UnconfirmedError):
+                    # D244: read-only look at what the broker has for this bracket, for the log / audit and the
+                    # notification text only. It never skips the flatten, resumes a pause or resends anything.
+                    finding = await self._order_status_note(account, f"{t.trade_id}-{leg.name}")
+                    e.args = (f"{e} | {finding}",)
+                if not flattened:
                     # keep the (possibly unprotected) position tracked; the watchdog keeps trying to flatten it
                     t.orphan, t.closing = True, "ORPHAN_FLATTEN"
                     self.trades[t.trade_id] = t
@@ -291,6 +302,24 @@ class OrderManager:
             t.runner_trail = self.scalp_runner[1]
         self.trades[t.trade_id] = t
         return t
+
+    async def _order_status_note(self, account: str, client_id: str) -> str:
+        """One line on what the add-on reports for an unconfirmed bracket (logged). Never raises."""
+        read = getattr(self.adapter, "order_status", None)
+        if read is None:
+            return "order status: not available on this bridge"
+        try:
+            st = await read(account, client_id)
+        except Exception as ex:  # a read failing must never change what happens next (§1.8: logged + in the text)
+            _log.error("order_status.failed", account=account, client_id=client_id, error=str(ex)[:200])
+            return f"order status: could not read ({type(ex).__name__})"
+        _log.warning("order_status.after_unconfirmed", account=account, client_id=client_id, status=st)
+        if not st.get("found"):
+            return "order status: entry NOT found at the broker"
+        return (
+            f"order status: entry {st.get('entryState')}, filled {st.get('filledQty')} @ {st.get('avgPrice')}, "
+            f"stop {st.get('stopState')}, target {st.get('targetState')}"
+        )
 
     async def _emergency_flatten(self, t: OpenTrade) -> bool:
         """True when the broker accepted the flatten. False → caller keeps the trade tracked (never silent)."""

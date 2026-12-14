@@ -39,10 +39,11 @@ copied (non-negotiable 6).
 | op | args | result |
 |---|---|---|
 | `snapshot` | – | `{"accounts":[{"name","netLiq","openPnl","positions":[{"symbol","contract","netPos","netPrice"}],"workingOrders":[{"orderId","symbol","contract","action","qty","orderType","price","stopPrice"}]}]}` |
-| `place_bracket` | `account, contract, action (buy/sell), qty, orderType (market/limit), limitPrice?, stopLoss, takeProfit, clOrdId, addOn?` | `{"orderId","stopId","tpId"}` |
+| `place_bracket` | `account, contract, action (buy/sell), qty, orderType (market/limit), limitPrice?, stopLoss, takeProfit, clOrdId, addOn?` | `{"orderId","stopId","tpId"}`; refused (`unknown:false`, "duplicate clOrdId") when `AR-<clOrdId>-E` already exists in the account's orders or today's executions (D244, survives a restart) |
 | `modify_stop` | `account, orderId, stopPrice` | `{}` (command ack only; Paytience verifies with a snapshot) |
 | `cancel_all` | `account` | `{}` |
-| `cancel_order` | `account, orderId` | `{}` (only an unfilled entry; the add-on refuses a protective order) |
+| `cancel_order` | `account, orderId` | `{}` (an unfilled entry, or a leftover `AR-…-S/-T` on an instrument the account is FLAT in (D244); any other protective order is refused) |
+| `order_status` | `account, clOrdId` | `{"found","entryState","filledQty","avgPrice","stopId","stopState","targetId","targetState"}` (READ-ONLY, never under the mutation lock; D244: used only for logs/notices after an unconfirmed place) |
 | `flatten` | `account` | `{}` |
 | `status` | – | `{"connected":bool,"accounts":[…]}` |
 

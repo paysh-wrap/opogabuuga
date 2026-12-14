@@ -454,3 +454,78 @@ def test_ping_loop_cadence_and_stops_on_detach() -> None:
 
 def test_ping_without_link_is_false() -> None:
     assert asyncio.run(AnkhLink().ping()) is False
+
+
+# ---------------- D244: order_status + leftover protective orders ----------------
+def test_order_status_is_a_read_and_in_ops():
+    from app.execution.adapters.ankhreflect import OPS
+
+    assert "order_status" in OPS
+    st = {"found": True, "entryState": "Filled", "filledQty": 2, "avgPrice": "20000"}
+    _, ad, addon = _setup(lambda op, a: _ok(st))
+    assert asyncio.run(ad.order_status(ACCT, "cid-1")) == st
+    assert addon.sent[0]["op"] == "order_status" and addon.sent[0]["args"] == {"account": ACCT, "clOrdId": "cid-1"}
+
+    _, ad2, _ = _setup(lambda op, a: {"ok": False, "error": "x", "unknown": True})
+    with pytest.raises(BrokerError) as e:  # a read is never "unconfirmed"
+        asyncio.run(ad2.order_status(ACCT, "c"))
+    assert not isinstance(e.value, UnconfirmedError)
+
+
+def _acct(name: str, pos: int, orders: list[str], contract: str = "MNQZ6") -> dict[str, Any]:
+    return {
+        "name": name,
+        "netLiq": "25000",
+        "openPnl": "0",
+        "positions": [{"symbol": "MNQ", "contract": contract, "netPos": pos, "netPrice": "20000"}] if pos else [],
+        "workingOrders": [{"orderId": o, "symbol": "MNQ", "contract": contract} for o in orders],
+    }
+
+
+def _sweep(accounts: list[dict[str, Any]], cancel_reply: dict[str, Any] | None = None):
+    from app.execution.adapters.ankhreflect import sweep_leftover_protective
+
+    def handler(op: str, a: dict[str, Any]) -> dict[str, Any]:
+        if op == "snapshot":
+            return _ok({"accounts": accounts})
+        return cancel_reply or _ok()
+
+    link, _, addon = _setup(handler)
+    notes: list[tuple[str, str, str, str]] = []
+    done = asyncio.run(sweep_leftover_protective(link, lambda *n: notes.append(n), confirm_delay_s=0))
+    cancels = [m["args"] for m in addon.sent if m["op"] == "cancel_order"]
+    return done, cancels, notes
+
+
+def test_sweep_cancels_leftover_stop_on_flat_account_and_notifies_error():
+    done, cancels, notes = _sweep([_acct("SIM101", 0, ["AR-T1-A-S"]), _acct("LIVE1", 0, ["AR-T2-A-T"])])
+    assert cancels == [{"account": "SIM101", "orderId": "AR-T1-A-S"}, {"account": "LIVE1", "orderId": "AR-T2-A-T"}]
+    assert done == {"SIM101": ["AR-T1-A-S"], "LIVE1": ["AR-T2-A-T"]}  # sim and live alike
+    assert [n[0] for n in notes] == ["error", "error"] and "SIM101" in notes[0][2] and "AR-T1-A-S" in notes[0][2]
+
+
+def test_sweep_never_touches_open_position_or_non_ar_orders():
+    done, cancels, notes = _sweep([_acct("A1", 2, ["AR-T1-A-S", "AR-T1-A-T"]), _acct("A2", 0, ["12345", "AR-T3-E"])])
+    assert cancels == [] and done == {} and notes == []
+
+
+def test_sweep_needs_two_reads_and_failures_are_notified_not_raised():
+    from app.execution.adapters.ankhreflect import sweep_leftover_protective
+
+    snaps = iter([[_acct("A1", 0, ["AR-x-S"])], [_acct("A1", 1, ["AR-x-S"])]])  # position appeared: hands off
+
+    def handler(op, a):
+        return _ok({"accounts": next(snaps)}) if op == "snapshot" else _ok()
+
+    link, _, addon = _setup(handler)
+    notes: list[Any] = []
+    assert asyncio.run(sweep_leftover_protective(link, lambda *n: notes.append(n), 0)) == {}
+    assert not [m for m in addon.sent if m["op"] == "cancel_order"] and notes == []
+
+    done, cancels, notes = _sweep([_acct("A1", 0, ["AR-x-S"])], {"ok": False, "error": "refused", "unknown": False})
+    assert done == {} and len(cancels) == 1 and notes[0][0] == "error" and "NOT cancelled" in notes[0][2]
+
+    link2 = AnkhLink()  # not connected: read fails -> notified, nothing raised
+    notes2: list[Any] = []
+    assert asyncio.run(sweep_leftover_protective(link2, lambda *n: notes2.append(n), 0)) == {}
+    assert notes2[0][0] == "error"

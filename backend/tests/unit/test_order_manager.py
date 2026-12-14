@@ -918,3 +918,63 @@ async def test_entry_fill_of_a_closing_trade_does_not_flatten_again(env):
     for f in sim.drain_fills():
         ev += await om.on_fill(f)
     assert "FLATTENED" not in [e.kind for e in ev] and flats == []
+
+
+async def test_unconfirmed_place_reads_order_status_after_flatten_only_for_the_notice(env):
+    """D244: an UnconfirmedError from place_bracket still flattens first; order_status is read only for the text."""
+    from app.execution.adapters.crosstrade import UnconfirmedError
+
+    sim, om, _ = env
+    plan = build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20)
+    order: list[str] = []
+    orig_flat = sim.flatten
+
+    async def unconfirmed(acct, req):
+        order.append("place")
+        raise UnconfirmedError("timeout on place_bracket; outcome unknown")
+
+    async def flat(acct):
+        order.append("flatten")
+        return await orig_flat(acct)
+
+    async def status(acct, cid):
+        order.append(f"status:{cid}")
+        return {"found": True, "entryState": "Filled", "filledQty": 1, "avgPrice": "20000.25", "stopState": "Working"}
+
+    sim.place_bracket, sim.flatten, sim.order_status = unconfirmed, flat, status
+    with pytest.raises(UnconfirmedError) as ei:
+        await om.open_trade("A", "MNQ", plan, 1, False, T, TV, AT, WIN)
+    assert order == ["place", "flatten", "status:T1-ONLY"]  # flatten first; one read; never a second place
+    assert "entry Filled, filled 1 @ 20000.25" in str(ei.value) and "outcome unknown" in str(ei.value)
+
+
+async def test_order_status_failure_or_absence_changes_nothing(env):
+    from app.execution.adapters.crosstrade import UnconfirmedError
+    from app.execution.order_manager import OrphanedPosition
+
+    sim, om, _ = env
+    plan = build_trade_plan(Direction.LONG, D(20000), D(19981), D(20070), T, 4, 20)
+
+    async def unconfirmed(acct, req):
+        raise UnconfirmedError("lost")
+
+    async def broken(acct, cid):
+        raise BrokerError("add-on gone")
+
+    sim.place_bracket = unconfirmed
+    with pytest.raises(UnconfirmedError) as e1:  # no order_status on this bridge
+        await om.open_trade("A", "MNQ", plan, 1, False, T, TV, AT, WIN)
+    assert "not available" in str(e1.value)
+    sim.order_status = broken
+    sim.fail_next.add("flatten")
+    with pytest.raises(OrphanedPosition) as e2:  # flatten failed: still an orphan, read failure only in the text
+        await om.open_trade("A", "MNQ", plan, 1, False, T, TV, AT, WIN)
+    assert "could not read" in str(e2.value) and e2.value.trade.orphan
+
+    async def missing(acct, cid):
+        return {"found": False}
+
+    sim.order_status = missing
+    with pytest.raises(UnconfirmedError) as e3:
+        await om.open_trade("A", "MNQ", plan, 1, False, T, TV, AT, WIN)
+    assert "NOT found" in str(e3.value)

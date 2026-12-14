@@ -427,6 +427,9 @@ async def watchdog_once(app: FastAPI) -> None:
                 gap.check(st.clock.now(), st.ankh_link.connected)
         except Exception as e:
             log.error("watchdog.ankh_gap_error", error=type(e).__name__)
+    link = getattr(st, "ankh_link", None)
+    if link is not None and link.connected:  # D244: same leftover check on every watchdog pass (two reads, 2 s apart)
+        await _leftover_sweep(app)
     from app.signals import recovery
 
     try:  # lost signals: replay unprocessed heartbeats, flag a missed NOISE check minute (never silent)
@@ -537,6 +540,7 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
     log.info("ankh.connected", version=link.version, accounts=len(link.accounts))
     app.state.controller.notify("info", "AnkhReflect connected", f"add-on {link.version}", "broker")
     pinger = asyncio.create_task(link.ping_loop(session))  # app -> add-on health check (pong gives addon_rtt_ms)
+    sweep = asyncio.create_task(_leftover_sweep(app))  # D244: first snapshot after (re)connect
     try:
         while True:
             text = await ws.receive_text()
@@ -555,6 +559,7 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
         pass
     finally:
         pinger.cancel()
+        sweep.cancel()
         if link.detach(session):  # False when a newer add-on session already replaced this one
             log.error("ankh.disconnected")  # §1.8: never silent; live calls now fail closed
             app.state.controller.notify(
@@ -565,6 +570,20 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
             )
         else:
             log.info("ankh.old_session_closed")
+
+
+async def _leftover_sweep(app: FastAPI) -> None:
+    """D244: cancel AR- stop/target orders left working on a flat account (never raises; logged + notified)."""
+    from app.execution.adapters.ankhreflect import sweep_leftover_protective
+
+    try:
+        await sweep_leftover_protective(
+            app.state.ankh_link,
+            lambda lv, t, b, k: app.state.controller.notify(lv, t, b, k),
+            getattr(app.state, "ankh_leftover_confirm_s", 2.0),
+        )
+    except Exception as e:  # pragma: no cover - the sweep itself never raises
+        log.error("ankh.leftover_sweep_error", error=type(e).__name__)
 
 
 async def _close(ws: WebSocket, code: int) -> None:
@@ -604,9 +623,7 @@ def _start_live(app: FastAPI) -> list[asyncio.Task[None]]:
     with st.sessionmaker() as s:
         creds = {
             c.provider: c
-            for c in s.execute(
-                select(ApiCredential).where(ApiCredential.provider.in_(BROKER_BRIDGES))
-            ).scalars()
+            for c in s.execute(select(ApiCredential).where(ApiCredential.provider.in_(BROKER_BRIDGES))).scalars()
         }
         accts = {a.broker_account_id for a in s.execute(select(Account).where(Account.is_sim.is_(False))).scalars()}
     if len(creds) > 1:  # D194: never ambiguous which bridge sends orders → attach none, banner + log

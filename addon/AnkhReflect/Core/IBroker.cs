@@ -64,6 +64,16 @@ namespace AnkhReflect.Core
         public string OrderId, StopId, TpId;
     }
 
+    /// <summary>Read-only answer to order_status (D244): what NinjaTrader knows about AR-&lt;clOrdId&gt;-E/-S/-T.</summary>
+    public sealed class OrderStatusInfo
+    {
+        public bool Found;         // false: no entry order with that name in the account today
+        public string EntryState;  // NinjaTrader order state name, e.g. "Filled", "Working", "Rejected"
+        public int FilledQty;
+        public decimal? AvgPrice;  // null when nothing filled
+        public string StopId, StopState, TargetId, TargetState; // null when that order does not exist
+    }
+
     public sealed class FillEvent
     {
         public string Account, ExecutionId, OrderId, Contract;
@@ -95,9 +105,13 @@ namespace AnkhReflect.Core
         /// <summary>Cancels unfilled ENTRY orders only. Protective orders of an open position are NEVER cancelled here
         /// (that would strip its stop); returns how many protective orders were kept working.</summary>
         Task<int> CancelAllAsync(string account);
-        /// <summary>Cancels an unfilled ENTRY order only. Must throw BrokerException(unknown:false) for a protective order.</summary>
+        /// <summary>Cancels an unfilled ENTRY order, or a LEFTOVER AR-…-S/-T order when the account is flat in that instrument
+        /// (D244: NinjaTrader's PC-side OCO can leave a stop working after the target filled). Must throw
+        /// BrokerException(unknown:false) for any protective order while a position is open.</summary>
         Task CancelOrderAsync(string account, string orderId);
         Task FlattenAsync(string account);
+        /// <summary>READ-ONLY (never takes the mutation mutex, never changes anything): state of AR-&lt;clOrdId&gt;-E/-S/-T.</summary>
+        Task<OrderStatusInfo> OrderStatusAsync(string account, string clOrdId);
         BrokerStatus Status();
 
         /// <summary>All fills seen since the add-on started (re-sent as the history frame after every (re)connect).</summary>

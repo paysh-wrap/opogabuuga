@@ -63,7 +63,7 @@ namespace AnkhReflect.Core
             if (id.Length == 0) return Fail(id, "missing command id", false);
             if (op == null) return Fail(id, "missing op", false);
             bool mutation = IsMutation(op);
-            if (!mutation && op != "snapshot" && op != "status") return Fail(id, "unknown op " + Trunc(op), false);
+            if (!mutation && op != "snapshot" && op != "status" && op != "order_status") return Fail(id, "unknown op " + Trunc(op), false);
 
             Dictionary<string, object> args;
             try
@@ -162,6 +162,12 @@ namespace AnkhReflect.Core
                             { "connected", s.Connected }, { "accounts", new List<string>(s.Accounts) },
                         });
                     };
+                case "order_status": // read-only: never under the mutation mutex, never unknown
+                    {
+                        string acct = Account(a), cl = Json.Str(a, "clOrdId", true);
+                        if (cl.Length == 0 || cl.Length > 64) throw new ArgumentException("clOrdId");
+                        return async () => Wire.OrderStatus(await _broker.OrderStatusAsync(acct, cl).ConfigureAwait(false));
+                    }
                 case "place_bracket":
                     {
                         PlaceBracketRequest r = ParseBracket(a);
