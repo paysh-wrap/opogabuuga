@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -37,6 +38,7 @@ from app.execution.adapters.base import (
     Side,
 )
 from app.execution.adapters.crosstrade import UnconfirmedError
+from app.monitor import latency
 
 MIN_SECRET_LEN = 32
 MAX_FRAME_BYTES = 1_000_000
@@ -50,11 +52,22 @@ def _d(x: Any) -> Decimal:
         raise BrokerError(f"ankhreflect: bad number {x!r}") from e
 
 
+PING_EVERY_S = 5.0
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
 class AnkhLink:
     """The single add-on connection. `attach` refuses a second add-on while one is connected."""
 
-    def __init__(self, call_timeout_s: float = 10.0, stale_s: float = 30.0) -> None:
+    def __init__(self, call_timeout_s: float = 10.0, stale_s: float = 15.0) -> None:
+        # 15 s (was 30): the app pings every PING_EVERY_S and the add-on answers, so a live link is never silent that long
         self.call_timeout_s, self.stale_s = call_timeout_s, stale_s
+        self.addon_rtt_ms: float | None = None  # last app->add-on ping round trip (observation only)
+        self.pings_sent = 0
+        self._ping_t: int | None = None
         self._session = 0
         self._send: Callable[[str], Awaitable[None]] | None = None
         self._pending: dict[str, tuple[asyncio.Future[dict[str, Any]], bool]] = {}
@@ -68,7 +81,7 @@ class AnkhLink:
 
     @property
     def connected(self) -> bool:
-        """Attached AND heard from within `stale_s` (the add-on pings every 10 s). A silent link (PC asleep,
+        """Attached AND heard from within `stale_s` (the app pings every 5 s and the add-on answers). A silent link (PC asleep,
         half-open TCP) is not connected: calls fail closed at once instead of timing out as unknown outcomes."""
         if self._send is None or self.last_frame_at is None:
             return False
@@ -76,7 +89,7 @@ class AnkhLink:
 
     def attach(self, send: Callable[[str], Awaitable[None]], version: str, accounts: list[str]) -> int:
         """Returns a session number (0 = refused). A second add-on is refused while the current one is alive; a link
-        silent for `stale_s` (the add-on pings every 10 s) is treated as a dead socket and replaced, so a reconnect
+        silent for `stale_s` (the app pings every 5 s and the add-on answers) is treated as a dead socket and replaced, so a reconnect
         after a network drop is not locked out."""
         now = datetime.now(UTC)
         if self._send is not None:
@@ -89,6 +102,26 @@ class AnkhLink:
         self.connected_at = self.last_frame_at = now
         self.version, self.accounts = version[:40], [str(a)[:64] for a in accounts][:50]
         return self._session
+
+    async def ping(self) -> bool:
+        """Health check: send {"type":"ping","t":<ms>}; the add-on answers {"type":"pong","t":<same>}. Never raises."""
+        send = self._send
+        if send is None:
+            return False
+        t = _now_ms()
+        self._ping_t = t
+        try:
+            await send(json.dumps({"type": "ping", "t": t}))
+        except Exception:
+            return False
+        self.pings_sent += 1
+        return True
+
+    async def ping_loop(self, session: int, every_s: float = PING_EVERY_S) -> None:
+        """Ping every `every_s` while `session` is the attached one (run as a task by the websocket handler)."""
+        while self._send is not None and session == self._session:
+            await self.ping()
+            await asyncio.sleep(every_s)
 
     def detach(self, session: int | None = None) -> bool:
         """Socket gone: every pending call fails. A pending MUTATION may have happened → UnconfirmedError.
@@ -173,6 +206,14 @@ class AnkhLink:
             self.pnl.put_nowait(msg)
         elif kind == "ping":
             pass
+        elif kind == "pong":
+            t = msg.get("t")
+            if isinstance(t, int) and not isinstance(t, bool) and t == self._ping_t:
+                self._ping_t = None
+                rtt = _now_ms() - t
+                if 0 <= rtt < 600_000:
+                    self.addon_rtt_ms = float(rtt)
+                    latency.record("addon_rtt_ms", float(rtt))
         else:
             raise BrokerError(f"ankhreflect: unknown frame type {kind!r}")
 

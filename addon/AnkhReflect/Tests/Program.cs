@@ -641,6 +641,63 @@ namespace AnkhReflect.Tests
                 Eq(rc.FatalCode, 0);
                 cts.Cancel(); await run;
             });
+            T("wire: pong echoes the ping's t; anything else gets no answer", () =>
+            {
+                Eq(Wire.Pong("{\"type\":\"ping\",\"t\":1734200000123}"), "{\"type\":\"pong\",\"t\":1734200000123}");
+                foreach (string f in new[] { "{\"type\":\"ping\"}", "{\"type\":\"ping\",\"t\":\"x\"}", "{\"type\":\"ping\",\"t\":1.5}", "{\"type\":\"cmd\",\"t\":1}", "garbage", "[1]", "{\"type\":5}" })
+                    Eq(Wire.Pong(f), null, f);
+            });
+            T("relay: answers the app's ping with pong over the socket", async () =>
+            {
+                var fb = new FakeBroker();
+                var frames = new List<string>();
+                using var srv = new LocalServer();
+                srv.OnConnect = async (n, ws) =>
+                {
+                    await ws.SendAsync(Encoding.UTF8.GetBytes("{\"type\":\"ping\",\"t\":42}"), WebSocketMessageType.Text, true, CancellationToken.None);
+                    while (ws.State == WebSocketState.Open) { var m = await LocalServer.Read(ws); if (m == null) break; lock (frames) frames.Add(m); }
+                };
+                var rc = new RelayClient(Opt(srv), fb, new CommandDispatcher(fb), null);
+                using var cts = new CancellationTokenSource();
+                var run = rc.RunAsync(cts.Token);
+                await Until(() => { lock (frames) return frames.Contains("{\"type\":\"pong\",\"t\":42}"); });
+                cts.Cancel(); await run;
+            });
+            T("relay: watchdog aborts a silent socket and reconnects; frames keep it alive", async () =>
+            {
+                var fb = new FakeBroker();
+                using var srv = new LocalServer();
+                srv.OnConnect = async (n, ws) =>
+                {
+                    if (n >= 2) // keeps talking: must NOT be aborted
+                        while (ws.State == WebSocketState.Open)
+                        {
+                            try { await ws.SendAsync(Encoding.UTF8.GetBytes("{\"type\":\"ping\",\"t\":1}"), WebSocketMessageType.Text, true, CancellationToken.None); }
+                            catch { break; }
+                            await Task.Delay(100);
+                        }
+                    // n == 1: never sends anything (half-open link)
+                };
+                var op = Opt(srv); op.DeadAfter = TimeSpan.FromMilliseconds(500);
+                var rc = new RelayClient(op, fb, new CommandDispatcher(fb), null);
+                using var cts = new CancellationTokenSource();
+                var run = rc.RunAsync(cts.Token);
+                await Until(() => rc.Connects >= 2 && rc.State == RelayState.Connected, 5000);
+                Eq(rc.WatchdogAborts, 1);
+                await Task.Delay(1500);
+                Eq(rc.WatchdogAborts, 1, "a talking link is never aborted"); Eq(rc.Connects, 2);
+                cts.Cancel(); await run;
+            });
+            T("relay: reconnect backoff has bounded jitter", () =>
+            {
+                var o = new RelayOptions { BackoffMin = TimeSpan.FromSeconds(1), BackoffMax = TimeSpan.FromSeconds(30) };
+                Eq(RelayClient.BackoffMs(o, 0, 0.5), 1000.0);
+                Eq(RelayClient.BackoffMs(o, 0, 0.0), 800.0);
+                True(Math.Abs(RelayClient.BackoffMs(o, 0, 0.999999) - 1200.0) < 0.01);
+                Eq(RelayClient.BackoffMs(o, 20, 0.5), 30000.0);
+                True(RelayClient.BackoffMs(o, 20, 0.999999) <= 36000.0);
+                o.Jitter = 0; Eq(RelayClient.BackoffMs(o, 2, 0.9), 4000.0);
+            });
         }
 
         static void RegisterSelfTest()

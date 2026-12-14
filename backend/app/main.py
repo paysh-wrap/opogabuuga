@@ -476,6 +476,7 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
         return
     log.info("ankh.connected", version=link.version, accounts=len(link.accounts))
     app.state.controller.notify("info", "AnkhReflect connected", f"add-on {link.version}", "broker")
+    pinger = asyncio.create_task(link.ping_loop(session))  # app -> add-on health check (pong gives addon_rtt_ms)
     try:
         while True:
             text = await ws.receive_text()
@@ -489,6 +490,7 @@ async def ankh_session(app: FastAPI, ws: WebSocket) -> None:
     except WebSocketDisconnect:
         pass
     finally:
+        pinger.cancel()
         if link.detach(session):  # False when a newer add-on session already replaced this one
             log.error("ankh.disconnected")  # §1.8: never silent; live calls now fail closed
             app.state.controller.notify(

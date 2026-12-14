@@ -104,6 +104,19 @@ def test_relay_pairs_one_addon_carries_commands_and_detaches_on_close(client):
     assert any(n["title"] == "AnkhReflect disconnected" for n in st.controller.notices)
 
 
+def test_app_pings_addon_and_pong_records_rtt(client):
+    st = client.app.state
+    _save(st, "ankhreflect", SECRET)
+    link = st.ankh_link
+    with client.websocket_connect("/api/ankh/ws") as ws:
+        ws.send_text(_hello())
+        ping = json.loads(ws.receive_text())  # the first ping goes out right after pairing
+        assert ping["type"] == "ping" and isinstance(ping["t"], int)
+        ws.send_text(json.dumps({"type": "pong", "t": ping["t"]}))
+        assert _wait(lambda: link.addon_rtt_ms is not None)
+        assert link.pings_sent >= 1
+
+
 def test_start_live_attaches_ankhreflect_and_refuses_two_bridges(authed):
     st = authed.app.state
     _save(st, "ankhreflect", SECRET)

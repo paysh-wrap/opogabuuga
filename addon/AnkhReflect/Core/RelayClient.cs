@@ -1,5 +1,5 @@
 // Outbound WebSocket client to Paytience wss://<app>/api/ankh/ws (docs/ANKHREFLECT_SPEC.md).
-// hello -> history -> {ping every 10 s, pnl every <= 5 s, fill pushes, command replies}. Reconnects with backoff.
+// hello -> history -> {ping every 10 s, pong to the app's 5 s ping, dead-socket watchdog (15 s silent → reconnect), pnl every <= 5 s, fill pushes, command replies}. Reconnects with backoff.
 // Close codes 4401 (wrong secret), 4403 (no secret saved in Paytience), 4409 (another add-on connected) are FINAL:
 // reconnecting cannot fix them, so the client stops and says why. The token is never logged.
 using System;
@@ -27,6 +27,10 @@ namespace AnkhReflect.Core
         /// to the reconnect. That is not a second add-on: retry this many times, StaleDelay apart, before stopping.</summary>
         public int StaleRetries = 6; // server replaces a link silent for 30 s → 6 × 10 s covers it
         public TimeSpan StaleDelay = TimeSpan.FromSeconds(10);
+        /// <summary>No frame received for this long (the app pings every 5 s) = dead socket: abort and reconnect.</summary>
+        public TimeSpan DeadAfter = TimeSpan.FromSeconds(15);
+        /// <summary>Reconnect backoff is spread by ±Jitter (0.2 = ±20 %) so many restarts do not retry in lockstep.</summary>
+        public double Jitter = 0.2;
     }
 
     public sealed class RelayClient
@@ -39,12 +43,16 @@ namespace AnkhReflect.Core
         readonly Action<string> _log;
         readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
         ClientWebSocket _ws;
+        long _lastRxTicks;
+        static readonly Random _rng = new Random();
+        static readonly object _rngLock = new object();
 
         public RelayState State { get; private set; }
         /// <summary>Human-readable status for the settings window (never contains the token).</summary>
         public string StatusText { get; private set; }
         public int FatalCode { get; private set; }
         public int Connects { get; private set; }
+        public int WatchdogAborts { get; private set; }
         public event Action<RelayState, string> StatusChanged;
 
         public RelayClient(RelayOptions options, IBroker broker, CommandDispatcher dispatcher, Action<string> log)
@@ -117,7 +125,9 @@ namespace AnkhReflect.Core
                     return;
                 }
                 if (DateTime.UtcNow - started > TimeSpan.FromSeconds(30)) attempt = 0;
-                double ms = Math.Min(_o.BackoffMax.TotalMilliseconds, _o.BackoffMin.TotalMilliseconds * Math.Pow(2, Math.Min(attempt, 10)));
+                double u;
+                lock (_rngLock) u = _rng.NextDouble();
+                double ms = BackoffMs(_o, attempt, u);
                 attempt++;
                 Set(RelayState.Waiting, "Disconnected" + (err != null ? " (" + err + ")" : closeCode != 0 ? " (close " + closeCode + ")" : "")
                     + "; retrying in " + (int)(ms / 1000.0 + 0.5) + " s. New entries are refused by Paytience meanwhile.");
@@ -125,6 +135,14 @@ namespace AnkhReflect.Core
                 catch (OperationCanceledException) { break; }
             }
             Set(RelayState.Stopped, "Stopped");
+        }
+
+        /// <summary>Exponential backoff capped at BackoffMax, spread by ±Jitter. u in [0,1) (random in use, fixed in tests).</summary>
+        public static double BackoffMs(RelayOptions o, int attempt, double u)
+        {
+            double ms = Math.Min(o.BackoffMax.TotalMilliseconds, o.BackoffMin.TotalMilliseconds * Math.Pow(2, Math.Min(attempt, 10)));
+            double j = Math.Max(0.0, Math.Min(0.5, o.Jitter));
+            return Math.Max(0.0, ms * (1.0 + j * (2.0 * u - 1.0)));
         }
 
         async Task<int> ConnectOnceAsync(CancellationToken ct)
@@ -145,10 +163,12 @@ namespace AnkhReflect.Core
                 // Subscribe BEFORE reading history so a fill in between is not lost (Paytience dedups by executionId).
                 _broker.FillReceived += onFill; _broker.PnlUpdated += onPnl; subscribed = true;
                 await SendAsync(ws, Wire.History(_broker.SessionFills()), conn.Token).ConfigureAwait(false);
+                Interlocked.Exchange(ref _lastRxTicks, DateTime.UtcNow.Ticks);
                 Connects++;
                 Set(RelayState.Connected, "Connected to Paytience");
                 loops.Add(Task.Run(() => PingLoop(ws, conn.Token)));
                 loops.Add(Task.Run(() => PnlLoop(ws, conn.Token)));
+                loops.Add(Task.Run(() => WatchdogLoop(ws, conn.Token)));
                 return await ReceiveLoop(ws, conn.Token).ConfigureAwait(false);
             }
             finally
@@ -169,6 +189,7 @@ namespace AnkhReflect.Core
             while (true)
             {
                 WebSocketReceiveResult r = await ws.ReceiveAsync(new ArraySegment<byte>(buf), ct).ConfigureAwait(false);
+                Interlocked.Exchange(ref _lastRxTicks, DateTime.UtcNow.Ticks);
                 if (r.MessageType == WebSocketMessageType.Close)
                 {
                     int code = r.CloseStatus.HasValue ? (int)r.CloseStatus.Value : 0;
@@ -181,6 +202,13 @@ namespace AnkhReflect.Core
                 string text = Encoding.UTF8.GetString(ms.ToArray());
                 ms.SetLength(0);
                 if (r.MessageType != WebSocketMessageType.Text) continue;
+                string pong = Wire.Pong(text);
+                if (pong != null)
+                {
+                    try { await SendAsync(ws, pong, ct).ConfigureAwait(false); }
+                    catch (Exception) { } // socket ending: the receive loop reports it
+                    continue;
+                }
                 // Each command runs on its own task so a slow broker call never blocks the socket.
                 // A reply that cannot be sent (socket gone) is dropped: Paytience then treats the mutation as UNCONFIRMED
                 // and reconciles. Nothing is ever re-sent or re-run here.
@@ -205,6 +233,28 @@ namespace AnkhReflect.Core
                 }
             }
             catch (Exception) { /* connection ending: the receive loop reports it */ }
+        }
+
+        async Task WatchdogLoop(ClientWebSocket ws, CancellationToken ct)
+        {
+            // Half-open TCP (PC slept, Wi-Fi switched) never raises on receive: abort so RunAsync reconnects.
+            TimeSpan tick = TimeSpan.FromMilliseconds(Math.Max(50, Math.Min(1000, _o.DeadAfter.TotalMilliseconds / 5)));
+            try
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    await Task.Delay(tick, ct).ConfigureAwait(false);
+                    long last = Interlocked.Read(ref _lastRxTicks);
+                    if (DateTime.UtcNow - new DateTime(last, DateTimeKind.Utc) > _o.DeadAfter)
+                    {
+                        WatchdogAborts++;
+                        _log("No frame from Paytience for " + (int)_o.DeadAfter.TotalSeconds + " s: dead connection, reconnecting");
+                        try { ws.Abort(); } catch (Exception) { }
+                        return;
+                    }
+                }
+            }
+            catch (Exception) { }
         }
 
         async Task PnlLoop(ClientWebSocket ws, CancellationToken ct)
