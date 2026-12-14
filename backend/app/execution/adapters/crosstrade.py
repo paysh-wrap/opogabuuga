@@ -14,6 +14,7 @@ Fills: polled from GET /accounts/{a}/fills (verified format), deduped by executi
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -42,6 +43,7 @@ from app.execution.adapters.base import (
     Position,
     Side,
 )
+from app.monitor import latency
 
 BASE = "https://app.crosstrade.io/v1/api/tv"
 
@@ -91,8 +93,10 @@ class CrossTradeAdapter:
 
     # ---------- http ----------
     async def _req(self, method: str, path: str, body: dict[str, Any] | None = None, mutation: bool = False) -> Any:
+        t0 = time.monotonic()
         try:
             r = await self.http.request(method, BASE + path, headers=self._h, json=body)
+            latency.record("broker_http_ms", (time.monotonic() - t0) * 1000.0)
         except httpx.TimeoutException as e:
             if mutation:
                 raise UnconfirmedError(f"timeout on {path}; outcome unknown") from e

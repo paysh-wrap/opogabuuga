@@ -45,6 +45,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const s = sock.current!;
     s.onStatus = setUp;
+    s.onReconnect = () => void qc.invalidateQueries();
     const offs = Object.entries(EVENT_QUERIES).map(([ev, keys]) =>
       s.on(ev, (d) => {
         setLast(`${ev}:${String(d.id ?? d.account ?? d.signal ?? "")}`);

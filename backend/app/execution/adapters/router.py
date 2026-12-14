@@ -29,6 +29,7 @@ from app.execution.adapters.base import (
     Position,
 )
 from app.execution.adapters.sim import SimAdapter
+from app.monitor import latency
 
 log = structlog.get_logger()
 
@@ -168,7 +169,11 @@ class RoutingAdapter:
         ad = self._for(acct)
         if ad is not self.sim and not self.live_ok():
             raise LiveBlockedError("LIVE_BLOCKED: Live-Readiness Checklist not complete")
-        ack: BracketAck = await ad.place_bracket(acct, req)
+        t0 = time.monotonic()
+        try:
+            ack: BracketAck = await ad.place_bracket(acct, req)
+        finally:
+            latency.record("place_bracket_ms", (time.monotonic() - t0) * 1000.0)
         return ack
 
     async def modify_stop(self, acct: str, order_id: str, price: Decimal) -> bool:

@@ -1447,3 +1447,35 @@ environment). Both now get an ALLOWLIST plus only the explicit run env (the one 
 Accepted risk (owner choice): new upstream commits of that branch run unreviewed as the OS user at install time and on each bias
 run; the staging venv, keyless smoke check and scrubbed env limit recoverability and key exposure, not what code can read in
 files the same user may read. TradingAgents stays advice only (D176); no trading, risk, engine, management or phase code changed.
+
+## D235 (owner 2026-12-13: faster, stronger connection, millisecond-level visibility)
+No trading, risk, engine, management, phase, entry/exit or Lucid rule logic changed. Webhook freshness limits
+(`heartbeat_max_age_s` 30, `event_max_age_s` 90, `max_future_skew_s`) are untouched on purpose: they stop trading on old prices.
+- SQLite (`db.make_engine`): `timeout=30` + `PRAGMA busy_timeout=30000`, WAL kept: a writer waits up to 30 s for a busy lock instead of
+  failing after 5 s (a TradingAgents run once held the write lock and broke webhooks/logins). `synchronous=NORMAL` was deliberately
+  NOT added: in WAL it cannot corrupt, but the last committed transactions (a fill or trade row) can be lost on power loss / OS crash;
+  not acceptable for a live-money ledger. Test: tests/test_db_busy.py (second connection waits ~1 s, then writes).
+- Latency (`app/monitor/latency.py`, stdlib, monotonic clock, 300-sample window, p50/p95/max/last ms, observation only):
+  webhook_ack_ms (receive -> response returned), webhook_db_ms (ingest write), webhook_process_ms (background processing),
+  bar_lag_ms (bar close -> received), signal_to_order_ms (Controller.execute), place_bracket_ms (router), broker_http_ms (each
+  CrossTrade round trip). GET /api/monitor/latency (login required) + "Connection speed" card on Connections ("no samples yet" when
+  empty; gold `slow` badge when p95 > `monitor.latency_warn_ms`, 1000, added to all 9 plan yamls in place + `MonitorCfg`).
+  Synthetic (no network, TestClient, in-process): webhook ack p50 1.8 ms, p95 2.5 ms, max 3.6 ms over 25 heartbeats. Real
+  TradingView / broker latency cannot be measured without them; the card shows it live.
+- HTTP: the one shared `app.state.http` client now has connect timeout 5 s (read/write/pool = `http_timeout_s`) and a bounded
+  keep-alive pool (50 / 20 keep-alive, 30 s expiry). No transport retries on it (the CrossTrade adapter shares it: an order call is never
+  re-sent). Only idempotent GET retries: new `app/http_retry.get_with_retry` (2 retries, connect/read-timeout/protocol errors only,
+  jittered backoff) used by the calendar fetch. Left alone: CrossTrade `_req` (UnconfirmedError rules), connection testers, updater,
+  clock sync (share the client; clock sync already multi-host), TradingAgents/Trading-R1 loopback client (per run, localhost),
+  backtest ASGI client, AnkhReflect (WebSocket, no httpx). http2 not added (h2 not a dependency).
+- Webhook hot path: already ack-first (the response is returned, then `BackgroundTasks` runs processing). The ack path does ONE
+  commit (event + bar together). Deferring it would risk losing an accepted event on a crash (recovery replays from the stored row),
+  so nothing was deferred.
+- UI socket: backoff 0.5 s doubling, jitter 50-100 %, cap 10 s; ping every 5 s, server answers "pong", no frame for 15 s -> socket
+  closed + reconnect (half-open detected in 15-20 s); all queries are refetched after a reconnect; header live/reconnecting kept.
+
+## D236 (owner 2026-12-14 "Remove the rule that it has to be paper before tested")
+The AnkhReflect-specific wait (D194: accounts stay PAPER until the NinjaTrader add-on passes the Sim tests A4; spec phase A5, Connections
+card step 4) is removed. Code never enforced it (`_bridge_connected` only needs the add-on connected); the card text and spec now say so.
+NOT changed (non-negotiable 5): the Settings live toggle, the typed phrase "I ACCEPT LIVE RISK", the Live-Readiness Checklist
+(paper sessions, pre-flight, VERIFY values, broker read-back) and exactly-one-bridge. The add-on's own tests still exist under addon/AnkhReflect/Tests.

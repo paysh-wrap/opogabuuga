@@ -792,7 +792,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         await app.state.hub.add(ws)
         try:
             while True:
-                await ws.receive_text()  # pings from client keep the socket alive
+                msg = await ws.receive_text()  # pings from client keep the socket alive
+                if msg == "ping":  # D235: answer so the client can tell a half-open socket within ~15 s
+                    await ws.send_text("pong")
         except WebSocketDisconnect:
             pass
         finally:

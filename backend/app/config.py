@@ -1724,6 +1724,12 @@ class WebhookCfg(_M):
     realtime_max_lag_s: int = Field(default=90, ge=5, le=900)  # D112: 1m bar close → app receipt above this = DELAYED
 
 
+class MonitorCfg(_M):
+    """D235: connection-speed card. A metric whose p95 (ms) exceeds this shows a gold 'slow' badge. Display only."""
+
+    latency_warn_ms: int = Field(default=1000, ge=10, le=60_000)
+
+
 class ReliabilityCfg(_M):
     """Restart / lost-signal / feed-loss protection (session 14). Thresholds are rules config, never hardcoded."""
 
@@ -1849,6 +1855,7 @@ class RulesConfig(_M):
     indicators: IndicatorsCfg
     webhook: WebhookCfg
     reliability: ReliabilityCfg = ReliabilityCfg()
+    monitor: MonitorCfg = MonitorCfg()
     schedule: ScheduleCfg
     automation: AutomationCfg
     payouts: PayoutsCfg

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -43,6 +44,7 @@ from app.management.dynamic_trail import TrailParams
 from app.management.profit_lock import PROFIT_LOCK_REASON
 from app.management.trade_manage import ManageCfg
 from app.models import Account, AuditLog, Bar, Order, Payout, Signal, Trade, TradePlanRow
+from app.monitor import latency
 from app.monitor.feed import FeedDelayTracker
 from app.phases.mll_tracker import MllState, update_mll
 from app.phases.phase_engine import firm_max_micros, new_mll, stage_rules
@@ -59,7 +61,6 @@ from app.risk.cushion import (
     cushion_share,
 )
 from app.risk.early_close import entries_blocked as early_entries_blocked
-from app.risk.mgc_addon import is_mgc_mode, is_mgc_symbol, other_instrument_ok
 from app.risk.early_close import flatten_due
 from app.risk.eod_balance import watched_equity
 from app.risk.eval_mode import effective_risk_cfg, eval_mode_effective, one_to_one_for
@@ -68,18 +69,19 @@ from app.risk.fast_pass import (
     FastPassSize,
     ar_side_by_side,
     ar_side_cap,
+    budget_left,
+    combined_of_size,
     fast_pass_day_locked,
     fast_pass_lock,
     fast_pass_size,
     funded_day_stop_hit,
-    stage_switch_on,
     late_day_size,
     plan_fast_pass,
-    budget_left,
-    combined_of_size,
+    stage_switch_on,
 )
 from app.risk.hedge_lock import OpenPosition, hedge_conflict
 from app.risk.holder import RulesHolder
+from app.risk.mgc_addon import is_mgc_mode, is_mgc_symbol, other_instrument_ok
 from app.risk.risk_base import money, risk_base
 from app.risk.strategy_sizing import SizeTier, auto_contracts, plan_contracts, risk_cap
 from app.risk.tiers import FloorRules, RiskCfg
@@ -486,8 +488,12 @@ class Controller:
         )
 
     async def execute(self, signal_id: int, actor: str, only: list[int] | None = None) -> list[AccountResult]:
-        async with self.lock:
-            return await self._execute(signal_id, actor, only)
+        t0 = time.monotonic()
+        try:
+            async with self.lock:
+                return await self._execute(signal_id, actor, only)
+        finally:  # signal PASS -> all accounts' orders submitted (incl. waiting for the controller lock)
+            latency.record("signal_to_order_ms", (time.monotonic() - t0) * 1000.0)
 
     def _audit_fast_pass(
         self,

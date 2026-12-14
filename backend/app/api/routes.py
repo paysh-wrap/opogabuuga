@@ -45,7 +45,9 @@ def health(request: Request) -> dict[str, Any]:
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=256)
-    dev_password: str = Field("", max_length=256)  # A5: developer password gate at login (see Settings.require_dev_login)
+    dev_password: str = Field(
+        "", max_length=256
+    )  # A5: developer password gate at login (see Settings.require_dev_login)
 
 
 @router.post("/auth/login")
@@ -54,8 +56,11 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     client = request.client.host if request.client else "?"
     if st.login_limiter.blocked(client):
         raise HTTPException(429, "too many failed attempts, wait a minute")
-    if st.settings.require_dev_login:  # A5: no developer password, no entry — checked first so usernames can't be probed
+    if (
+        st.settings.require_dev_login
+    ):  # A5: no developer password, no entry — checked first so usernames can't be probed
         from app.api.dev import check_password
+
         if not check_password(body.dev_password):
             st.login_limiter.fail(client)
             audit.record(db, st.clock, body.username[:64], "auth.login_dev_failed", "", {"ip": client})
@@ -161,6 +166,14 @@ def tunnel_view(tm: Any, server_url: str) -> dict[str, Any]:
     return {"mode": "none", "public_url": "", "permanent": False, "error": ""}
 
 
+@router.get("/monitor/latency")
+def latency_view(request: Request, _: Principal = Depends(current_user)) -> dict[str, Any]:
+    """D235: rolling latency windows (last 300 samples per metric, ms). In-memory, resets on restart."""
+    from app.monitor import latency
+
+    return {"warn_ms": request.app.state.rules.rules.monitor.latency_warn_ms, "metrics": latency.BOARD.snapshot()}
+
+
 @router.get("/connections")
 async def list_connections(
     request: Request,
@@ -170,8 +183,11 @@ async def list_connections(
     st = request.app.state
     views = [_ankh_live(v, st) for v in conn.list_views(db, st.clock, await _extras(request))]
     # D203: the broker-route status stays visible on the checklist even while the bridge cards are hidden (no secrets)
-    bridges = {v["id"]: {"status": v["status"], "detail": v.get("detail", "")} for v in views
-               if v["id"] in ("ankhreflect", "crosstrade")}
+    bridges = {
+        v["id"]: {"status": v["status"], "detail": v.get("detail", "")}
+        for v in views
+        if v["id"] in ("ankhreflect", "crosstrade")
+    }
     if not ankh_unlocked(db):  # D195/D198: broker bridge options hidden until the developer password is entered
         views = [v for v in views if v["id"] not in DEV_ONLY]
     required = [v for v in views if v["required"]]
@@ -306,4 +322,12 @@ async def ta_models(request: Request, _: Principal = Depends(current_user)) -> d
 
 
 def http_client(timeout: float) -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=timeout, follow_redirects=False, headers={"User-Agent": "Paytience/0.1"})
+    """ONE long-lived client (keep-alive pool) shared by the broker adapter, testers, updater, calendar, clock sync.
+    D235: explicit connect timeout 5 s (read/write/pool = `timeout`) and a bounded keep-alive pool. No transport-level
+    retries here: the broker adapter shares this client and an order call must never be re-sent automatically."""
+    return httpx.AsyncClient(
+        timeout=httpx.Timeout(timeout, connect=min(5.0, timeout)),
+        limits=httpx.Limits(max_connections=50, max_keepalive_connections=20, keepalive_expiry=30.0),
+        follow_redirects=False,
+        headers={"User-Agent": "Paytience/0.1"},
+    )

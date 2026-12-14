@@ -17,6 +17,7 @@ from app import audit
 from app.api.deps import Principal, current_user
 from app.indicators.bars import tf_minutes
 from app.models import Event
+from app.monitor import latency
 from app.monitor.feed import feed_status
 from app.settings import REPO_ROOT
 from app.signals.service import SignalUpdate
@@ -55,10 +56,13 @@ async def after_accept(app: Any, acc: Accepted, replay: bool = False) -> None:
     st = app.state
     p = acc.payload
     st.inflight_events.add(p.id)
+    t0 = time.monotonic()
     try:
         await _process(app, acc, replay)
     finally:
         st.inflight_events.discard(p.id)
+        if not replay:
+            latency.record("webhook_process_ms", (time.monotonic() - t0) * 1000.0)
 
 
 async def _process(app: Any, acc: Accepted, replay: bool) -> None:
@@ -152,6 +156,8 @@ async def _process(app: Any, acc: Accepted, replay: bool) -> None:
         from app.monitor.feed import bar_lag_s, data_feed_status
 
         lag = bar_lag_s(p.bar_time_ms, st.clock.now())
+        if not replay:
+            latency.record("bar_lag_ms", lag * 1000.0)
         df = data_feed_status(p.data_feed, lag, st.rules.rules.webhook.realtime_max_lag_s)
         ss0 = st.market.states.get((acc.symbol, p.profile))
         if ss0 is not None and not replay:
@@ -211,6 +217,14 @@ async def dispatch_updates(st: Any, updates: list[SignalUpdate]) -> None:
 
 @router.post("/webhook/tradingview")
 async def tradingview(request: Request, background: BackgroundTasks) -> JSONResponse:
+    t_in = time.monotonic()
+    try:
+        return await _tradingview(request, background)
+    finally:  # receive -> response returned (the body is sent right after; processing runs after the response)
+        latency.record("webhook_ack_ms", (time.monotonic() - t_in) * 1000.0)
+
+
+async def _tradingview(request: Request, background: BackgroundTasks) -> JSONResponse:
     st = request.app.state
     ip = request.client.host if request.client else "?"
     if not st.webhook_limiter.allow(ip, time.monotonic()):
@@ -221,7 +235,7 @@ async def tradingview(request: Request, background: BackgroundTasks) -> JSONResp
     body = await request.body()
 
     def work() -> Any:
-        with st.sessionmaker() as s:
+        with latency.timer("webhook_db_ms"), st.sessionmaker() as s:
             return ingest(
                 s,
                 body,

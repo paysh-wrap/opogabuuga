@@ -313,7 +313,7 @@ PROVIDERS: tuple[Provider, ...] = (
             "Install NinjaTrader 8 (free) and log in with the Tradovate username/password Lucid gave you.",
             "Install the AnkhReflect add-on (phase A3) and paste the same pairing secret into its settings.",
             "Make up a random secret of 32+ characters, paste it here and Save.",
-            "Keep accounts on PAPER until AnkhReflect has passed the Sim tests (A4) and the Live-Readiness Checklist.",
+            "Going live uses the normal Live-Readiness Checklist and typed phrase (no AnkhReflect-only wait).",
         ),
     ),
     Provider(

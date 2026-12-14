@@ -1,5 +1,15 @@
-// Auto-reconnecting WebSocket (§2). Exponential backoff, keep-alive ping.
+// Auto-reconnecting WebSocket (§2). Exponential backoff + jitter (cap 10 s), ping/pong watchdog so a half-open socket
+// is dropped within ~15 s, and an onReconnect hook so the UI refetches what it missed (D235).
 type Handler = (data: Record<string, unknown>) => void;
+
+export const PING_MS = 5_000;
+export const DEAD_AFTER_MS = 15_000; // no frame (event or pong) for this long → treat the socket as dead
+export const MAX_BACKOFF_MS = 10_000;
+
+export function backoffMs(retry: number, rnd: () => number = Math.random): number {
+  const base = Math.min(MAX_BACKOFF_MS, 500 * 2 ** retry);
+  return Math.round(base * (0.5 + rnd() * 0.5)); // 50-100 % of the step: no thundering herd, never above the cap
+}
 
 export class LiveSocket {
   private ws: WebSocket | null = null;
@@ -8,7 +18,10 @@ export class LiveSocket {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ping: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
+  private lastRx = 0;
+  private everUp = false;
   onStatus: (up: boolean) => void = () => {};
+  onReconnect: () => void = () => {};
 
   constructor(private url: string) {}
 
@@ -35,24 +48,36 @@ export class LiveSocket {
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 0;
+      this.lastRx = Date.now();
       this.onStatus(true);
-      this.ping = setInterval(() => ws.readyState === 1 && ws.send("ping"), 25_000);
+      if (this.everUp) this.onReconnect(); // missed events while down → refetch
+      this.everUp = true;
+      if (this.ping) clearInterval(this.ping);
+      this.ping = setInterval(() => {
+        if (ws.readyState !== 1) return;
+        if (Date.now() - this.lastRx > DEAD_AFTER_MS) {
+          ws.close(); // half-open: the server stopped answering. onclose reconnects.
+          return;
+        }
+        ws.send("ping");
+      }, PING_MS);
     };
     ws.onmessage = (m) => {
+      this.lastRx = Date.now();
       try {
         const { event, data } = JSON.parse(String(m.data)) as { event: string; data: Record<string, unknown> };
         this.handlers.get(event)?.forEach((h) => h(data));
         this.handlers.get("*")?.forEach((h) => h({ event, ...data }));
       } catch {
-        /* ignore malformed frames */
+        /* pong or malformed frame */
       }
     };
     ws.onclose = () => {
+      if (this.ws !== ws) return; // an old socket closing late must not schedule a second reconnect
       this.onStatus(false);
       if (this.ping) clearInterval(this.ping);
       if (this.stopped) return;
-      const delay = Math.min(30_000, 1000 * 2 ** this.retry++);
-      this.timer = setTimeout(() => this.connect(), delay);
+      this.timer = setTimeout(() => this.connect(), backoffMs(this.retry++));
     };
   }
 }

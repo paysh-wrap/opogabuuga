@@ -490,6 +490,12 @@ def main() -> None:
 
     free_port_or_exit()  # again: the AI-tool install above can take minutes
     threading.Thread(target=open_when_ready, daemon=True).start()
+    try:  # a sleeping PC drops the TradingView feed + the broker link: keep Windows awake while the app runs
+        from app.keep_awake import start as keep_awake
+
+        keep_awake()
+    except Exception:  # noqa: BLE001 - never stop the launch over this
+        pass
     serve(host)
 
 

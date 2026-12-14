@@ -62,7 +62,8 @@ class Base(DeclarativeBase):
 def make_engine(url: str) -> Engine:
     kwargs: dict[str, Any] = {}
     if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
+        # timeout=30: a writer waits up to 30 s for a busy lock instead of failing "database is locked" after 5 s.
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
 
@@ -70,6 +71,7 @@ def make_engine(url: str) -> Engine:
         def _pragmas(dbapi_conn: Any, _rec: Any) -> None:
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
+            cur.execute("PRAGMA busy_timeout=30000")  # same wait, enforced by SQLite itself (mirrors timeout=30)
             cur.execute("PRAGMA journal_mode=WAL")
             cur.close()
 

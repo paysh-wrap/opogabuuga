@@ -83,6 +83,8 @@ copied (non-negotiable 6).
 - If **both** CrossTrade and AnkhReflect are saved, no live broker is attached. A banner asks the user to remove one,
   so it is never ambiguous which bridge sends orders.
 - Accounts stay PAPER until the full Live-Readiness Checklist passes (non-negotiable 5). Nothing here weakens it.
+- D236 (owner 2026-12-14): the AnkhReflect-only wait ("paper until the Sim tests A4 pass") is REMOVED. AnkhReflect counts as
+  `broker_connected` as soon as the add-on is connected; the general checklist, typed phrase and Settings toggle still apply.
 
 ## Phases
 | Phase | Scope | Tested |
@@ -91,4 +93,4 @@ copied (non-negotiable 6).
 | A2 | Relay endpoint, adapter, Connections card, live wiring, tests against a fake add-on | here (CI) |
 | A3 | NinjaTrader 8 add-on (C#) | the user's Windows PC: NinjaTrader Sim accounts |
 | A4 | Lost-connection and restart tests, paper run beside the app | the user's PC |
-| A5 | Counts toward the live checklist only after A4 passes | app |
+| A5 | ~~Counts toward the live checklist only after A4 passes~~ removed by the owner (D236): counts as soon as connected | app |

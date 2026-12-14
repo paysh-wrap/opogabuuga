@@ -12,6 +12,7 @@ import { etDateTime } from "../lib/time";
 import { isMandatoryConnection, isOptionalUrlConnection, PUBLIC_URL_NOTE } from "../lib/mandatory";
 import MandatoryChecklist from "../components/MandatoryChecklist";
 import DevUnlock from "../components/DevUnlock";
+import ConnectionSpeed from "../components/ConnectionSpeed";
 
 const GROUPS: [string, string][] = [
   ["signals", "Signals"],
@@ -268,6 +269,7 @@ export default function Connections() {
       </section>
 
       <MandatoryChecklist />
+      <ConnectionSpeed />
 
       {ti?.mode === "cloudflare" && (
         <p role="alert" data-testid="tunnel-banner" className="rounded-lg border border-gold bg-card p-3 text-sm text-goldLight">

@@ -15,6 +15,7 @@ import httpx
 
 from app.clock import to_et
 from app.engine.filters import NewsEvent
+from app.http_retry import get_with_retry
 
 URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 
@@ -45,7 +46,7 @@ def week_of(d: date) -> tuple[date, date]:
 
 async def fetch(http: httpx.AsyncClient) -> list[NewsEvent]:
     try:
-        r = await http.get(URL, headers={"User-Agent": "Paytience/1.0 (personal use)"})
+        r = await get_with_retry(http, URL, headers={"User-Agent": "Paytience/1.0 (personal use)"})
     except httpx.HTTPError as e:
         raise CalendarError(f"calendar fetch failed: {type(e).__name__}") from e
     if r.status_code != 200:

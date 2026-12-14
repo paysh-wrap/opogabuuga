@@ -477,6 +477,9 @@ webhook:
   max_body_bytes: 16384
   stale_after_bar_multiple: 2          # no heartbeat for 2× bar interval in session → STALE
 
+monitor:
+  latency_warn_ms: 1000             # D235: p95 above this (ms) -> gold 'slow' badge on the Connection speed card
+
 schedule:                              # ET; D34: before gold's 03:00 London window (was 06:00/06:10/06:40)
   reconcile_reset: "18:00"
   calendar: "02:30"
