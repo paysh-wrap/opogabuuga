@@ -85,37 +85,59 @@ namespace AnkhReflect.Tests
                 True(AutoSelfTest.ShouldRun(true, "0.2.0", "")); True(AutoSelfTest.ShouldRun(true, "0.2.0", "0.1.0"));
                 True(!AutoSelfTest.ShouldRun(true, "0.2.0", "0.2.0")); True(!AutoSelfTest.ShouldRun(false, "0.2.0", "")); True(!AutoSelfTest.ShouldRun(true, "", ""));
             });
+            T("auto-selftest: QuietNow = weekends and weekdays outside 06:00-17:00 ET", () =>
+            {
+                True(AutoSelfTest.QuietNow(new DateTime(2026, 12, 12, 10, 0, 0)));   // Saturday
+                True(AutoSelfTest.QuietNow(new DateTime(2026, 12, 14, 5, 59, 0)));   // Monday 05:59
+                True(!AutoSelfTest.QuietNow(new DateTime(2026, 12, 14, 6, 0, 0)));   // Monday 06:00
+                True(!AutoSelfTest.QuietNow(new DateTime(2026, 12, 14, 16, 59, 0))); // Monday 16:59
+                True(AutoSelfTest.QuietNow(new DateTime(2026, 12, 14, 17, 0, 0)));   // Monday 17:00
+            });
+            T("auto-selftest: market hours = skipped, link never touched, nothing sent", async () =>
+            {
+                var fb = new FakeBroker("LTP100K1", "Sim101"); string marked = null; int before = 0;
+                var o = await AutoSelfTest.RunAsync(fb, c => fb.LastPrice, (a, id) => "OCO-1", s => { }, "0.2.0", v => marked = v, CancellationToken.None, 20, 100, null, 2000, () => before++, () => new DateTime(2026, 12, 14, 10, 0, 0));
+                Eq(o, AutoSelfTestOutcome.Skipped); Eq(marked, null); Eq(before, 0); Eq(fb.PlaceCalls, 0);
+            });
+            T("auto-selftest: a real account with an open position = skipped, link never touched", async () =>
+            {
+                var fb = new FakeBroker("LTP100K1", "Sim101"); string marked = null; int before = 0;
+                await fb.PlaceBracketAsync(new PlaceBracketRequest { Account = "LTP100K1", Contract = "MNQ 12-26", Action = "buy", Qty = 1, OrderType = "market", StopLoss = 19900m, TakeProfit = 20100m, ClOrdId = "live-1" });
+                fb.PlaceCalls = 0;
+                var o = await AutoSelfTest.RunAsync(fb, c => fb.LastPrice, (a, id) => "OCO-1", s => { }, "0.2.0", v => marked = v, CancellationToken.None, 20, 100, null, 2000, () => before++, () => new DateTime(2026, 12, 13, 10, 0, 0));
+                Eq(o, AutoSelfTestOutcome.Skipped); Eq(marked, null); Eq(before, 0); Eq(fb.PlaceCalls, 0);
+            });
             T("auto-selftest: runs on Sim101 only, records the version, reports PASS", async () =>
             {
                 var fb = new FakeBroker("LTP100K1", "Sim101"); var lines = new List<string>(); string marked = null; int before = 0;
-                var o = await AutoSelfTest.RunAsync(fb, c => fb.LastPrice, (a, id) => "OCO-1", lines.Add, "0.2.0", v => marked = v, CancellationToken.None, 50, 1000, null, 2000, () => before++);
+                var o = await AutoSelfTest.RunAsync(fb, c => fb.LastPrice, (a, id) => "OCO-1", lines.Add, "0.2.0", v => marked = v, CancellationToken.None, 50, 1000, null, 2000, () => before++, () => new DateTime(2026, 12, 13, 10, 0, 0));
                 Eq(o, AutoSelfTestOutcome.Passed); Eq(marked, "0.2.0"); True(lines.Contains("RESULT: PASS")); Eq(before, 1);
                 True(lines.Any(l => l.Contains("account Sim101"))); True(!lines.Any(l => l.Contains("LTP100K1")));
             });
             T("auto-selftest: no Sim account = skipped, nothing sent, version NOT recorded", async () =>
             {
                 var fb = new FakeBroker("LTP100K1"); string marked = null;
-                var o = await AutoSelfTest.RunAsync(fb, c => 20000m, null, s => { }, "0.2.0", v => marked = v, CancellationToken.None, 20, 100, null, 2000);
+                var o = await AutoSelfTest.RunAsync(fb, c => 20000m, null, s => { }, "0.2.0", v => marked = v, CancellationToken.None, 20, 100, null, 2000, null, () => new DateTime(2026, 12, 13, 10, 0, 0));
                 Eq(o, AutoSelfTestOutcome.Skipped); Eq(marked, null);
                 Eq(fb.PlaceCalls + fb.FlattenCalls + fb.CancelAllCalls + fb.ModifyCalls, 0);
             });
             T("auto-selftest: no price within the timeout = skipped, not recorded", async () =>
             {
                 var fb = new FakeBroker("Sim101"); string marked = null;
-                var o = await AutoSelfTest.RunAsync(fb, c => null, null, s => { }, "0.2.0", v => marked = v, CancellationToken.None, 20, 100, null, 2000);
+                var o = await AutoSelfTest.RunAsync(fb, c => null, null, s => { }, "0.2.0", v => marked = v, CancellationToken.None, 20, 100, null, 2000, null, () => new DateTime(2026, 12, 13, 10, 0, 0));
                 Eq(o, AutoSelfTestOutcome.Skipped); Eq(marked, null); Eq(fb.PlaceCalls, 0);
             });
             T("auto-selftest: waits for a late price, then runs", async () =>
             {
                 var fb = new FakeBroker("Sim101"); int calls = 0; string marked = null;
-                var o = await AutoSelfTest.RunAsync(fb, c => ++calls < 4 ? (decimal?)null : fb.LastPrice, (a, id) => "OCO-1", s => { }, "0.3.0", v => marked = v, CancellationToken.None, 20, 5000, null, 2000);
+                var o = await AutoSelfTest.RunAsync(fb, c => ++calls < 4 ? (decimal?)null : fb.LastPrice, (a, id) => "OCO-1", s => { }, "0.3.0", v => marked = v, CancellationToken.None, 20, 5000, null, 2000, null, () => new DateTime(2026, 12, 13, 10, 0, 0));
                 Eq(o, AutoSelfTestOutcome.Passed); Eq(marked, "0.3.0");
             });
             T("auto-selftest: cancellation stops the wait without sending anything", async () =>
             {
                 var fb = new FakeBroker("Sim101"); var cts = new CancellationTokenSource(); cts.CancelAfter(60);
                 bool threw = false;
-                try { await AutoSelfTest.RunAsync(fb, c => null, null, s => { }, "0.2.0", v => { }, cts.Token, 20, 60000, null, 2000); }
+                try { await AutoSelfTest.RunAsync(fb, c => null, null, s => { }, "0.2.0", v => { }, cts.Token, 20, 60000, null, 2000, null, () => new DateTime(2026, 12, 13, 10, 0, 0)); }
                 catch (OperationCanceledException) { threw = true; }
                 True(threw); Eq(fb.PlaceCalls, 0);
             });

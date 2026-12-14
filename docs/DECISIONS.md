@@ -1529,3 +1529,8 @@ audited; no live gate, risk rule or bridge rule (D194 one bridge) changed. UNVER
 installer that speaks the STEP/RESULT contract).
 D238 addendum (owner 2026-12-14): after a run finishes (PASS or FAIL) the card shows "Copy pairing secret": `POST /api/dev/ankhreflect/setup/secret`
 (dev token + login + CSRF; 409 before a run has finished) copies the saved secret straight to the clipboard; it is never displayed on the page and every copy is audited (dev.ankh_secret_copied).
+
+## D240 (review R5, 2026-12-14): the add-on's automatic self-test only runs when it is quiet
+`AutoSelfTest` now skips (version NOT recorded, link never touched) on weekdays 06:00-17:00 ET and when any non-Sim account has an open
+position, a working order, or cannot be read; the NinjaTrader layer ALWAYS re-applies the Paytience link in a `finally` if the test
+switched it off (also after an exception or cancel). Tests: 69 add-on tests, NT8 stub build, interop 27/27. VERIFY on PC unchanged (D237).

@@ -46,6 +46,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             CancellationToken ct = _autoCts.Token;
             Task.Run(async () =>
             {
+                bool linkOff = false; // set only once the test really switched the Paytience link off
                 var lines = new List<string>();
                 Action<string> report = line => { lock (lines) lines.Add(line); Log(line); };
                 try
@@ -57,16 +58,20 @@ namespace NinjaTrader.NinjaScript.AddOns
                         AnkhSettings cur = AnkhSettings.Load(); cur.SelfTestedVersion = v; cur.Save();
                     };
                     // The link goes off only once a run is certain; AutoSelfTest.RunAsync skips without touching anything otherwise.
-                    var outcome = await AutoSelfTest.RunAsync(broker, broker.LastPrice, broker.OcoOf, report, Version, mark, ct, 5000, 600000, null, 10000, () => Stop());
+                    var outcome = await AutoSelfTest.RunAsync(broker, broker.LastPrice, broker.OcoOf, report, Version, mark, ct, 5000, 600000, null, 10000, () => { linkOff = true; Stop(); });
                     if (outcome != AutoSelfTestOutcome.Skipped)
                     {
-                        Apply(); // reconnect the Paytience link (it was off during the run)
                         string file = Path.Combine(NinjaTrader.Core.Globals.UserDataDir, "AnkhReflect-selftest-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".txt");
                         try { lock (lines) File.WriteAllLines(file, lines.ToArray(), Encoding.UTF8); Log("Self-test report written to " + file); } catch (Exception ex) { Log("Could not write the self-test report: " + ex.Message); }
                     }
                 }
                 catch (OperationCanceledException) { }
                 catch (Exception ex) { Log("AUTO-SELFTEST STOPPED  " + ex.GetType().Name + ": " + ex.Message); }
+                finally
+                {
+                    // ALWAYS bring the Paytience link back if the test took it away (also after an exception or a cancel).
+                    if (linkOff) { try { Apply(); } catch (Exception ex2) { Log("Could not reconnect the Paytience link: " + ex2.Message); } }
+                }
             });
         }
 

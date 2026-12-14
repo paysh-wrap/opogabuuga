@@ -26,6 +26,38 @@ namespace AnkhReflect.Core
             return l.FirstOrDefault(n => SelfTestRunner.AccountAllowed(n));
         }
 
+        /// <summary>True when it is safe to switch the Paytience link off for a test: weekends, and weekdays outside 06:00-17:00 Eastern
+        /// (the app trades 06:45-16:44 ET; a test must never take the link away while orders can be placed).</summary>
+        public static bool QuietNow(DateTime easternNow)
+        {
+            if (easternNow.DayOfWeek == DayOfWeek.Saturday || easternNow.DayOfWeek == DayOfWeek.Sunday) return true;
+            int minutes = easternNow.Hour * 60 + easternNow.Minute;
+            return minutes < 6 * 60 || minutes >= 17 * 60;
+        }
+
+        /// <summary>Eastern time from the PC clock (Windows id first, IANA id as a fallback).</summary>
+        public static DateTime EasternNow()
+        {
+            DateTime utc = DateTime.UtcNow;
+            foreach (string id in new[] { "Eastern Standard Time", "America/New_York" })
+            {
+                try { return TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(id)); } catch (Exception) { }
+            }
+            return utc.AddHours(-5); // last resort: EST; at worst the window is an hour off
+        }
+
+        /// <summary>Any account that is NOT a Sim account and has a position or a working order, or cannot be read: the test must not run.</summary>
+        public static string LiveExposure(IEnumerable<AccountSnapshot> snap)
+        {
+            foreach (AccountSnapshot x in snap ?? new AccountSnapshot[0])
+            {
+                if (SelfTestRunner.AccountAllowed(x.Name)) continue;
+                if (!string.IsNullOrEmpty(x.Error)) return x.Name + " is not readable";
+                if (x.Positions.Count != 0 || x.WorkingOrders.Count != 0) return x.Name + " has an open position or working order";
+            }
+            return null;
+        }
+
         public static bool ShouldRun(bool autoEnabled, string version, string testedVersion)
         {
             return autoEnabled && !string.IsNullOrEmpty(version) && !string.Equals(version, testedVersion ?? "", StringComparison.Ordinal);
@@ -35,9 +67,13 @@ namespace AnkhReflect.Core
         /// <param name="markTested">called with the version once a run really happened (never for a skip)</param>
         public static async Task<AutoSelfTestOutcome> RunAsync(IBroker broker, Func<string, decimal?> lastPrice, Func<string, string, string> ocoOf,
             Action<string> report, string version, Action<string> markTested, CancellationToken ct,
-            int pollMs = 5000, int maxWaitMs = 600000, Func<DateTime> now = null, int stepWaitMs = 10000, Action beforeRun = null)
+            int pollMs = 5000, int maxWaitMs = 600000, Func<DateTime> now = null, int stepWaitMs = 10000, Action beforeRun = null,
+            Func<DateTime> easternNow = null)
         {
             Func<DateTime> clock = now ?? (() => DateTime.UtcNow);
+            Func<DateTime> eastern = easternNow ?? EasternNow;
+            if (!QuietNow(eastern()))
+            { report("AUTO-SELFTEST SKIPPED  market hours (06:00-17:00 ET on weekdays). It will try again at the next NinjaTrader start outside those hours."); return AutoSelfTestOutcome.Skipped; }
             string contract = ContractMap.FrontQuarterly("MNQ", clock());
             DateTime end = DateTime.UtcNow.AddMilliseconds(maxWaitMs);
             string acct = null; string why = "";
@@ -56,6 +92,12 @@ namespace AnkhReflect.Core
                 await Task.Delay(pollMs, ct);
             }
             if (why.Length > 0) { report("AUTO-SELFTEST SKIPPED  " + why + ". It will try again at the next NinjaTrader start."); return AutoSelfTestOutcome.Skipped; }
+            // Never take the Paytience link away while a real account has anything open (or cannot be read).
+            string exposure = LiveExposure(await broker.SnapshotAsync());
+            if (exposure != null)
+            { report("AUTO-SELFTEST SKIPPED  " + exposure + ". It will try again at the next NinjaTrader start."); return AutoSelfTestOutcome.Skipped; }
+            if (!QuietNow(eastern()))
+            { report("AUTO-SELFTEST SKIPPED  market hours began while waiting."); return AutoSelfTestOutcome.Skipped; }
             // Never start on a Sim account that is busy: the runner itself also refuses a non-flat account.
             IReadOnlyList<AccountSnapshot> snap = await broker.SnapshotAsync();
             AccountSnapshot a = snap.FirstOrDefault(x => string.Equals(x.Name, acct, StringComparison.OrdinalIgnoreCase));
