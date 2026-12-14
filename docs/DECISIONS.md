@@ -1514,3 +1514,18 @@ R2 STALE_AT_EXECUTE: the bar's age is re-checked against the existing heartbeat/
 RemoteProtocolError on an order mutation are UNCONFIRMED (not "known not done"); ConnectError stays a plain failure.
 Open from the review (docs/results/connection_review/opus_overseer.md): wake on each fill, one snapshot per account, faster stop
 read-back, app->add-on ping + instanceId takeover, per-client UI queues, self-test only when flat (add-on), OCO/standing-orders (owner decisions).
+## D239 — One-tap AnkhReflect install & self-test (2026-12-14, owner request)
+What: Connections → Developer options (only while developer mode is unlocked) gets the button "Install & test AnkhReflect on this PC".
+`POST /api/dev/ankhreflect/setup` (dev token + login + CSRF; 409 while running; 400 when not Windows, setup files missing, or CrossTrade
+is saved) runs `addon/AnkhReflect/setup/Install-AnkhReflect.ps1 -NonInteractive -ServerUrl ws://127.0.0.1:<own port>/api/ankh/ws
+-SecretFromEnv ANKH_SECRET` once in the background (20 min hard limit); `GET .../setup/status` returns state, STEP badges, RESULT and the
+last 200 lines (polled every 2 s). Code: backend/app/api/ankh_setup.py, frontend/src/components/AnkhSetup.tsx; the desktop bundle ships
+addon/AnkhReflect Core, NT8, setup and README (desktop/paytience.spec; no Tests/interop/NT8check).
+Why: the owner is a non-technical trader; one click with a clear PASS/FAIL replaces the manual install.
+Safety: gated by the existing developer lock (no new password); if no pairing secret is saved, 48 random characters are generated and saved
+through the normal encrypted credential path; the secret reaches the script ONLY via the ANKH_SECRET env var in a scrubbed (allowlisted)
+environment, is never returned or logged, and is redacted from all stored output; localhost only; the self-test is Sim-only; start/finish
+audited; no live gate, risk rule or bridge rule (D194 one bridge) changed. UNVERIFIED on a real Windows/NinjaTrader PC (tested with a fake
+installer that speaks the STEP/RESULT contract).
+D238 addendum (owner 2026-12-14): after a run finishes (PASS or FAIL) the card shows "Copy pairing secret": `POST /api/dev/ankhreflect/setup/secret`
+(dev token + login + CSRF; 409 before a run has finished) copies the saved secret straight to the clipboard; it is never displayed on the page and every copy is audited (dev.ankh_secret_copied).
