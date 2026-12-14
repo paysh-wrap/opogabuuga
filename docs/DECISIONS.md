@@ -1447,3 +1447,17 @@ environment). Both now get an ALLOWLIST plus only the explicit run env (the one 
 Accepted risk (owner choice): new upstream commits of that branch run unreviewed as the OS user at install time and on each bias
 run; the staging venv, keyless smoke check and scrubbed env limit recoverability and key exposure, not what code can read in
 files the same user may read. TradingAgents stays advice only (D176); no trading, risk, engine, management or phase code changed.
+
+## D238 — One-tap AnkhReflect install & self-test (2026-12-14, owner request)
+What: Connections → Developer options (only while developer mode is unlocked) gets the button "Install & test AnkhReflect on this PC".
+`POST /api/dev/ankhreflect/setup` (dev token + login + CSRF; 409 while running; 400 when not Windows, setup files missing, or CrossTrade
+is saved) runs `addon/AnkhReflect/setup/Install-AnkhReflect.ps1 -NonInteractive -ServerUrl ws://127.0.0.1:<own port>/api/ankh/ws
+-SecretFromEnv ANKH_SECRET` once in the background (20 min hard limit); `GET .../setup/status` returns state, STEP badges, RESULT and the
+last 200 lines (polled every 2 s). Code: backend/app/api/ankh_setup.py, frontend/src/components/AnkhSetup.tsx; the desktop bundle ships
+addon/AnkhReflect Core, NT8, setup and README (desktop/paytience.spec; no Tests/interop/NT8check).
+Why: the owner is a non-technical trader; one click with a clear PASS/FAIL replaces the manual install.
+Safety: gated by the existing developer lock (no new password); if no pairing secret is saved, 48 random characters are generated and saved
+through the normal encrypted credential path; the secret reaches the script ONLY via the ANKH_SECRET env var in a scrubbed (allowlisted)
+environment, is never returned or logged, and is redacted from all stored output; localhost only; the self-test is Sim-only; start/finish
+audited; no live gate, risk rule or bridge rule (D194 one bridge) changed. UNVERIFIED on a real Windows/NinjaTrader PC (tested with a fake
+installer that speaks the STEP/RESULT contract).

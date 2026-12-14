@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
+import AnkhSetup from "./AnkhSetup";
 
 /** D195: developer password lock for the AnkhReflect option (hidden until unlocked; lock again in one click). */
 export default function DevUnlock() {
@@ -25,6 +26,7 @@ export default function DevUnlock() {
           <p className="mt-1">Unlocked — the AnkhReflect and CrossTrade cards are shown below.{" "}
             <button type="button" className="rounded-md border border-blue px-2 py-0.5 text-blue" onClick={() => lock.mutate()}>Lock</button>
           </p>
+          <AnkhSetup />
           <BridgeTest />
         </>
       ) : (

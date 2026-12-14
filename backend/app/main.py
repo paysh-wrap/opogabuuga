@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.types import Scope
 
 from app.api.ai_ledger import router as ai_ledger_router
+from app.api.ankh_setup import router as ankh_setup_router
 from app.api.automation import router as automation_router
 from app.api.backtest import router as backtest_router
 from app.api.dashboard import router as dashboard_router
@@ -777,6 +778,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.include_router(strategy_gates_router)  # D106: per-strategy gates (read-only)
     app.include_router(updates_router)
     app.include_router(system_router)  # D97: local-only shutdown for a newer start
+    app.include_router(ankh_setup_router)  # D238: one-tap add-on install (developer-only)
     app.include_router(dev_router)  # D195: developer lock for the AnkhReflect option
     app.add_middleware(DevTokenMiddleware)  # D201: dev mode per tab + per run (token in memory only)
 
