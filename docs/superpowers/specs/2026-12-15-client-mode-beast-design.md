@@ -141,7 +141,7 @@ gate. Rejected.
 ## 9. Trade messages and client-side safety
 
 Message (JSON, versioned `v`, sent relay → client):
-`{v, msg_id, trade_id, feed_id, action: ENTER|MOVE_STOP|EXIT|FLATTEN_ALL, instrument: MNQ|MES|MGC, side, qty,
+`{v, msg_id, trade_id, feed_id, action: ENTER|MOVE_STOP|EXIT|FLATTEN_ALL, instrument: MNQ|MGC, side, qty,
 stop, target, sent_at, expires_at, sig}`
 
 - Signed by the **developer app's signing key** (Ed25519); clients verify with the public key built into the app. The
@@ -360,3 +360,48 @@ at the broker (VERIFY per NinjaTrader connection type during the build).
 Exact table layouts, file names inside each package, the BTC price source and QR library, retry/backoff values,
 UI styling within the existing Paytience theme rules (§18 of CLAUDE.md: "Paytience" on every page, blue/gold fonts),
 and test structure — following the existing conventions in opogabuuga (pure modules, tests first, Decimal for money).
+
+## 24. Builder-check resolutions (reviewer read the doc cold; calls below are the designer's unless marked owner)
+
+- **Instruments:** MNQ and MGC only (MES was removed, D1/D192). Launch strategies trade MNQ.
+- **Engine wiring:** engine *logic* stays byte-for-byte. Adding a per-feed context (own settings copy, own hedge lock,
+  own day-stop/kill-switch state, own trade store) to the plumbing that calls the engine is allowed and required for
+  isolation. Acceptance for Phase 3: (a) isolation tests (owner and feeds cannot affect each other in any direction);
+  (b) replay parity: a feed's trades equal the owner's own paper run for the same inputs, settings and account state.
+- **Entry fills:** client ENTER is a market order; stop and target stay the feed's absolute prices. Skip the entry if the
+  live price is already more than a slippage tolerance (sent per instrument with the plan numbers, default 4 ticks MNQ /
+  2 ticks MGC) beyond the feed's entry, or if R:R after the fill would fall below the feed's minimum; flatten if the fill
+  lands at or beyond the stop. qty = min(feed qty, key max). One position per instrument per client account: if two
+  enabled strategies signal the same instrument, the first wins and the second is skipped ("Skipped: position already
+  open"); opposite side always skipped.
+- **Time-based flats when the client is offline:** the server sends, with the plan numbers, the day's flat deadlines
+  (16:40 auto flat, Lucid 16:45 cutoff, news flat windows, early closes). The client app runs a simple local timer that
+  flattens at those times even if the relay is unreachable. These are times, not rule code. Residual risk (client PC off
+  entirely) is shown in Help and the terms: broker-held stop/target only.
+- **Client daily-loss watch:** baseline = account value at the start of the CME session (18:00 ET previous day) from
+  NinjaTrader; measured on realized + open P&L; new entries stop when the loss reaches the plan's DLL minus a small
+  buffer (sent as a number). MLL tracking is NOT done client-side (it needs trailing-peak rule logic); Lucid's own MLL
+  stays the backstop, and Help says so.
+- **Stripe mapping:** on the first `checkout.session.completed`, store Stripe customer id + subscription id against the
+  key (from `client_reference_id`); later `invoice.paid` renewals match by subscription id. `invoice.payment_failed` →
+  owner notified, key runs into grace as normal; subscription cancelled → no more auto-renew, key expires normally.
+  Trial upgrade issues a NEW full key (shown once after payment, also emailed/Telegram-able by the owner); the trial key
+  just runs out. Referral: an invite link opens a sign-up page that creates a pending sign-up id (carrying referred-by)
+  used as `client_reference_id`; the new key inherits referred-by. Owner must enable Stripe Connect (Express) in test
+  mode before Phase 7.
+- **State authority:** the developer app owns configuration (keys' settings, feeds, payment/contact details, publish).
+  The relay owns events it witnesses (payments, first-use stamps for trials, connections, I've-paid claims) and writes
+  them to an append-only ledger that the developer app ingests; key expiry = derived from the ledger, so both sides
+  compute the same answer. If the developer app is down, the relay still renews from confirmed payments and enforces
+  cancel/expiry from its copy; on reconnect the app ingests the ledger. Config changes made while the relay is down are
+  pushed on reconnect.
+- **NinjaTrader bridge in the client:** the server side of the AnkhReflect protocol
+  (`backend/app/execution/adapters/ankhreflect.py` and the `/api/ankh/ws` endpoint) is extracted into beast
+  without engine imports; the add-on protocol (`docs/ANKHREFLECT_SPEC.md`) becomes part of `contract/`.
+- **Signing keys:** two keys. (1) Trade/config signing key on the server (Windows DPAPI-protected file), used for trade
+  messages and payment/contact details. (2) Update signing key, never on the server (GitHub encrypted secret).
+  Payment/contact details are additionally **pinned** by the client on first sight: if the Bitcoin address or Cashtag
+  ever changes, the client shows "Payment details changed — confirm with support before paying" until the change
+  arrives inside a signed app update. Key rotation: new public keys ship in a signed app update; the old key is refused
+  after a stated date.
+- **Feed account state:** OWNER DECISION — see open question below.
