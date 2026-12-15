@@ -133,6 +133,12 @@ namespace AnkhReflect.Core
                 Need(a0.NetLiq.HasValue, "snapshot readable", "netLiq " + a0.NetLiq + ", openPnl " + a0.OpenPnl + ", contract " + _contract);
                 Need(a0.Positions.Count == 0 && a0.WorkingOrders.Count == 0, "account starts flat with no working orders", Describe(a0) + " (the test refuses to start otherwise: clear Sim101 first)");
                 _lastPrice = _lastPrice ?? (c => null);
+                if (!referencePrice.HasValue)
+                {
+                    // the add-on subscribed on the first lookup; give the feed up to 15 s to deliver a tick
+                    DateTime until = DateTime.UtcNow.AddSeconds(15);
+                    while (DateTime.UtcNow < until) { decimal? v = _lastPrice(_contract); if (v.HasValue && v.Value > 0) break; await Task.Delay(250); }
+                }
                 Func<decimal> px = () => referencePrice ?? Price();
                 touched = true;
 

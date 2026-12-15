@@ -226,8 +226,18 @@ function IndicatorCard({ ind }: { ind: Indicator }) {
   );
 }
 
+const SHOW_CARDS_KEY = "pt_conn_show_cards";
+
 export default function Connections() {
   usePageTitle("Connections");
+  // One switch at the top shows or hides the connection cards; the ngrok card and everything else on the page stay.
+  const [showCards, setShowCards] = useState(() => {
+    try { return window.localStorage.getItem(SHOW_CARDS_KEY) !== "0"; } catch { return true; }
+  });
+  const flipCards = () => setShowCards((v) => {
+    try { window.localStorage.setItem(SHOW_CARDS_KEY, v ? "0" : "1"); } catch { /* storage blocked: this visit only */ }
+    return !v;
+  });
   const q = useQuery({ queryKey: ["connections"], queryFn: () => api<ConnectionsResponse>("/api/connections"), refetchInterval: 30_000 });
   if (q.isLoading) return <p role="status">Loading connections…</p>;
   if (q.error || !q.data) return <p role="alert">Could not load connections: {String(q.error?.message ?? "unknown")}</p>;
@@ -241,7 +251,13 @@ export default function Connections() {
   return (
     <div className="space-y-6">
       <section>
-        <TitleLockup wordmark="Connections &amp; API keys" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TitleLockup wordmark="Connections &amp; API keys" />
+          <button type="button" data-testid="toggle-cards" aria-pressed={showCards} onClick={flipCards}
+            className="rounded-md border border-blue px-3 py-1 text-sm font-semibold text-blue">
+            {showCards ? "Hide connection cards" : "Show connection cards"}
+          </button>
+        </div>
         <p className="mt-1 text-sm">Where to log in, where to get each key, and live status. Keys are encrypted, never shown again, and each card turns gold once its live test passes.</p>
         <div className="mt-4 rounded-xl border border-border bg-card p-3">
           <div className="flex items-center justify-between text-sm">
@@ -288,7 +304,7 @@ export default function Connections() {
       )}
 
       {GROUPS.map(([cat, title]) => {
-        const items = connections.filter((c) => c.category === cat);
+        const items = connections.filter((c) => c.category === cat && (showCards || c.id === "ngrok"));
         if (!items.length) return null;
         return (
           <section key={cat}>

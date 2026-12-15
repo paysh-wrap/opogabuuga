@@ -15,14 +15,14 @@ namespace AnkhReflect.Core
 
     public static class AutoSelfTest
     {
-        /// <summary>Playback101 (carries prices when Playback is connected), else Sim101, else the first allowed Sim* account, else null.</summary>
+        /// <summary>Sim101 (default; priced by the Simulated Data Feed), else Playback101, else the first allowed Sim* account, else null.</summary>
         public static string PickSimAccount(IEnumerable<string> names)
         {
             List<string> l = (names ?? new string[0]).ToList();
-            string pb = l.FirstOrDefault(n => string.Equals(n, "Playback101", StringComparison.OrdinalIgnoreCase));
-            if (pb != null) return pb;
             string s101 = l.FirstOrDefault(n => string.Equals(n, "Sim101", StringComparison.OrdinalIgnoreCase));
             if (s101 != null) return s101;
+            string pb = l.FirstOrDefault(n => string.Equals(n, "Playback101", StringComparison.OrdinalIgnoreCase));
+            if (pb != null) return pb;
             return l.FirstOrDefault(n => SelfTestRunner.AccountAllowed(n));
         }
 
@@ -52,6 +52,9 @@ namespace AnkhReflect.Core
             foreach (AccountSnapshot x in snap ?? new AccountSnapshot[0])
             {
                 if (SelfTestRunner.AccountAllowed(x.Name)) continue;
+                if (x.IsSimulated) continue; // simulation accounts (Playback, Backtest, ...) carry no real money
+                if (x.Disconnected) continue; // not connected in NinjaTrader: no order can reach it, with or without the Paytience link
+                if (string.Equals(x.Name, "Backtest", StringComparison.OrdinalIgnoreCase)) continue; // NinjaTrader's internal Strategy Analyzer account: simulated, often unreadable
                 if (!string.IsNullOrEmpty(x.Error)) return x.Name + " is not readable";
                 if (x.Positions.Count != 0 || x.WorkingOrders.Count != 0) return x.Name + " has an open position or working order";
             }

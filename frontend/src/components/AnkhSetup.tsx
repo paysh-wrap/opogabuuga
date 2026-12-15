@@ -33,6 +33,11 @@ export default function AnkhSetup() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["ankh-setup"] }),
     onError: (e) => setErr(e instanceof ApiError ? e.message : "could not start the setup"),
   });
+  const cancel = useMutation({
+    mutationFn: () => api<{ cancelled: boolean }>("/api/dev/ankhreflect/setup/cancel", { method: "POST" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ankh-setup"] }),
+    onError: (e) => setErr(e instanceof ApiError ? e.message : "could not cancel the setup"),
+  });
   const s = st.data;
   const state = s?.state ?? "idle";
   const steps = s?.steps ?? [];
@@ -59,6 +64,12 @@ export default function AnkhSetup() {
         className="mt-1 rounded-md border-2 border-blue px-3 py-1 font-semibold text-blue disabled:opacity-50">
         {running ? "Installing…" : "Install & test AnkhReflect on this PC"}
       </button>
+      {state === "running" && (
+        <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate()} data-testid="ankh-setup-cancel"
+          className="ml-2 mt-1 rounded-md border-2 border-gold px-3 py-1 font-semibold text-gold disabled:opacity-50">
+          {cancel.isPending ? "Cancelling…" : "Cancel"}
+        </button>
+      )}
       {err && <p className="mt-1 text-goldLight">{err}</p>}
       {steps.length > 0 && (
         <ol className="mt-2 space-y-1 text-xs" data-testid="ankh-setup-steps">

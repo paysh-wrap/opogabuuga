@@ -41,6 +41,8 @@ namespace AnkhReflect.Core
         public decimal? NetLiq;    // null = not available (never guessed)
         public decimal? OpenPnl;
         public string Error;       // set instead of data when this account cannot be read
+        public bool IsSimulated;   // NinjaTrader simulation account (Sim101, Playback, Backtest...): never real money
+        public bool Disconnected;  // its NinjaTrader connection is not connected: nothing can be traded on it from here
         public List<PositionInfo> Positions = new List<PositionInfo>();
         public List<WorkingOrderInfo> WorkingOrders = new List<WorkingOrderInfo>();
     }

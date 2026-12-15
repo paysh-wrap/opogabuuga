@@ -309,14 +309,20 @@ namespace NinjaTrader.NinjaScript.AddOns
             return Math.Round((decimal)v, 2);
         }
 
+        static bool IsSimAccount(Account a)
+        {
+            try { return a.Provider == Provider.Simulator || a.Provider == Provider.Playback || string.Equals(a.Name, "Backtest", StringComparison.OrdinalIgnoreCase); }
+            catch (Exception) { return false; }
+        }
+
         public Task<IReadOnlyList<AccountSnapshot>> SnapshotAsync()
         {
             AttachAccounts();
             var list = new List<AccountSnapshot>();
             foreach (Account a in Accounts())
             {
-                var s = new AccountSnapshot { Name = a.Name };
-                if (!IsUp(a)) { s.Error = "NinjaTrader connection not connected"; list.Add(s); continue; }
+                var s = new AccountSnapshot { Name = a.Name, IsSimulated = IsSimAccount(a) };
+                if (!IsUp(a)) { s.Error = "NinjaTrader connection not connected"; s.Disconnected = true; list.Add(s); continue; }
                 s.NetLiq = Money(a, AccountItem.NetLiquidation);
                 s.OpenPnl = Money(a, AccountItem.UnrealizedProfitLoss); // VERIFY: AccountItem.UnrealizedProfitLoss; NetLiquidation includes it
                 lock (a.Positions)

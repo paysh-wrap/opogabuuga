@@ -282,14 +282,10 @@ namespace NinjaTrader.NinjaScript.AddOns
                 ok = await Task.Run(async () =>
                 {
                     var broker = new NtBroker(AnkhController.Instance.Log);
-                    // Only Sim accounts: Playback101 when the Playback connection is up (it carries the prices there), else Sim101,
-                    // else the first account starting with "Sim". Anything else is refused by the runner too.
-                    string acct = null;
-                    foreach (string n in broker.AccountNames()) if (string.Equals(n, "Playback101", StringComparison.OrdinalIgnoreCase)) acct = n;
-                    if (acct == null)
-                    foreach (string n in broker.AccountNames()) if (string.Equals(n, "Sim101", StringComparison.OrdinalIgnoreCase)) acct = n;
-                    if (acct == null) foreach (string n in broker.AccountNames()) if (SelfTestRunner.AccountAllowed(n)) { acct = n; break; }
-                    if (acct == null) { report("REFUSED  no Sim account found in NinjaTrader (connect Simulated Data Feed / Playback first)."); return false; }
+                    // Only Sim accounts: Sim101 by default (priced by the Simulated Data Feed), else Playback101,
+                    // else the first allowed Sim* account. Anything else is refused by the runner too.
+                    string acct = AutoSelfTest.PickSimAccount(broker.AccountNames());
+                    if (acct == null) { report("REFUSED  no Sim account found in NinjaTrader (connect Simulated Data Feed first)."); return false; }
                     var runner = new SelfTestRunner(broker, broker.LastPrice, broker.OcoOf, report);
                     return await runner.RunAsync(acct, refPx);
                 });

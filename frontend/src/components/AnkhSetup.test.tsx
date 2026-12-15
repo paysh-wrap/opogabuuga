@@ -75,3 +75,24 @@ test("after completion the pairing secret is copied to the clipboard (never show
   expect(writeText).toHaveBeenCalledWith("S".repeat(48));
   expect(document.body.textContent).not.toContain("S".repeat(48));
 });
+
+test("Cancel shows only while running, stops the run and Install works again", async () => {
+  let state: "idle" | "running" | "fail" = "idle";
+  const posts: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (init?.method === "POST") posts.push(url);
+    if (url.endsWith("/setup/cancel")) { state = "fail"; return json({ cancelled: true }); }
+    if (url.endsWith("/api/dev/ankhreflect/setup")) { state = "running"; return json({ started: true }); }
+    return json({ state, steps: [], last_lines: [], result: state === "fail" ? "cancelled — click Install & test to try again" : "", started_at: null, finished_at: null });
+  });
+  render(<QueryClientProvider client={new QueryClient()}><AnkhSetup /></QueryClientProvider>);
+  fireEvent.click(await screen.findByText("Install & test AnkhReflect on this PC"));
+  expect(screen.queryByTestId("ankh-setup-cancel")).toBeNull();
+  fireEvent.click(await screen.findByTestId("ankh-setup-cancel", {}, { timeout: 5000 }));
+  const res = await screen.findByTestId("ankh-setup-result", {}, { timeout: 5000 });
+  expect(res.textContent).toMatch(/cancelled/);
+  expect(screen.queryByTestId("ankh-setup-cancel")).toBeNull();
+  expect(screen.getByText("Install & test AnkhReflect on this PC")).not.toBeDisabled();
+  expect(posts.filter((u) => u.endsWith("/setup/cancel")).length).toBe(1);
+});

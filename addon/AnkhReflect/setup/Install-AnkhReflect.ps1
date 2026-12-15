@@ -355,6 +355,87 @@ function Write-Diagnostics([string]$nt, [string]$destDir, [string]$ver) {
 # ---------------------------------------------------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------------------------------------------------
+function Invoke-AnkhNtCompile {
+    # NinjaTrader has no compile command; it compiles on F5 in the NinjaScript Editor. This opens the editor through the Control
+    # Center menu (UI Automation) when it is not open, brings it to the front, and sends F5 ONLY if the editor is the foreground
+    # window at that moment, so the key can never land in a chart or order window. Returns a short status text.
+    $p = @(Get-Process -Name 'NinjaTrader' -ErrorAction SilentlyContinue)[0]
+    if (-not $p) { return 'NinjaTrader is not running' }
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+    if (-not ('AnkhWin' -as [type])) {
+        Add-Type -Namespace '' -Name 'AnkhWin' -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'
+    }
+    $A = [Windows.Automation.AutomationElement]; $T = [Windows.Automation.TreeScope]
+    $byPid = New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)
+    function Find-Win([string]$key) {
+        # NinjaTrader windows: the Control Center has an empty Name (class ControlCenter); match on Name or ClassName.
+        $k = $key -replace ' ', ''
+        foreach ($w in $A::RootElement.FindAll($T::Children, $byPid)) { if (($w.Current.Name -replace ' ', '') -like "*$k*" -or $w.Current.ClassName -like "*$k*") { return $w } }
+        return $null
+    }
+    $ed = Find-Win 'NinjaScript Editor'
+    if (-not $ed) {
+        $cc = Find-Win 'ControlCenter'
+        if (-not $cc) { return 'Control Center window not found' }
+        $menuCond = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::MenuItem)
+        $new = $null; foreach ($m in $cc.FindAll($T::Descendants, $menuCond)) { if ($m.Current.Name -eq 'New') { $new = $m; break } }
+        if (-not $new) { return 'New menu not found' }
+        try { $new.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() } catch { return 'could not open the New menu' }
+        Start-Sleep -Milliseconds 700
+        $item = $null
+        foreach ($m in $A::RootElement.FindAll($T::Descendants, (New-Object Windows.Automation.AndCondition($byPid, $menuCond)))) { if ($m.Current.Name -like 'NinjaScript Editor*') { $item = $m; break } }
+        if (-not $item) { return 'NinjaScript Editor menu item not found' }
+        try { $item.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { return 'could not open the NinjaScript Editor' }
+        for ($i = 0; $i -lt 30 -and -not $ed; $i++) { Start-Sleep -Milliseconds 500; $ed = Find-Win 'NinjaScript Editor' }
+        if (-not $ed) { return 'NinjaScript Editor did not open' }
+        Start-Sleep -Seconds 2
+    }
+    $h = [IntPtr]$ed.Current.NativeWindowHandle
+    [AnkhWin]::ShowWindow($h, 9) | Out-Null
+    [AnkhWin]::SetForegroundWindow($h) | Out-Null
+    Start-Sleep -Milliseconds 500
+    if ([AnkhWin]::GetForegroundWindow() -ne $h) { return 'NinjaScript Editor could not be brought to the front; press F5 in it' }
+    [Windows.Forms.SendKeys]::SendWait('{F5}')
+    return 'sent F5 to the NinjaScript Editor'
+}
+
+function Add-AnkhSimDataFeed([string]$nt, [bool]$dry, [bool]$ntRunning) {
+    # Fresh NinjaTrader installs have no "Simulated Data Feed" connection (Connections > configure > Simulated Data Feed > Add).
+    # Adds the same <SimulatorOptions> entry NinjaTrader writes itself. Only while NinjaTrader is closed (it rewrites Config.xml on exit).
+    # Touches nothing else in Config.xml (it also holds saved logins); a timestamped backup is kept next to it.
+    $cfg = Join-Path $nt 'Config.xml'
+    if (-not (Test-Path -LiteralPath $cfg)) { return 'no Config.xml yet (start NinjaTrader once, close it, run setup again)' }
+    $doc = New-Object Xml.XmlDocument
+    $doc.PreserveWhitespace = $true
+    $doc.Load($cfg)
+    $co = $doc.SelectSingleNode('/*/ConnectOptions')
+    if (-not $co) { return 'Config.xml has no ConnectOptions section; add it by hand: Connections > configure > Simulated Data Feed > Add' }
+    # Connect-on-startup is set to true so Sim101 has prices without a click. It only affects this Simulated Data Feed entry;
+    # live connections (NinjaTrader, Tradovate, ...) keep their own setting and are never connected by this.
+    foreach ($n in $co.SelectNodes('SimulatorOptions')) {
+        $nm = $n.SelectSingleNode('Name')
+        if (-not ($nm -and $nm.InnerText -eq 'Simulated Data Feed')) { continue }
+        $cos = $n.SelectSingleNode('ConnectOnStartup')
+        if ($cos -and $cos.InnerText -eq 'true') { return 'already present, connects on startup' }
+        if ($dry) { return 'present; would set it to connect on startup (dry run)' }
+        if ($ntRunning) { return 'present, but NinjaTrader is open so connect-on-startup was not set: close NinjaTrader and run setup again' }
+        $backup = $cfg + '.ankh-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+        Copy-Item -LiteralPath $cfg -Destination $backup
+        if ($cos) { $cos.InnerText = 'true' } else { $e = $doc.CreateElement('ConnectOnStartup'); $e.InnerText = 'true'; $n.PrependChild($e) | Out-Null }
+        $doc.Save($cfg)
+        return "present; set to connect on startup (backup: $backup)"
+    }
+    if ($dry) { return 'would add (dry run)' }
+    if ($ntRunning) { return 'NinjaTrader is open, so not added now: close NinjaTrader and run setup again, or add it by hand: Connections > configure > Simulated Data Feed > Add' }
+    $frag = $doc.CreateDocumentFragment()
+    $frag.InnerXml = "  <SimulatorOptions>`r`n      <CanManageOrders>true</CanManageOrders>`r`n      <ConnectOnStartup>true</ConnectOnStartup>`r`n      <DisableL2Data>false</DisableL2Data>`r`n      <IsHdsEnabled>false</IsHdsEnabled>`r`n      <IsPasswordRequiredOnStartup>false</IsPasswordRequiredOnStartup>`r`n      <RunAsProcess>false</RunAsProcess>`r`n      <TypeName>NinjaTrader.Cbi.SimulatorOptions</TypeName>`r`n      <Mode>Live</Mode>`r`n      <Name>Simulated Data Feed</Name>`r`n      <Password />`r`n      <Provider>Simulator</Provider>`r`n      <User />`r`n      <TicksPerSecond>2</TicksPerSecond>`r`n      <TimerMilliseconds>500</TimerMilliseconds>`r`n    </SimulatorOptions>`r`n  "
+    $backup = $cfg + '.ankh-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    Copy-Item -LiteralPath $cfg -Destination $backup
+    $co.AppendChild($frag) | Out-Null
+    $doc.Save($cfg)
+    return "added (backup: $backup)"
+}
+
 function Invoke-AnkhInstall {
     $interactive = -not $NonInteractive
     $failed = $false
@@ -504,6 +585,10 @@ function Invoke-AnkhInstall {
             Step 6 'PASS' "wrote $setFile (enabled=true autoSelfTestOnStart=true selfTestNeeded=$needSelfTest; secret DPAPI-protected for user $env:USERNAME)"
         } catch { Step 6 'FAIL' ('Could not write settings.json: ' + $_.Exception.Message); Result 'FAIL' 'settings write failed'; return 1 }
     }
+    $ntOpen = $false
+    if ($isWin) { $ntOpen = (@(Get-Process -Name 'NinjaTrader' -ErrorAction SilentlyContinue).Count -gt 0) }
+    try { Step 6 'INFO' ('Simulated Data Feed connection: ' + (Add-AnkhSimDataFeed $nt ([bool]$DryRun) $ntOpen)) }
+    catch { Step 6 'INFO' ('Simulated Data Feed connection not added (' + $_.Exception.Message + '); add it by hand: Connections > configure > Simulated Data Feed > Add') }
 
     # ---- 7..10 wait for NinjaTrader -------------------------------------------------------------------------------
     $logFile = Join-Path $nt 'AnkhReflect\ankhreflect.log'
@@ -529,7 +614,21 @@ function Invoke-AnkhInstall {
         $compiled = $false
         $nextNote = Get-Date
         while ((Get-Date) -lt $deadline) {
-            if (Test-CustomDllHasAnkh $nt $since) { $compiled = $true; break }
+            # Sources unchanged this run: NinjaTrader will not rebuild, so a DLL newer than the newest add-on source counts.
+            $compileSince = $since
+            if ($copyStatus -eq 'unchanged') {
+                $newest = Get-ChildItem -LiteralPath (Join-Path $nt 'bin\Custom\AddOns\AnkhReflect') -Filter '*.cs' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+                if ($newest) { $compileSince = $newest.LastWriteTime }
+            }
+            if (Test-CustomDllHasAnkh $nt $compileSince) { $compiled = $true; break }
+            # NinjaTrader does not compile new add-on files by itself: press F5 for the user (at most twice, 60 s apart).
+            if ($isWin -and -not $DryRun) {
+                if (-not $f5At) { $f5At = (Get-Date).AddSeconds(45); $f5Tries = 0 }
+                if ($f5Tries -lt 2 -and (Get-Date) -ge $f5At -and @(Get-Process -Name 'NinjaTrader' -ErrorAction SilentlyContinue).Count -gt 0) {
+                    $f5Tries++; $f5At = (Get-Date).AddSeconds(60)
+                    try { Step 8 'INFO' ('auto-compile: ' + (Invoke-AnkhNtCompile)) } catch { Step 8 'INFO' ('auto-compile failed (' + $_.Exception.Message + '); press F5 in New > NinjaScript Editor') }
+                }
+            }
             if ((Get-Date) -ge $nextNote) { Step 8 'WAIT' 'waiting for NinjaTrader.Custom.dll to contain AnkhReflect (restart NinjaTrader / press F5 in the NinjaScript Editor)'; $nextNote = (Get-Date).AddSeconds(30) }
             Start-Sleep -Seconds $PollSeconds
         }

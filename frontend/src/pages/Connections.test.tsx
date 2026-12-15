@@ -166,3 +166,16 @@ test("TradingAgents card shows the tracked branch, installed commit and the last
   expect(within(card).getByTestId("ta-latest")).toHaveTextContent("never installed");
   expect(within(card).getByTestId("ta-update-error")).toHaveTextContent("pip install failed (exit 1)");
 });
+
+test("one switch at the top hides the connection cards; the ngrok card stays", async () => {
+  const p = ngrokPayload({ mode: "ngrok", ngrok_domain: "me.ngrok-free.app", public_url: "https://me.ngrok-free.app", permanent: true, error: "" });
+  p.connections = [...p.connections, { ...base, id: "databento", name: "Databento (historical futures data)", status: "not_set" }];
+  setup([p]);
+  await screen.findByTestId("conn-databento");
+  await userEvent.click(screen.getByTestId("toggle-cards"));
+  expect(screen.queryByTestId("conn-databento")).toBeNull();
+  expect(screen.getByTestId("conn-ngrok")).toBeInTheDocument();
+  expect(screen.getByTestId("toggle-cards")).toHaveTextContent("Show connection cards");
+  await userEvent.click(screen.getByTestId("toggle-cards"));
+  expect(await screen.findByTestId("conn-databento")).toBeInTheDocument();
+});

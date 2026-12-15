@@ -71,6 +71,8 @@ class SetupRun:
         self.result = ""
         self.started_at: str | None = None
         self.finished_at: str | None = None
+        self.proc: subprocess.Popen[str] | None = None
+        self.cancelled = False
 
     def status(self) -> dict[str, Any]:
         with self.lock:
@@ -119,6 +121,11 @@ def _run(app: Any, run: SetupRun, cmd: list[str], env: dict[str, str], secret: s
             encoding="utf-8",
             errors="replace",
         )
+        with run.lock:
+            run.proc = proc
+            cancel_now = run.cancelled
+        if cancel_now:  # Cancel arrived before the process existed
+            proc.kill()
 
         def _kill() -> None:
             timed_out.set()
@@ -137,7 +144,10 @@ def _run(app: Any, run: SetupRun, cmd: list[str], env: dict[str, str], secret: s
     except OSError as e:
         run.add_line(f"cannot start PowerShell ({type(e).__name__})", secret)
     with run.lock:
-        if timed_out.is_set():
+        run.proc = None
+        if run.cancelled:
+            run.state, run.result = "fail", "cancelled — click Install & test to try again"
+        elif timed_out.is_set():
             run.state, run.result = "fail", f"stopped: took longer than {TIME_LIMIT_S // 60} minutes"
         elif code == 0:
             run.state = "pass"
@@ -215,6 +225,7 @@ async def start_setup(
             raise HTTPException(409, "the AnkhReflect setup is already running")
         run.state, run.result = "running", ""
         run.steps, run.lines = [], deque(maxlen=MAX_LINES)
+        run.proc, run.cancelled = None, False
         run.started_at, run.finished_at = request.app.state.clock.now().isoformat(), None
     audit.record(db, request.app.state.clock, p.user.username, "dev.ankh_setup_started", "ankhreflect", {"port": port})
     db.commit()
@@ -222,6 +233,31 @@ async def start_setup(
         target=_run, args=(request.app, run, cmd, env, secret, p.user.username), daemon=True, name="ankh-setup"
     ).start()
     return {"started": True}
+
+
+@router.post("/setup/cancel")
+def cancel_setup(
+    request: Request, p: Principal = Depends(current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """Stop a running install so it can be started again without restarting Paytience. Ends ONLY the installer
+    process, never NinjaTrader (which the installer starts as a separate process); the Sim-only self-test inside
+    NinjaTrader is not touched."""
+    if not ankh_unlocked(db):
+        raise HTTPException(403, "unlock the developer options first")
+    run = _run_state(request.app)
+    with run.lock:
+        if run.state != "running":
+            return {"cancelled": False}
+        run.cancelled = True
+        proc = run.proc
+    if proc is not None:
+        try:
+            proc.kill()  # the reader thread then sees EOF and marks the run "fail: cancelled"
+        except OSError:
+            pass
+    audit.record(db, request.app.state.clock, p.user.username, "dev.ankh_setup_cancelled", "ankhreflect")
+    db.commit()
+    return {"cancelled": True}
 
 
 @router.get("/setup/status")

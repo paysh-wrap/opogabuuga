@@ -156,3 +156,19 @@ def test_copy_secret_only_after_finish(authed, monkeypatch):
     assert r.status_code == 200 and r.json()["secret"] == _secret(authed)
     with authed.app.state.sessionmaker() as db:
         assert any(a.action == "dev.ankh_secret_copied" for a in db.query(AuditLog).all())
+
+
+def test_cancel_stops_run_and_allows_restart(authed, monkeypatch):
+    _mode(monkeypatch, "sleep")
+    assert authed.post("/api/dev/ankhreflect/setup/cancel").status_code == 403  # developer mode locked
+    _unlock(authed)
+    assert authed.post("/api/dev/ankhreflect/setup/cancel").json() == {"cancelled": False}  # nothing running
+    assert authed.post("/api/dev/ankhreflect/setup").status_code == 200
+    assert authed.post("/api/dev/ankhreflect/setup/cancel").json() == {"cancelled": True}
+    s = _finish(authed, timeout=5.0)  # the fake installer sleeps 30 s: finishing in time proves it was stopped
+    assert s["state"] == "fail" and "cancelled" in s["result"]
+    with authed.app.state.sessionmaker() as db:
+        assert any(a.action == "dev.ankh_setup_cancelled" for a in db.query(AuditLog).all())
+    _mode(monkeypatch, "pass")
+    assert authed.post("/api/dev/ankhreflect/setup").status_code == 200  # can start again without a restart
+    assert _finish(authed)["state"] == "pass"
