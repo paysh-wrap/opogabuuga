@@ -8,7 +8,10 @@ interface LatencyResponse { warn_ms: number; metrics: Record<string, Stat> }
 export const SPEED_ROWS: [string, string][] = [
   ["webhook_ack_ms", "Webhook receive → reply"],
   ["webhook_db_ms", "Webhook database write"],
-  ["webhook_process_ms", "Webhook processing"],
+  ["webhook_process_ms", "Webhook processing (total)"],
+  ["webhook_lock_wait_ms", "· waiting for the same chart"],
+  ["webhook_strategy_ms", "· strategy check"],
+  ["webhook_after_ms", "· exits, stops, feed check"],
   ["bar_lag_ms", "Bar close → received"],
   ["signal_to_order_ms", "Signal → orders submitted"],
   ["place_bracket_ms", "Broker order call"],

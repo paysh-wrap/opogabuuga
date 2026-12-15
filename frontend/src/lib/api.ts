@@ -114,7 +114,7 @@ export interface ConnectionsResponse {
   connections: Connection[];
   bridges?: Record<string, { status: string; detail: string }>; // D203
   indicators: Indicator[];
-  summary: { connected: number; total: number; required_ready: boolean };
+  summary: { connected: number; total: number; required_ready: boolean; missing?: string[] };
   webhook_path: string;
   master_key_set: boolean;
 }

@@ -1595,3 +1595,7 @@ The app's button text says to close NinjaTrader first and connect Simulated Data
 
 ## D248 (readiness row is ngrok, 2026-12-15)
 - User asked to take the "Public HTTPS URL for TradingView" row off and show ngrok instead. The row (id `public_url`, still optional per D178) is now "ngrok (permanent webhook)": Running + URL when ngrok runs; "Not needed" when an own domain / own tunnel is in use; otherwise "Not running" with the reason, and a note when the temporary Cloudflare link is the fallback.
+
+## D249 (connections badge + webhook timing, 2026-12-15)
+- Header "Connections x/y" counts required cards plus optional cards that were set up; an optional card never set up is not "missing", and the alternatives of a working route (AnkhReflect vs CrossTrade/Tradovate, ngrok vs own tunnel) are not counted. The badge links to Connections and names what is not connected.
+- Webhook processing is now split on the Connection speed card: waiting for the same chart (lock), strategy check, and exits/stops/feed check. Order sending stays on its own row. Speed-up waits for these real numbers from his PC.

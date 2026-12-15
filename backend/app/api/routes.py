@@ -28,6 +28,30 @@ DEV_ONLY = frozenset({
 })  # fmt: skip
 
 
+# D249 (user 2026-12-15, "13/16 … what's not connected?"): one route is enough. When one card of a pair is working,
+# its alternatives are not counted as missing.
+_ALTERNATIVES: dict[str, tuple[str, ...]] = {
+    "ankhreflect": ("crosstrade", "tradovate"),
+    "crosstrade": ("ankhreflect", "tradovate"),
+    "ngrok": ("tunnel",),
+    "tunnel": ("ngrok",),
+}
+
+
+def _counted(views: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Cards the header badge counts: required ones, plus optional ones that were set up (an optional card never set up
+    is a choice, not a missing connection), minus alternatives of a card that already works."""
+    ok = {v["id"] for v in views if v["status"] in ("connected", "saved")}
+    covered = {alt for cid in ok for alt in _ALTERNATIVES.get(cid, ())}
+    return [
+        v
+        for v in views
+        if v["status"] != "link"
+        and (v["required"] or v["status"] != "not_set")
+        and (v["id"] in ok or v["id"] not in covered)
+    ]
+
+
 @router.get("/health")
 def health(request: Request) -> dict[str, Any]:
     st = request.app.state
@@ -191,13 +215,15 @@ async def list_connections(
     if not ankh_unlocked(db):  # D195/D198: broker bridge options hidden until the developer password is entered
         views = [v for v in views if v["id"] not in DEV_ONLY]
     required = [v for v in views if v["required"]]
+    counted = _counted(views)
     return {
         "connections": views,
         "bridges": bridges,
         "indicators": conn.indicator_views(db, st.clock) if ankh_unlocked(db) else [],  # D199: Pine sources = dev only
         "summary": {
-            "connected": sum(v["status"] in ("connected", "saved") for v in views),
-            "total": sum(v["status"] != "link" for v in views),
+            "connected": sum(v["status"] in ("connected", "saved") for v in counted),
+            "total": len(counted),
+            "missing": [v["name"] for v in counted if v["status"] not in ("connected", "saved")],
             "required_ready": all(v["status"] == "connected" for v in required),
         },
         "webhook_path": "/api/webhook/tradingview",

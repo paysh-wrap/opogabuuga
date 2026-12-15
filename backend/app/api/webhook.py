@@ -70,8 +70,11 @@ async def _process(app: Any, acc: Accepted, replay: bool) -> None:
     p = acc.payload
     key = f"{acc.symbol}-{p.profile}"
     lock = st.signal_locks.setdefault(key, asyncio.Lock())
+    t_wait = time.monotonic()
     async with lock:  # one evaluation at a time per symbol+profile (webhooks for one bar arrive concurrently)
+        t_in = time.monotonic()
         if not replay:
+            latency.record("webhook_lock_wait_ms", (t_in - t_wait) * 1000.0)  # D249: where processing time goes
             st.market.apply(acc.symbol, p)
 
         def strategies() -> Any:  # D55: NOISE / fade / AI strategies from the stored 1-minute TradingView bars
@@ -123,6 +126,9 @@ async def _process(app: Any, acc: Accepted, replay: bool) -> None:
             failed = True
         else:
             failed = False
+        if not replay:
+            latency.record("webhook_strategy_ms", (time.monotonic() - t_in) * 1000.0)
+    t_after = time.monotonic()
     if not failed:  # a crash between here and the exits is covered by the persisted exit markers (exit_watchdog)
         await _run_sync(st, lambda: _mark_processed(st, p.id))
     now = time.monotonic()
@@ -194,6 +200,8 @@ async def _process(app: Any, acc: Accepted, replay: bool) -> None:
                 if (x := st.market.states.get((acc.symbol, prof))) is not None
             }
             await ctl.defence_check(acc.symbol, p.price.h, p.price.l, ss.mso, ss.mso_events, by_profile)
+    if not replay:  # D249: exits, runner stops, feed checks and UI updates (order sending is timed on its own)
+        latency.record("webhook_after_ms", (time.monotonic() - t_after) * 1000.0)
     await dispatch_updates(st, updates, bar_time_ms=p.bar_time_ms, event=p.event)
 
 

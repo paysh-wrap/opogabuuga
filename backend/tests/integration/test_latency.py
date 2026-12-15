@@ -45,6 +45,8 @@ def test_webhook_records_and_acks_before_processing(authed):
     assert m["metrics"]["webhook_db_ms"]["count"] == 1
     assert m["metrics"]["webhook_process_ms"]["count"] == 1  # background task ran after the response
     assert m["metrics"]["bar_lag_ms"]["count"] == 1
+    for k in ("webhook_lock_wait_ms", "webhook_strategy_ms", "webhook_after_ms"):  # D249: processing split up
+        assert m["metrics"][k]["count"] == 1, k
 
 
 def test_synthetic_ack_benchmark(authed, capsys):

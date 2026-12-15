@@ -104,10 +104,12 @@ export default function Header() {
           </a>
         )}
         {s && (
-          <span data-testid="conn-summary" className="text-xs text-blueLight">
+          <a href="/connections" data-testid="conn-summary" className="text-xs text-blueLight"
+            title={s.missing?.length ? `Not connected: ${s.missing.join(", ")}` : "Everything in use is connected"}>
             Connections <b className="text-gold">{s.connected}/{s.total}</b>
             {s.required_ready ? " · ready" : " · required missing"}
-          </span>
+            {!!s.missing?.length && <span data-testid="conn-missing"> · not connected: {s.missing.join(", ")}</span>}
+          </a>
         )}
         <Ticker />
         <HeaderStatus />
