@@ -66,11 +66,16 @@ test("broker and feed edge cases", () => {
   const never = buildChecklist({ conns: conns([c("tradingview", "waiting", { detail: "Waiting for the first TradingView heartbeat" })]) });
   expect(state(never, "heartbeat")).toBe("fail");
   const cf = buildChecklist({ conns: conns([c("ngrok", "failed", { tunnel: { mode: "cloudflare", public_url: "https://x.trycloudflare.com", permanent: false, error: "" } })]) });
-  expect(state(cf, "public_url")).toBe("ok");
+  expect(state(cf, "public_url")).toBe("unknown"); // D248: the row is about ngrok; Cloudflare is only a fallback
+  expect(cf.items.find((i) => i.id === "public_url")?.detail).toContain("temporary Cloudflare link");
+  const ng = buildChecklist({ conns: conns([c("ngrok", "connected", { tunnel: { mode: "ngrok", public_url: "https://me.ngrok.app", permanent: true, error: "" } })]) });
+  expect(state(ng, "public_url")).toBe("ok");
+  expect(ng.items.find((i) => i.id === "public_url")?.label).toBe("ngrok (TradingView webhook URL)");
+  expect(ng.items.find((i) => i.id === "public_url")?.detail).toBe("Running: https://me.ngrok.app");
   const none = buildChecklist({ conns: conns([c("ngrok", "not_set", { tunnel: { mode: "none", public_url: "", permanent: false, error: "" } })]) });
   expect(state(none, "public_url")).toBe("unknown"); // D178: optional, an informational note, never "fail"
   expect(none.items.find((i) => i.id === "public_url")?.optional).toBe(true);
-  expect(none.items.find((i) => i.id === "public_url")?.detail).toContain("TradingView alerts cannot reach the app without a public HTTPS URL");
+  expect(none.items.find((i) => i.id === "public_url")?.detail).toContain("Set up ngrok in Connections");
   // web server with its own domain (docs/DEPLOY.md): the domain is the public HTTPS URL
   const own = buildChecklist({ conns: conns([c("ngrok", "not_set", { tunnel: { mode: "server", public_url: "https://app.example.com", permanent: true, error: "" } })]) });
   expect(state(own, "public_url")).toBe("ok");

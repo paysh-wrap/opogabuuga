@@ -22,6 +22,7 @@ import type { ConnectionsResponse, WebhookStatus } from "./api";
 export const MANDATORY_CONNECTION_IDS = ["tradingview", "crosstrade", "ankhreflect", "tradovate", "forexfactory"] as const;
 /** D178 (user 2026-11-24): the public HTTPS URL connections (ngrok / Cloudflare tunnel / own domain) are OPTIONAL. */
 export const OPTIONAL_URL_CONNECTION_IDS = ["ngrok", "tunnel"] as const;
+export const NGROK_NOTE = "Set up ngrok in Connections so TradingView always has the same webhook URL.";
 export const PUBLIC_URL_NOTE = "TradingView alerts cannot reach the app without a public HTTPS URL; set it if you use TradingView webhooks.";
 export const isOptionalUrlConnection = (id: string): boolean => (OPTIONAL_URL_CONNECTION_IDS as readonly string[]).includes(id);
 export function isMandatoryConnection(id: string): boolean {
@@ -88,17 +89,21 @@ function secret(webhook?: WebhookStatus): CheckItem {
 }
 
 function publicUrl(conns?: ConnectionsResponse): CheckItem {
-  // D178: OPTIONAL. Never "fail": not set = an informational note, and it is not counted in the ready line.
-  const label = "Public HTTPS URL for TradingView (optional)";
+  // D178: OPTIONAL. Never "fail": not running = an informational note, and it is not counted in the ready line.
+  // D248 (user 2026-12-15): the row is about ngrok, the permanent TradingView webhook URL he uses.
+  const label = "ngrok (TradingView webhook URL)";
   const item = (state: CheckState, detail: string): CheckItem => ({ id: "public_url", label, state, detail, optional: true });
   if (!conns) return item("unknown", NO_DATA);
-  const t = conns.connections.find((c) => c.id === "ngrok")?.tunnel;
+  const n = conns.connections.find((c) => c.id === "ngrok");
+  const t = n?.tunnel;
   const manual = conns.connections.find((c) => c.id === "tunnel");
-  if (t?.mode === "ngrok") return item("ok", `Permanent: ${t.public_url}`);
-  if (t?.mode === "server") return item("ok", `Own domain: ${t.public_url}`);
-  if (manual?.status === "connected") return item("ok", manual.detail || "Own tunnel tested OK");
-  if (t?.mode === "cloudflare") return item("ok", "Temporary Cloudflare link — the webhook URL changes on every restart");
-  return item("unknown", PUBLIC_URL_NOTE);
+  if (t?.mode === "ngrok") return item("ok", `Running: ${t.public_url}`);
+  if (t?.mode === "server") return item("ok", `Not needed: own domain ${t.public_url}`);
+  if (manual?.status === "connected") return item("ok", `Not needed: ${manual.detail || "own tunnel tested OK"}`);
+  const why = t?.error ? ` (${t.error})` : "";
+  if (t?.mode === "cloudflare")
+    return item("unknown", `Not running${why} — a temporary Cloudflare link is used, and the webhook URL changes on every restart`);
+  return item("unknown", `Not running${why}. ${NGROK_NOTE}`);
 }
 
 function calendar(plan?: PlanSlice): CheckItem {
