@@ -74,7 +74,7 @@ namespace AnkhReflect.Core
         decimal Price()
         {
             decimal? p = _lastPrice(_contract);
-            if (!p.HasValue || p.Value <= 0) throw new StepFailed("no market price for " + _contract + " (connect Simulated Data Feed / Playback, or type a reference price)");
+            if (!p.HasValue || p.Value <= 0) throw new StepFailed("no market price for " + _contract + " (connect Simulated Data Feed, or start Playback on a date with " + _contract + " data)");
             return p.Value;
         }
 
@@ -103,7 +103,7 @@ namespace AnkhReflect.Core
             string exitAct = longSide ? "Sell" : "Buy";
             int want = longSide ? 1 : -1;
             AccountSnapshot a = await WaitFor(x => Net(x) == want && Has(x, "Stop", exitAct, stop, true) && Has(x, "Limit", exitAct, tp, false));
-            Need(Net(a) == want, label + ": entry filled, position " + want, Describe(a));
+            Need(Net(a) == want, label + ": entry filled, position " + want, Describe(a) + (_acct.StartsWith("Playback", StringComparison.OrdinalIgnoreCase) ? " (Playback fills only while it is PLAYING: press Play in Playback Control, or use Simulated Data Feed)" : ""));
             Need(Has(a, "Stop", exitAct, stop, true) && Has(a, "Limit", exitAct, tp, false), label + ": stop @" + stop + " and target @" + tp + " working (" + exitAct + " x1)", Describe(a));
         }
         BracketResult _lastIds;
@@ -116,7 +116,7 @@ namespace AnkhReflect.Core
         }
 
         /// <summary>Returns true when every step passed. On any FAIL the account is flattened.</summary>
-        public async Task<bool> RunAsync(string account, decimal? referencePrice)
+        public async Task<bool> RunAsync(string account, decimal? referencePrice, string contract = null)
         {
             _acct = account; _stepNo = 0; _seq = 0; _run = _now().ToString("HHmmss", CultureInfo.InvariantCulture);
             _report("AnkhReflect self-test " + _now().ToString("s", CultureInfo.InvariantCulture) + "Z  account " + account);
@@ -126,7 +126,9 @@ namespace AnkhReflect.Core
             {
                 if (!_b.AccountNames().Any(n => string.Equals(n, account, StringComparison.OrdinalIgnoreCase)))
                     throw new StepFailed("account " + account + " is not visible in NinjaTrader");
-                _contract = ContractMap.FrontQuarterly("MNQ", _now());
+                // the given contract, else the first candidate with a price (roll week: the older month may be the one with data)
+                IReadOnlyList<string> cands = ContractMap.SelfTestCandidates("MNQ", _now());
+                _contract = contract ?? cands.FirstOrDefault(c => { decimal? v = _lastPrice == null ? null : _lastPrice(c); return v.HasValue && v.Value > 0; }) ?? cands[0];
                 AccountSnapshot a0 = Snap(await _b.SnapshotAsync());
                 Need(a0.NetLiq.HasValue, "snapshot readable", "netLiq " + a0.NetLiq + ", openPnl " + a0.OpenPnl + ", contract " + _contract);
                 Need(a0.Positions.Count == 0 && a0.WorkingOrders.Count == 0, "account starts flat with no working orders", Describe(a0) + " (the test refuses to start otherwise: clear Sim101 first)");

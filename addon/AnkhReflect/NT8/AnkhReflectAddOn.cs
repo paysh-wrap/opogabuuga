@@ -49,10 +49,11 @@ namespace NinjaTrader.NinjaScript.AddOns
                 bool linkOff = false; // set only once the test really switched the Paytience link off
                 var lines = new List<string>();
                 Action<string> report = line => { lock (lines) lines.Add(line); Log(line); };
+                NtBroker broker = null;
                 try
                 {
                     await Task.Delay(20000, ct); // let NinjaTrader finish starting and the data feed connect
-                    var broker = new NtBroker(Log);
+                    broker = new NtBroker(Log);
                     Action<string> mark = v =>
                     {
                         AnkhSettings cur = AnkhSettings.Load(); cur.SelfTestedVersion = v; cur.Save();
@@ -70,6 +71,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 finally
                 {
                     // ALWAYS bring the Paytience link back if the test took it away (also after an exception or a cancel).
+                    if (broker != null) broker.ReleaseMarketData();
                     if (linkOff) { try { Apply(); } catch (Exception ex2) { Log("Could not reconnect the Paytience link: " + ex2.Message); } }
                 }
             });
@@ -133,6 +135,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         void StopLocked()
         {
             if (_cts != null) { _cts.Cancel(); _cts = null; }
+            if (_broker != null) _broker.ReleaseMarketData();
             _relay = null; _broker = null;
         }
     }

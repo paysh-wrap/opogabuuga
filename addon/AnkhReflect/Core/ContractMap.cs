@@ -1,6 +1,7 @@
 // Paytience contract "MNQZ6" (root + month code + year digit) <-> NinjaTrader instrument name "MNQ 12-26".
 // Month codes F G H J K M N Q U V X Z = Jan..Dec (standard futures codes). Clean-room.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -70,6 +71,21 @@ namespace AnkhReflect.Core
                         return string.Format(CultureInfo.InvariantCulture, "{0} {1:00}-{2:00}", root, m, y % 100);
                 }
             throw new InvalidOperationException("unreachable");
+        }
+
+        /// <summary>Contracts the self-test may use, in order: the front quarterly, then the one it rolled from while that
+        /// one has not expired yet (third Friday). Playback/Sim data often only has the older month in the roll week.</summary>
+        public static IReadOnlyList<string> SelfTestCandidates(string root, DateTime utcNow)
+        {
+            var l = new List<string> { FrontQuarterly(root, utcNow) };
+            int m = utcNow.Month, y = utcNow.Year;
+            int pm = m % 3 == 0 ? m : m + (3 - m % 3); // this quarter's month
+            var first = new DateTime(y, pm, 1);
+            int toFri = ((int)DayOfWeek.Friday - (int)first.DayOfWeek + 7) % 7;
+            DateTime third = first.AddDays(toFri + 14);
+            string prev = string.Format(CultureInfo.InvariantCulture, "{0} {1:00}-{2:00}", root, pm, y % 100);
+            if (utcNow.Date <= third && prev != l[0]) l.Add(prev);
+            return l;
         }
 
         /// <summary>Root symbol: "MNQ 12-26" / "MNQZ6" -> "MNQ". Used for the snapshot's "symbol" field.</summary>

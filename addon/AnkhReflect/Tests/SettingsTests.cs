@@ -107,6 +107,13 @@ namespace AnkhReflect.Tests
                 var o = await AutoSelfTest.RunAsync(fb, c => fb.LastPrice, (a, id) => "OCO-1", s => { }, "0.2.0", v => marked = v, CancellationToken.None, 20, 100, null, 2000, () => before++, () => new DateTime(2026, 12, 13, 10, 0, 0));
                 Eq(o, AutoSelfTestOutcome.Skipped); Eq(marked, null); Eq(before, 0); Eq(fb.PlaceCalls, 0);
             });
+            T("auto-selftest: roll week uses the older month when only it has a price", async () =>
+            {
+                var fb = new FakeBroker("Playback101"); var lines = new List<string>();
+                Func<string, decimal?> px = c => c == "MNQ 12-26" ? (decimal?)fb.LastPrice : null;
+                var o = await AutoSelfTest.RunAsync(fb, px, (a, id) => "OCO-1", lines.Add, "0.2.0", v => { }, CancellationToken.None, 20, 1000, () => new DateTime(2026, 12, 14, 23, 0, 0), 2000, null, () => new DateTime(2026, 12, 14, 18, 0, 0));
+                Eq(o, AutoSelfTestOutcome.Passed); True(lines.Any(l => l.Contains("contract MNQ 12-26")), string.Join("\n", lines));
+            });
             T("auto-selftest: runs on Sim101 only, records the version, reports PASS", async () =>
             {
                 var fb = new FakeBroker("LTP100K1", "Sim101"); var lines = new List<string>(); string marked = null; int before = 0;

@@ -370,16 +370,51 @@ namespace NinjaTrader.NinjaScript.AddOns
 
         /// <summary>Last traded price of an instrument, or null without market data. VERIFY: Instrument.MarketData.Last.Price
         /// (needs a connected data feed; the self-test window also accepts a typed reference price).</summary>
+        readonly object _mdGate = new object();
+        readonly Dictionary<string, NinjaTrader.Data.MarketData> _md = new Dictionary<string, NinjaTrader.Data.MarketData>();
+        readonly Dictionary<string, double> _mdLast = new Dictionary<string, double>();
+
+        /// <summary>Last traded price, or null without market data. Instrument.MarketData is often empty for an instrument no chart
+        /// has open, so the first call also subscribes (NinjaScript AddOn pattern: new MarketData(instrument) + Update) and later
+        /// calls read the last price it pushed. VERIFY on PC: Simulated Data Feed and Playback both push Last through Update.</summary>
         public decimal? LastPrice(string contract)
         {
             try
             {
                 Instrument inst = Instrument.GetInstrument(contract);
-                if (inst == null || inst.MarketData == null || inst.MarketData.Last == null) return null;
-                double p = inst.MarketData.Last.Price;
-                return p > 0 ? (decimal?)Math.Round((decimal)p, 4) : null;
+                if (inst == null) return null;
+                if (inst.MarketData != null && inst.MarketData.Last != null && inst.MarketData.Last.Price > 0)
+                    return Math.Round((decimal)inst.MarketData.Last.Price, 4);
+                lock (_mdGate)
+                {
+                    if (!_md.ContainsKey(contract))
+                    {
+                        var md = new NinjaTrader.Data.MarketData(inst);
+                        md.Update += OnMarketData;
+                        _md[contract] = md;
+                    }
+                    double p;
+                    if (_mdLast.TryGetValue(contract, out p) && p > 0) return Math.Round((decimal)p, 4);
+                }
+                return null;
             }
             catch (Exception) { return null; }
+        }
+
+        void OnMarketData(object sender, NinjaTrader.Data.MarketDataEventArgs e)
+        {
+            if (e == null || e.MarketDataType != NinjaTrader.Data.MarketDataType.Last || e.Price <= 0) return;
+            lock (_mdGate) foreach (var kv in _md) if (ReferenceEquals(kv.Value, sender)) { _mdLast[kv.Key] = e.Price; break; }
+        }
+
+        /// <summary>Unsubscribe the market data LastPrice started (on stop / after the self-test), as the AddOn docs do.</summary>
+        public void ReleaseMarketData()
+        {
+            lock (_mdGate)
+            {
+                foreach (var md in _md.Values) { try { md.Update -= OnMarketData; } catch (Exception) { } }
+                _md.Clear(); _mdLast.Clear();
+            }
         }
 
         public IReadOnlyList<FillEvent> SessionFills() { lock (_gate) return _fills.ToList(); }

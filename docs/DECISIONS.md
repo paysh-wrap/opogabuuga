@@ -1578,3 +1578,11 @@ restarted; only the outage alert covers it.
 - README: use `ws://127.0.0.1:<port>/api/ankh/ws` when the app and NinjaTrader are on the same PC.
 - Skipped: moving more DB writes off the main loop. There is one shared engine, `_mark_processed` already runs in the threadpool, and the
   rest (`_commit`, on_bar) are not safe to move without a wider change.
+
+## D246 (first PC run fixes, 2026-12-14)
+His first one-tap run: compile and connect PASSED, the self-test stopped with "no market price for MNQ 03-27" on Playback101 (roll week:
+the playback data has MNQ 12-26). Fixes: the self-test tries the front month, then the month it rolled from until that one expires, and
+uses the first with a price; `LastPrice` subscribes to market data (AddOn `new MarketData(instrument)` + `Update`, released after) since
+`Instrument.MarketData` is empty for an instrument no chart has open; a Playback fill timeout says Playback must be PLAYING. Setup starts
+NinjaTrader itself when it is closed (it never closes an open NinjaTrader: it may hold a live connection, and only a start or F5 compiles).
+The app's button text says to close NinjaTrader first and connect Simulated Data Feed. VERIFY on PC.

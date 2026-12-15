@@ -860,6 +860,11 @@ namespace AnkhReflect.Tests
                 Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 1, 5)), "MNQ 03-26");
                 Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 6, 10)), "MNQ 06-26");
                 Eq(ContractMap.FrontQuarterly("MNQ", new DateTime(2026, 6, 12)), "MNQ 09-26");
+                Eq(string.Join(",", ContractMap.SelfTestCandidates("MNQ", new DateTime(2026, 12, 14))), "MNQ 03-27,MNQ 12-26"); // roll week: older month still trades
+                Eq(string.Join(",", ContractMap.SelfTestCandidates("MNQ", new DateTime(2026, 12, 18))), "MNQ 03-27,MNQ 12-26"); // expiry day
+                Eq(string.Join(",", ContractMap.SelfTestCandidates("MNQ", new DateTime(2026, 12, 19))), "MNQ 03-27");
+                Eq(string.Join(",", ContractMap.SelfTestCandidates("MNQ", new DateTime(2026, 11, 20))), "MNQ 12-26");
+                Eq(string.Join(",", ContractMap.SelfTestCandidates("MNQ", new DateTime(2026, 1, 5))), "MNQ 03-26");
             });
         }
 

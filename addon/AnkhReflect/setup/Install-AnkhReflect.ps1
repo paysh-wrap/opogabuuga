@@ -512,10 +512,16 @@ function Invoke-AnkhInstall {
         Step 7 'INFO' 'skipped (dry run / -NoWait)'
         foreach ($n in 8, 9, 10) { Step $n 'INFO' 'skipped (dry run / -NoWait)' }
     } else {
-        if ($copyStatus -eq 'unchanged' -and -not $running) { Step 7 'INFO' 'Sources unchanged. Start NinjaTrader 8 now.' }
-        elseif ($running) { Step 7 'WAIT' 'Restart NinjaTrader 8 now (File > Exit, then start it again), or press F5 in New > NinjaScript Editor. VERIFY on PC: NinjaTrader compiles new files at startup.' }
-        else { Step 7 'WAIT' 'Start NinjaTrader 8 now.' }
-        Say 'Also: log in to your Tradovate/Lucid connection INSIDE NinjaTrader (typed there only) and connect "Simulated Data Feed" or Playback so the Sim account has prices.'
+        $ntExe = 'C:\Program Files\NinjaTrader 8\bin\NinjaTrader.exe'
+        if ($isWin) { $running = (@(Get-Process -Name 'NinjaTrader' -ErrorAction SilentlyContinue).Count -gt 0) }
+        if ($running) {
+            # Never closed for you: NinjaTrader may hold a live connection. It only compiles new files on start or F5.
+            Step 7 'WAIT' 'NinjaTrader is open, so it cannot compile by itself: restart it (File > Exit, start again) or press F5 in New > NinjaScript Editor. Next time close NinjaTrader before you tap the button and setup starts it for you.'
+        } elseif ($isWin -and (Test-Path -LiteralPath $ntExe)) {
+            try { Start-Process -FilePath $ntExe | Out-Null; Step 7 'INFO' 'started NinjaTrader 8 (it compiles the add-on while it starts; log in there if it asks)' }
+            catch { Step 7 'WAIT' ('Could not start NinjaTrader (' + $_.Exception.Message + '). Start NinjaTrader 8 now.') }
+        } else { Step 7 'WAIT' 'Start NinjaTrader 8 now.' }
+        Say 'Also: connect "Simulated Data Feed" in NinjaTrader > Connections so Sim101 has prices (Playback works only while it is playing). Lucid is not needed for the test.'
         Step 7 'INFO' 'waiting for NinjaTrader (compile, connect, self-test)'
 
         # 8 compile

@@ -74,7 +74,8 @@ namespace AnkhReflect.Core
             Func<DateTime> eastern = easternNow ?? EasternNow;
             if (!QuietNow(eastern()))
             { report("AUTO-SELFTEST SKIPPED  market hours (06:00-17:00 ET on weekdays). It will try again at the next NinjaTrader start outside those hours."); return AutoSelfTestOutcome.Skipped; }
-            string contract = ContractMap.FrontQuarterly("MNQ", clock());
+            IReadOnlyList<string> candidates = ContractMap.SelfTestCandidates("MNQ", clock());
+            string contract = candidates[0];
             DateTime end = DateTime.UtcNow.AddMilliseconds(maxWaitMs);
             string acct = null; string why = "";
             while (true)
@@ -84,9 +85,9 @@ namespace AnkhReflect.Core
                 if (acct == null) why = "no Sim account visible (connect Simulated Data Feed or Playback)";
                 else
                 {
-                    decimal? px = lastPrice(contract);
-                    if (!px.HasValue || px.Value <= 0) why = "no market price for " + contract + " yet (connect Simulated Data Feed or Playback)";
-                    else why = "";
+                    string withPx = candidates.FirstOrDefault(c => { decimal? v = lastPrice(c); return v.HasValue && v.Value > 0; });
+                    if (withPx == null) why = "no market price for " + string.Join(" or ", candidates) + " yet (connect Simulated Data Feed, or start Playback)";
+                    else { why = ""; contract = withPx; }
                 }
                 if (why.Length == 0 || DateTime.UtcNow >= end) break;
                 await Task.Delay(pollMs, ct);
@@ -106,7 +107,7 @@ namespace AnkhReflect.Core
             if (beforeRun != null) { try { beforeRun(); } catch (Exception) { } } // e.g. switch the Paytience link off
             report("AUTO-SELFTEST START  version " + version + " on " + acct + " (Sim only)");
             var runner = new SelfTestRunner(broker, lastPrice, ocoOf, report, clock, 0.25m, stepWaitMs);
-            bool ok = await runner.RunAsync(acct, null);
+            bool ok = await runner.RunAsync(acct, null, contract);
             try { markTested(version); } catch (Exception) { }
             report(ok ? "RESULT: PASS" : "RESULT: FAIL (see above)");
             return ok ? AutoSelfTestOutcome.Passed : AutoSelfTestOutcome.Failed;
