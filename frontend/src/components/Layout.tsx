@@ -4,6 +4,7 @@ import Header from "./Header";
 import SafetyBanners from "./SafetyBanners";
 import { UpdateBanner } from "./UpdatePanel";
 import MobileDock from "./MobileDock";
+import ClientsLink from "./ClientsLink";
 import { BuildFooter, StaleUiBanner } from "./BuildGuard";
 import { AuroraBackground, World3D } from "../motion";
 import { useShell3D } from "../motion/useShell3D";
@@ -49,6 +50,9 @@ export default function Layout() {
               </NavLink>
             </li>
           ))}
+          <li className="shrink-0 whitespace-nowrap">
+            <ClientsLink />
+          </li>
         </ul>
       </nav>
       </div>
