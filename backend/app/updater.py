@@ -324,7 +324,12 @@ def updater_script(
         ":moveint",
         f'move "{app_dir}\\_internal" "{backup}\\" >> "%LOG%" 2>&1 && goto movedint',
         "set /a m+=1",
-        "if %m% geq 20 goto restore",
+        "if %m% lss 20 goto moveretry",
+        # 2026-12-15: say WHY, so the update screen can tell the user what to close
+        'set "RESULT=old version restored - app files were in use. Close NinjaTrader and anything started from'
+        ' Paytience, then try again"',
+        "goto restore",
+        ":moveretry",
         'echo [%date% %time%] _internal busy, retrying >> "%LOG%"',
         "timeout /t 1 /nobreak >nul",
         "goto moveint",

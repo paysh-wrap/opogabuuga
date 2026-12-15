@@ -4,12 +4,12 @@ import { MemoryRouter } from "react-router-dom";
 import { UpdateGate } from "./UpdatePanel";
 
 // A5: after login, a desktop build with a newer desktop-latest is walled until it installs; blocked / non-desktop / up-to-date are let through.
-function mockUpdates(u: { desktop: boolean; available: boolean; blocked?: string | null }) {
+function mockUpdates(u: { desktop: boolean; available: boolean; blocked?: string | null; failed?: string | null; log?: string[] }) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const j = (o: unknown) => new Response(JSON.stringify(o));
     if (String(url).startsWith("/api/updates"))
       return j({ version: { commit: "aaaaaaa", built_at: "2026-01-01T00:00:00Z" }, desktop: u.desktop, token_set: true,
-        last_check: { available: u.available, commit: "bbbbbbb", error: "" }, failed_update: null, blocked: u.blocked ?? null });
+        last_check: { available: u.available, commit: "bbbbbbb", error: "" }, failed_update: u.failed ?? null, failed_log: u.log ?? [], blocked: u.blocked ?? null });
     return j({});
   });
 }
@@ -46,4 +46,13 @@ test("a non-desktop (browser) build is never walled", async () => {
   wrap();
   expect(await screen.findByText("APP BODY")).toBeInTheDocument();
   expect(screen.queryByTestId("update-gate")).toBeNull();
+});
+
+test("the wall shows why the last install rolled back", async () => {
+  mockUpdates({ desktop: true, available: true, failed: "Update failed - files in use", log: ["_internal busy, retrying"] });
+  wrap();
+  const f = await screen.findByTestId("update-gate-failed");
+  expect(f).toHaveTextContent("files in use");
+  expect(f).toHaveTextContent("_internal busy, retrying");
+  expect(f).toHaveTextContent("Close NinjaTrader");
 });

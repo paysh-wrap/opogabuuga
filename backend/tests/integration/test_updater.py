@@ -255,6 +255,9 @@ def test_install_dry_run_writes_script(authed, mock_http, monkeypatch, tmp_path)
     assert not (up / updater.EXPECTED_FILE).exists()  # B6: a failed install leaves no stale expected commit
     (up / "update-failed.txt").write_text("Update failed")
     assert authed.get("/api/updates").json()["failed_update"] == "Update failed"
+    assert authed.get("/api/updates").json()["failed_log"] == []  # no update.log yet
+    (up / "update.log").write_text("\n".join(f"line {i}" for i in range(10)) + "\n\n")
+    assert authed.get("/api/updates").json()["failed_log"] == [f"line {i}" for i in range(4, 10)]
     authed.post("/api/updates/dismiss-failure")
     assert authed.get("/api/updates").json()["failed_update"] is None
 
@@ -417,3 +420,13 @@ async def test_check_reports_sig_asset():
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=rel))) as http:
         res = await updater.check(http, TOKEN, OLD)
     assert res["sig_asset"]["url"] == "https://x/2"
+
+
+def test_bat_names_files_in_use_when_internal_cannot_move(tmp_path):
+    """2026-12-15: NinjaTrader started from inside _internal locked it; the failure text must say what to close."""
+    app = tmp_path / "Paytience"
+    up = app / "paytience-data" / "updates"
+    s = updater.updater_script(app, up / "staging" / "Paytience", up / "old-1", up, 4242)
+    part = s[s.index(":moveint\r\n") : s.index(":movedint\r\n")]
+    assert "if %m% lss 20 goto moveretry" in part and "Close NinjaTrader" in part and "goto restore" in part
+    assert "(" not in part.split('set "RESULT=')[1].split("\r\n")[0]  # no parens: they break cmd blocks

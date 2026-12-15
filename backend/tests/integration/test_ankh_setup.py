@@ -172,3 +172,23 @@ def test_cancel_stops_run_and_allows_restart(authed, monkeypatch):
     _mode(monkeypatch, "pass")
     assert authed.post("/api/dev/ankhreflect/setup").status_code == 200  # can start again without a restart
     assert _finish(authed)["state"] == "pass"
+
+
+def test_setup_runs_outside_the_app_folder(authed, monkeypatch):
+    """2026-12-15: the script (and NinjaTrader it starts) must not inherit the app's cwd inside _internal, or the
+    folder stays locked and every app update rolls back."""
+    import tempfile
+
+    _mode(monkeypatch, "pass")
+    seen: list[object] = []
+    real = ankh_setup.subprocess.Popen
+
+    def spy(*a, **k):
+        seen.append(k.get("cwd"))
+        return real(*a, **k)
+
+    monkeypatch.setattr(ankh_setup.subprocess, "Popen", spy)
+    _unlock(authed)
+    assert authed.post("/api/dev/ankhreflect/setup").json() == {"started": True}
+    assert _finish(authed)["state"] == "pass"
+    assert seen == [tempfile.gettempdir()]

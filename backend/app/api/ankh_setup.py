@@ -12,6 +12,7 @@ import secrets
 import string
 import subprocess
 import sys
+import tempfile
 import threading
 from collections import deque
 from pathlib import Path
@@ -120,6 +121,9 @@ def _run(app: Any, run: SetupRun, cmd: list[str], env: dict[str, str], secret: s
             text=True,
             encoding="utf-8",
             errors="replace",
+            # Never inherit the app's cwd (inside _internal): NinjaTrader started by the script would keep _internal
+            # locked and every app update would fail and roll back (2026-12-15).
+            cwd=tempfile.gettempdir(),
         )
         with run.lock:
             run.proc = proc

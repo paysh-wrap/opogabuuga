@@ -68,20 +68,33 @@ def _fail(request: Request, title: str, detail: str) -> None:
     request.app.state.update_last = {**getattr(request.app.state, "update_last", {}), "error": detail}
 
 
+def _log_tail(path: Path, n: int = 6) -> list[str]:
+    """Last lines of update.log, so the update screen can show WHY an install rolled back (never secrets: the .bat
+    only logs steps and file moves)."""
+    try:
+        lines = [ln.strip() for ln in path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+    except OSError:
+        return []
+    return [ln[:300] for ln in lines[-n:]]
+
+
 @router.get("")
 async def status(
     request: Request, _: Principal = Depends(current_user), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     d = _desktop()
     failed = None
+    failed_log: list[str] = []
     if d and (d[1] / updater.FAILED_FLAG).exists():
         failed = (d[1] / updater.FAILED_FLAG).read_text(encoding="utf-8").strip()
+        failed_log = _log_tail(d[1] / "update.log")
     return {
         "version": updater.load_version().as_dict(),
         "desktop": d is not None,
         "token_set": _token(request, db) is not None,
         "last_check": getattr(request.app.state, "update_last", None),
         "failed_update": failed,
+        "failed_log": failed_log,
         "blocked": await _blocked(request, db),
     }
 

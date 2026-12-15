@@ -1586,3 +1586,9 @@ uses the first with a price; `LastPrice` subscribes to market data (AddOn `new M
 `Instrument.MarketData` is empty for an instrument no chart has open; a Playback fill timeout says Playback must be PLAYING. Setup starts
 NinjaTrader itself when it is closed (it never closes an open NinjaTrader: it may hold a live connection, and only a start or F5 compiles).
 The app's button text says to close NinjaTrader first and connect Simulated Data Feed. VERIFY on PC.
+
+## D247 (app update blocked by NinjaTrader, 2026-12-15)
+- Cause: the AnkhReflect setup ran PowerShell with the app's cwd (inside `_internal`), and NinjaTrader started by it inherited that folder, so the update .bat could not move `_internal` and rolled back with no reason shown.
+- Fix: setup runs with cwd = the temp folder; the script starts NinjaTrader with its own bin folder as working directory.
+- The .bat now writes "app files were in use. Close NinjaTrader…" when `_internal` will not move; `/api/updates` returns the last 6 lines of update.log (`failed_log`) and the update wall shows the failure and what to close.
+- Updates that start from an older build still use that build's .bat: for those, close NinjaTrader before tapping Install.

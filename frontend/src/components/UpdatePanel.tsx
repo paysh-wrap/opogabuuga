@@ -17,6 +17,7 @@ export interface UpdateStatus {
   token_set: boolean;
   last_check: UpdateCheck | null;
   failed_update: string | null;
+  failed_log?: string[];
   blocked: string | null;
 }
 
@@ -111,6 +112,15 @@ export function UpdateGate({ children }: { children: JSX.Element }) {
         <p className="mt-2">A newer version of Paytience is required before you can continue
           {d!.last_check?.commit ? <> (version <b className="font-mono text-gold">{d!.last_check.commit.slice(0, 7)}</b>)</> : null}.
           Install it to use the app.</p>
+        {d!.failed_update && (
+          <div role="alert" data-testid="update-gate-failed" className="mt-2">
+            ⚠ <b className="text-gold">The last install did not finish:</b> {d!.failed_update}
+            {!!d!.failed_log?.length && (
+              <pre className="mt-1 whitespace-pre-wrap font-mono text-xs opacity-80">{d!.failed_log.join("\n")}</pre>
+            )}
+            <div className="mt-1">Close NinjaTrader and anything started from Paytience, then tap Install update again.</div>
+          </div>
+        )}
         <div className="mt-3">
           <button className={btn} data-testid="update-gate-install" disabled={install.isPending || install.isSuccess}
             onClick={() => install.mutate()}>
