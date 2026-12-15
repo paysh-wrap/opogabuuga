@@ -1,7 +1,7 @@
 # Paytience Client Mode ("Part B", new goal) — Design
 
 Date: 2026-12-15
-Status: Awaiting owner approval
+Status: Awaiting owner approval (all open questions answered 2026-12-15)
 Supersedes: the multi-tenant hosted-engine Part B (`docs/superpowers/plans/2026-12-08-partb-multitenant-licensing.md`,
 spec `2026-12-07-code-protection-licensing-design.md` §8/§10b). Those documents stay for history; this design replaces
 their architecture.
@@ -404,4 +404,7 @@ and test structure — following the existing conventions in opogabuuga (pure mo
   ever changes, the client shows "Payment details changed — confirm with support before paying" until the change
   arrives inside a signed app update. Key rotation: new public keys ship in a signed app update; the old key is refused
   after a stated date.
-- **Feed account state:** OWNER DECISION — see open question below.
+- **Feed account state (owner, 2026-12-15):** the client picks their Lucid plan AND stage (Eval or Funded) in the
+  Accounts tab. A feed = strategy x plan x stage, sized as a fresh account at that stage (fast-pass sizes apply to Eval
+  only, as in the owner's rules). Launch: 2 strategies x 9 plans x 2 stages = 36 paper runs. A client who passes
+  switches to Funded in their Accounts tab. Feeds never follow an individual client's real balance.
