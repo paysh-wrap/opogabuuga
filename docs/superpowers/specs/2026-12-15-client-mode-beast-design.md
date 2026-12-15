@@ -252,6 +252,11 @@ Payment options appear on the trial **Upgrade** page and the full key's **Licens
 4. **Lifetime Access + Add Your Strategy — $10,000** (separate card):
    `https://buy.stripe.com/5kQ4gyaaO6Grexv8jLa7C01` → on confirmed payment the key becomes lifetime (§17).
 
+- **Layout (owner, 2026-12-15): Stripe is the biggest option.** The Stripe card is first, full width, the largest
+  card and button on the page, with the "⭐ Recommended" banner. Cash App and Bitcoin sit below it as smaller cards
+  under an "Other ways to pay" heading (Bitcoin last). The Lifetime card follows as its own section. Same on the
+  trial Upgrade page and the License Renew section; in the Opportunity tab, Stripe (automatic payouts) is likewise
+  the biggest payout option.
 - All payment and contact details are set in the Clients tab (not hard-coded), sent by the relay **signed with the
   owner's key**; the client app refuses unsigned or altered details (a hacked server cannot swap the Bitcoin address).
 - Clients tab: **Test links** button checks every link before publishing. Checked 2026-12-15: both Stripe links,
