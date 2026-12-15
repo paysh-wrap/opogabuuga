@@ -1,5 +1,7 @@
 # Paytience Client Mode ("Part B", new goal) — Design
 
+> Canonical copy now lives in paysh-wrap/beast (same path). This copy is kept only for history.
+
 Date: 2026-12-15
 Status: Awaiting owner approval (all open questions answered 2026-12-15)
 Supersedes: the multi-tenant hosted-engine Part B (`docs/superpowers/plans/2026-12-08-partb-multitenant-licensing.md`,
@@ -8,6 +10,23 @@ their architecture.
 
 Hard rule for every step of building and testing this: **never touch real or Lucid accounts, no live trading.**
 Everything is built and tested against NinjaTrader Sim101, fakes, a test relay and Stripe test mode.
+
+## 0. Repo placement — EVERYTHING IN BEAST (owner, 2026-12-15; binding, supersedes any placement below)
+
+- **beast** holds all client-mode code: the relay, the **Clients tab** (owner admin UI served by the relay, reached only
+  over Tailscale/localhost), the **feed runner** (client feeds), trade signing, payments, referrals, Telegram bot, the
+  client app, the AnkhReflect copy, the contract, the deploy guides, and this design + the build plan.
+- **opogabuuga** gets exactly ONE change: a "Clients" link/tab in the developer app that opens beast's Clients page
+  (e.g. `http://127.0.0.1:<relay-admin-port>/clients`). Its trading code, engine, rules and tests are untouched.
+- **Feed runner and the engine:** on the owner's server only, the feed runner installs opogabuuga's backend package
+  (`backend/`, read-only, pinned commit) as a dependency and calls the engine's pure functions unchanged. The engine is
+  never copied into the beast repo and never packaged into a client build. beast CI has two separate build targets:
+  `server` (may depend on opogabuuga at install time) and `client` (must not); a guard test fails the client build if
+  any opogabuuga module, rule yaml or strategy text is importable or present in the bundle.
+- Wherever sections below say "developer app" for the Clients tab, client feeds, Publish to clients, Pause all
+  clients, trade signing or relay sync, read "beast (server side)". The owner's own alerts stay on Discord in the
+  developer app; client-event notifications to the owner are sent by beast to the same Discord webhook (owner pastes
+  it into beast's Clients settings).
 
 ---
 
@@ -342,8 +361,7 @@ at the broker (VERIFY per NinjaTrader connection type during the build).
 - **beast:** `client/` (app backend + synced UI + packaging), `relay/` (Windows service), `addon/AnkhReflect/` (copy),
   `contract/` (message schema + test vectors), `tools/sync_ui.py` (allow-list), CI (tests, no-strategy guard, signed
   release, upload to relay).
-- **opogabuuga:** Clients tab, client feeds, Publish to clients, trade signing, relay sync, Pause all clients, Discord
-  owner alerts for client events. `contract/` duplicated with a version check so both repos stay in step.
+- **opogabuuga:** only the "Clients" link in the developer app (see §0).
 
 ## 22. Build order (each phase testable on Sim / fakes / Stripe test mode)
 
