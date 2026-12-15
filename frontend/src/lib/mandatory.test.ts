@@ -70,7 +70,7 @@ test("broker and feed edge cases", () => {
   expect(cf.items.find((i) => i.id === "public_url")?.detail).toContain("temporary Cloudflare link");
   const ng = buildChecklist({ conns: conns([c("ngrok", "connected", { tunnel: { mode: "ngrok", public_url: "https://me.ngrok.app", permanent: true, error: "" } })]) });
   expect(state(ng, "public_url")).toBe("ok");
-  expect(ng.items.find((i) => i.id === "public_url")?.label).toBe("ngrok (TradingView webhook URL)");
+  expect(ng.items.find((i) => i.id === "public_url")?.label).toBe("ngrok (permanent webhook)");
   expect(ng.items.find((i) => i.id === "public_url")?.detail).toBe("Running: https://me.ngrok.app");
   const none = buildChecklist({ conns: conns([c("ngrok", "not_set", { tunnel: { mode: "none", public_url: "", permanent: false, error: "" } })]) });
   expect(state(none, "public_url")).toBe("unknown"); // D178: optional, an informational note, never "fail"

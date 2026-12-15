@@ -91,7 +91,7 @@ function secret(webhook?: WebhookStatus): CheckItem {
 function publicUrl(conns?: ConnectionsResponse): CheckItem {
   // D178: OPTIONAL. Never "fail": not running = an informational note, and it is not counted in the ready line.
   // D248 (user 2026-12-15): the row is about ngrok, the permanent TradingView webhook URL he uses.
-  const label = "ngrok (TradingView webhook URL)";
+  const label = "ngrok (permanent webhook)";
   const item = (state: CheckState, detail: string): CheckItem => ({ id: "public_url", label, state, detail, optional: true });
   if (!conns) return item("unknown", NO_DATA);
   const n = conns.connections.find((c) => c.id === "ngrok");

@@ -1594,4 +1594,4 @@ The app's button text says to close NinjaTrader first and connect Simulated Data
 - Updates that start from an older build still use that build's .bat: for those, close NinjaTrader before tapping Install.
 
 ## D248 (readiness row is ngrok, 2026-12-15)
-- User asked to take the "Public HTTPS URL for TradingView" row off and show ngrok instead. The row (id `public_url`, still optional per D178) is now "ngrok (TradingView webhook URL)": Running + URL when ngrok runs; "Not needed" when an own domain / own tunnel is in use; otherwise "Not running" with the reason, and a note when the temporary Cloudflare link is the fallback.
+- User asked to take the "Public HTTPS URL for TradingView" row off and show ngrok instead. The row (id `public_url`, still optional per D178) is now "ngrok (permanent webhook)": Running + URL when ngrok runs; "Not needed" when an own domain / own tunnel is in use; otherwise "Not running" with the reason, and a note when the temporary Cloudflare link is the fallback.
