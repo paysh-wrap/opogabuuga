@@ -486,8 +486,12 @@ class AnkhReflectAdapter:
         """Cancels only the unfilled ENTRY order of a bracket (the add-on refuses protective orders)."""
         await self.link.call("cancel_order", {"account": acct, "orderId": bracket_id}, mutation=True)
 
-    async def flatten(self, acct: str) -> None:
-        await self.link.call("flatten", {"account": acct}, mutation=True)
+    async def flatten(self, acct: str, symbol: str | None = None) -> None:
+        """Whole account, or (symbol given) only that instrument's position and working orders."""
+        args: dict[str, Any] = {"account": acct}
+        if symbol is not None:
+            args["contract"] = self.contract_for(symbol) if self.contract_for else self.tv_symbols.get(symbol, symbol)
+        await self.link.call("flatten", args, mutation=True)
 
     async def order_status(self, acct: str, client_id: str) -> dict[str, Any]:
         """D244 read-only: what NinjaTrader has for AR-<client_id>-E/-S/-T (found, entryState, filledQty, avgPrice,

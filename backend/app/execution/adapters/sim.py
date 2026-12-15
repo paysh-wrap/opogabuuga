@@ -278,9 +278,20 @@ class SimAdapter:
         b = a.brackets.get(o.bracket_id or "")
         return b is not None and b.entry_filled and not b.done and o.role in ("STOP", "TP")
 
-    async def flatten(self, acct: str) -> None:
+    async def flatten(self, acct: str, symbol: str | None = None) -> None:
         self._check("flatten")
         a = self._acct(acct)
+        if symbol is not None:
+            for b in list(a.brackets.values()):
+                if b.req.symbol == symbol and not b.done:
+                    if b.entry_filled:
+                        inst = self._inst(b.req.symbol)
+                        sign = 1 if b.req.side == "BUY" else -1
+                        px = self.last.get(b.req.symbol, b.entry_price or Decimal(0)) - sign * self.slip * inst.tick
+                        self._close(acct, b, "FLATTEN", px)
+                    else:
+                        await self.cancel_entry(acct, b.bid)
+            return
         for b in a.brackets.values():
             if b.entry_filled and not b.done:
                 inst = self._inst(b.req.symbol)

@@ -318,6 +318,18 @@ namespace AnkhReflect.Tests
                 var nf = await Send(d, "flatten", "{\"account\":\"ZZZ\"}");
                 Eq(nf["ok"], false); Eq(nf["unknown"], false);
             });
+            T("dispatch: flatten with a contract closes only that contract", async () =>
+            {
+                var fb = new FakeBroker("A1");
+                var d = new CommandDispatcher(fb);
+                await Send(d, "place_bracket", Bracket.Replace("LTP100K1", "A1"));
+                string c = fb.Orders("A1")[0].Contract;
+                Eq((await Send(d, "flatten", "{\"account\":\"A1\",\"contract\":\"MGC 02-27\"}"))["ok"], true);
+                Eq(fb.LastFlattenContract, "MGC 02-27");
+                Eq(fb.NetPos("A1"), 2, "another contract's position must stay open"); Eq(fb.Orders("A1").Count, 2);
+                Eq((await Send(d, "flatten", "{\"account\":\"A1\",\"contract\":\"" + c + "\"}"))["ok"], true);
+                Eq(fb.NetPos("A1"), 0); Eq(fb.Orders("A1").Count, 0);
+            });
             T("dispatch: duplicate clOrdId is refused (a blind replay cannot double the position)", async () =>
             {
                 var fb = new FakeBroker();
@@ -512,7 +524,7 @@ namespace AnkhReflect.Tests
             public Task ModifyStopAsync(string a, string o, decimal p) => Task.CompletedTask;
             public Task<int> CancelAllAsync(string a) { CancelAllCalls++; return Task.FromResult(0); }
             public Task CancelOrderAsync(string a, string o) => Task.CompletedTask;
-            public Task FlattenAsync(string a) => _release;
+            public Task FlattenAsync(string a, string c = null) => _release;
             public Task<OrderStatusInfo> OrderStatusAsync(string a, string c) => Task.FromResult(new OrderStatusInfo { Found = false });
             public BrokerStatus Status() => new BrokerStatus();
             public IReadOnlyList<FillEvent> SessionFills() => new FillEvent[0];
@@ -531,7 +543,7 @@ namespace AnkhReflect.Tests
             public Task ModifyStopAsync(string a, string o, decimal p) { throw _e; }
             public Task<int> CancelAllAsync(string a) { throw _e; }
             public Task CancelOrderAsync(string a, string o) { throw _e; }
-            public Task FlattenAsync(string a) { throw _e; }
+            public Task FlattenAsync(string a, string c = null) { throw _e; }
             public Task<OrderStatusInfo> OrderStatusAsync(string a, string c) { throw _e; }
             public BrokerStatus Status() => new BrokerStatus();
             public IReadOnlyList<FillEvent> SessionFills() => new FillEvent[0];

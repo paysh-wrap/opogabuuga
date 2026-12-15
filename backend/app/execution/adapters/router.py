@@ -211,8 +211,9 @@ class RoutingAdapter:
     async def cancel_entry(self, acct: str, bracket_id: str) -> None:
         await self._for(acct).cancel_entry(acct, bracket_id)
 
-    async def flatten(self, acct: str) -> None:
-        await self._for(acct).flatten(acct)
+    async def flatten(self, acct: str, symbol: str | None = None) -> None:
+        ad = self._for(acct)
+        await (ad.flatten(acct) if symbol is None else ad.flatten(acct, symbol))
 
     # ---------- streams ----------
     def drain_fills(self) -> list[Fill]:

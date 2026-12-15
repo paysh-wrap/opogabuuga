@@ -632,20 +632,21 @@ namespace NinjaTrader.NinjaScript.AddOns
             await Task.Yield();
         }
 
-        public async Task FlattenAsync(string account)
+        public async Task FlattenAsync(string account, string contract = null)
         {
             Account a = FindUp(account);
+            Func<Instrument, bool> mine = i => contract == null || i.FullName == contract;
             var insts = new List<Instrument>();
-            lock (a.Positions) { foreach (Position p in a.Positions) if (p.MarketPosition != MarketPosition.Flat) insts.Add(p.Instrument); }
-            foreach (Order o in LiveOrders(a)) if (!insts.Contains(o.Instrument)) insts.Add(o.Instrument);
-            lock (_gate) { foreach (Bracket bk in _brackets.Values) if (bk.Account == a) bk.Closed = true; } // nothing may be re-protected after this
+            lock (a.Positions) { foreach (Position p in a.Positions) if (p.MarketPosition != MarketPosition.Flat && mine(p.Instrument)) insts.Add(p.Instrument); }
+            foreach (Order o in LiveOrders(a)) if (mine(o.Instrument) && !insts.Contains(o.Instrument)) insts.Add(o.Instrument);
+            lock (_gate) { foreach (Bracket bk in _brackets.Values) if (bk.Account == a && mine(bk.Instrument)) bk.Closed = true; } // nothing may be re-protected after this
             if (insts.Count == 0) return; // already flat, nothing working
             try { a.Flatten(insts); } // VERIFY: Account.Flatten(ICollection<Instrument>) closes positions and cancels working orders
             catch (Exception ex) { throw new BrokerException("flatten failed (" + ex.Message + "); outcome unknown", true); }
             // NinjaTrader's own Flatten can time out ("Close operation failed"). Confirm flat; else cancel and close with market orders.
             if (await FlatWithin(a, insts, 6000)) return;
             _log("Flatten not confirmed: cancelling orders and closing with market orders on " + a.Name);
-            try { List<Order> live = LiveOrders(a); if (live.Count > 0) a.Cancel(live); } catch (Exception ex) { _log("fallback cancel: " + ex.Message); }
+            try { List<Order> live = LiveOrders(a).Where(o => mine(o.Instrument)).ToList(); if (live.Count > 0) a.Cancel(live); } catch (Exception ex) { _log("fallback cancel: " + ex.Message); }
             foreach (Instrument i in insts)
             {
                 int n = NetPos(a, i);

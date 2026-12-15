@@ -545,3 +545,11 @@ def test_sweep_counts_a_failed_cancel_as_done_when_the_order_is_already_gone():
     notes: list[Any] = []
     assert asyncio.run(sweep_leftover_protective(link, lambda *n: notes.append(n), 0)) == {"A1": ["AR-x-S"]}
     assert "NOT cancelled" not in notes[0][2] and "Cancelled: AR-x-S" in notes[0][2]
+
+
+def test_flatten_one_symbol_sends_its_contract_only():
+    seen = []
+    _, ad, _ = _setup(lambda op, a: (seen.append((op, a)), _ok())[1])
+    asyncio.run(ad.flatten(ACCT, "MNQ"))
+    asyncio.run(ad.flatten(ACCT))
+    assert seen == [("flatten", {"account": ACCT, "contract": "MNQZ6"}), ("flatten", {"account": ACCT})]

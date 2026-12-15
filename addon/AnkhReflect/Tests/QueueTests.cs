@@ -22,7 +22,7 @@ namespace AnkhReflect.Tests
             public Task<int> CancelAllAsync(string a) => Task.FromResult(0);
             public Task CancelOrderAsync(string a, string o) => Task.CompletedTask;
             public Task<OrderStatusInfo> OrderStatusAsync(string a, string c) => Task.FromResult(new OrderStatusInfo { Found = false });
-            public Task FlattenAsync(string a) => Task.CompletedTask;
+            public Task FlattenAsync(string a, string c = null) => Task.CompletedTask;
             public BrokerStatus Status() => new BrokerStatus();
             public IReadOnlyList<FillEvent> SessionFills() => History.ToList();
             public IReadOnlyList<PnlEvent> PnlSnapshot() => new PnlEvent[0];

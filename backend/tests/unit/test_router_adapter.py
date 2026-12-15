@@ -31,7 +31,7 @@ class FakeLive:
         self.placed.append(a)
         return BracketAck("1", "1", "3", "2")
 
-    async def flatten(self, a):
+    async def flatten(self, a, symbol=None):
         self.flattened.append(a)
 
     async def cancel_entry(self, a, bracket_id):

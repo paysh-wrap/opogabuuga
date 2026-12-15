@@ -107,3 +107,16 @@ async def test_cancel_entry_cancels_only_that_unfilled_bracket():
     sim.fail_next.add("cancel_entry")
     with pytest.raises(BrokerError):
         await sim.cancel_entry("A", b.bracket_id)
+
+
+async def test_flatten_one_symbol_leaves_the_other_open():
+    s = SimAdapter(FixedClock(AT), {"MNQ": SimInstrument(D("0.25"), D("0.50"), D("1.00")),
+                                    "MGC": SimInstrument(D("0.1"), D("1.00"), D("1.00"))}, slippage_ticks=1)
+    s.add_account("A", D(25000))
+    s.last["MNQ"], s.last["MGC"] = D(20000), D(2000)
+    await s.place_bracket("A", BracketRequest("c1", "MNQ", "BUY", 1, D(19980), D(20060)))
+    await s.place_bracket("A", BracketRequest("c2", "MGC", "BUY", 1, D(1990), D(2020)))
+    await s.place_bracket("A", BracketRequest("c3", "MGC", "BUY", 1, D(1980), D(2020), "LIMIT", D(1985)))
+    await s.flatten("A", "MGC")
+    assert [p.symbol for p in await s.get_positions("A")] == ["MNQ"]
+    assert {(o.symbol, o.role) for o in await s.get_orders("A")} == {("MNQ", "STOP"), ("MNQ", "TP")}

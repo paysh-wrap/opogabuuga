@@ -246,7 +246,8 @@ class CrossTradeAdapter:
         # Only an account-wide cancel is documented for this adapter, and it would also remove a filled leg's stop.
         raise BrokerError("crosstrade: cancelling a single entry order is not supported")
 
-    async def flatten(self, acct: str) -> None:
+    async def flatten(self, acct: str, symbol: str | None = None) -> None:
+        # No per-instrument flatten is documented for CrossTrade: it always closes the whole account (the safe side).
         await self._req("POST", f"/accounts/{acct}/positions/flatten", {}, mutation=True)
 
     def _fill(self, acct: str, f: dict[str, Any]) -> Fill | None:

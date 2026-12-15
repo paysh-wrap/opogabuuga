@@ -46,7 +46,7 @@ copied (non-negotiable 6).
 | `cancel_all` | `account` | `{}` |
 | `cancel_order` | `account, orderId` | `{}` (an unfilled entry, or a leftover `AR-…-S/-T` on an instrument the account is FLAT in (D244); any other protective order is refused) |
 | `order_status` | `account, clOrdId` | `{"found","entryState","filledQty","avgPrice","stopId","stopState","targetId","targetState"}` (READ-ONLY, never under the mutation lock; D244: used only for logs/notices after an unconfirmed place) |
-| `flatten` | `account` | `{}` |
+| `flatten` | `account, contract?` | `{}` (with `contract`: only that contract's position and working orders; other instruments stay open) |
 | `status` | – | `{"connected":bool,"accounts":[…]}` |
 
 ### Add-on → Paytience

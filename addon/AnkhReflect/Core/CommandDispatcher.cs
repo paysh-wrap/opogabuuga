@@ -201,8 +201,10 @@ namespace AnkhReflect.Core
                     }
                 case "flatten":
                     {
-                        string acct = Account(a);
-                        return async () => { await _broker.FlattenAsync(acct).ConfigureAwait(false); return new Dictionary<string, object>(); };
+                        string acct = Account(a), contract = Json.Str(a, "contract", false) ?? "";
+                        if (contract.Length > 64) throw new ArgumentException("contract");
+                        string only = contract.Length == 0 ? null : contract;
+                        return async () => { await _broker.FlattenAsync(acct, only).ConfigureAwait(false); return new Dictionary<string, object>(); };
                     }
             }
             throw new ArgumentException("unknown op"); // unreachable: filtered above

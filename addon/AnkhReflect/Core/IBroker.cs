@@ -111,7 +111,9 @@ namespace AnkhReflect.Core
         /// (D244: NinjaTrader's PC-side OCO can leave a stop working after the target filled). Must throw
         /// BrokerException(unknown:false) for any protective order while a position is open.</summary>
         Task CancelOrderAsync(string account, string orderId);
-        Task FlattenAsync(string account);
+        /// <summary>Closes the account's positions and cancels its working orders. With a contract (e.g. "MNQ 03-27"),
+        /// only that contract's position and orders; other instruments are left alone. Null = whole account.</summary>
+        Task FlattenAsync(string account, string contract = null);
         /// <summary>READ-ONLY (never takes the mutation mutex, never changes anything): state of AR-&lt;clOrdId&gt;-E/-S/-T.</summary>
         Task<OrderStatusInfo> OrderStatusAsync(string account, string clOrdId);
         BrokerStatus Status();

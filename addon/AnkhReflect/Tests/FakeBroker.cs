@@ -256,15 +256,18 @@ namespace AnkhReflect.Tests
         /// <summary>A working order the user placed by hand (not named AR-).</summary>
         public void AddManualOrder(string account, WorkingOrderInfo o) { lock (_gate) Get(account).Orders.Add(o); }
 
-        public async Task FlattenAsync(string account)
+        public string LastFlattenContract;
+
+        public async Task FlattenAsync(string account, string contract = null)
         {
             FlattenCalls++;
+            LastFlattenContract = contract;
             await Gate();
             lock (_gate)
             {
                 Acct a = Get(account);
-                a.Orders.Clear();
-                if (a.NetPos != 0) ApplyFill(a, "flat-" + (_exec + 1), a.NetPos > 0 ? "Sell" : "Buy", Math.Abs(a.NetPos), LastPrice, a.Contract);
+                a.Orders.RemoveAll(o => contract == null || o.Contract == contract);
+                if (a.NetPos != 0 && (contract == null || a.Contract == contract)) ApplyFill(a, "flat-" + (_exec + 1), a.NetPos > 0 ? "Sell" : "Buy", Math.Abs(a.NetPos), LastPrice, a.Contract);
                 if (ThrowAfterSubmitNext) { ThrowAfterSubmitNext = false; throw new InvalidOperationException("dropped after flatten"); }
             }
         }

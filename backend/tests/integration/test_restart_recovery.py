@@ -107,7 +107,7 @@ class FakeLive:
     async def get_orders(self, acct):
         return self.orders
 
-    async def flatten(self, acct):
+    async def flatten(self, acct, symbol=None):
         self.flattened.append(acct)
         self.positions = []
 

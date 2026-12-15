@@ -238,7 +238,7 @@ async def test_leg_failure_with_failed_emergency_flatten_stays_tracked_as_orphan
 async def deferred(env):
     sim, om, _ = env
 
-    async def noop(acct):
+    async def noop(acct, symbol=None):
         return None
 
     sim.flatten = noop
@@ -599,7 +599,7 @@ class _AckAdapter:
 
         return BracketAck(r.client_id, r.client_id, r.client_id + "S", r.client_id + "T")
 
-    async def flatten(self, a):
+    async def flatten(self, a, symbol=None):
         pass
 
     async def cancel_all(self, a):
@@ -786,7 +786,7 @@ class _NoFillFlatten:
     def __init__(self, sim):
         self.sim, self.calls = sim, 0
 
-    async def __call__(self, acct):
+    async def __call__(self, acct, symbol=None):
         self.calls += 1
 
 
@@ -933,7 +933,7 @@ async def test_unconfirmed_place_reads_order_status_after_flatten_only_for_the_n
         order.append("place")
         raise UnconfirmedError("timeout on place_bracket; outcome unknown")
 
-    async def flat(acct):
+    async def flat(acct, symbol=None):
         order.append("flatten")
         return await orig_flat(acct)
 

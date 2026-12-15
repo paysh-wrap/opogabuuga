@@ -327,7 +327,7 @@ class OrderManager:
     async def _emergency_flatten(self, t: OpenTrade) -> bool:
         """True when the broker accepted the flatten. False → caller keeps the trade tracked (never silent)."""
         try:
-            await self.adapter.flatten(t.account)
+            await self.adapter.flatten(t.account, t.symbol)
         except BrokerError:
             return False
         self._account_closing(t.account, t.closing or "EMERGENCY_FLATTEN")
@@ -469,7 +469,7 @@ class OrderManager:
                 # open position of a 'closing' trade and flattens again; the account is paused + banner (§1.8)
                 t.closing = "RR_INVALID_AFTER_FILL"
                 try:
-                    await self.adapter.flatten(t.account)
+                    await self.adapter.flatten(t.account, t.symbol)
                 except BrokerError as e:
                     out.append(Event("PAUSE", t, f"RR_INVALID_FLATTEN_FAILED: {e}"))
                 else:
@@ -698,7 +698,7 @@ class OrderManager:
             return await self.cancel_unfilled(t, reason)
         if not exit_allowed_now("STRATEGY_EXIT", t.opened_at, now, self.hold_s()):
             return None
-        await self.adapter.flatten(t.account)
+        await self.adapter.flatten(t.account, t.symbol)
         t.closing = reason
         return [Event("FLATTENED", t, reason)]
 
@@ -711,6 +711,6 @@ class OrderManager:
             return []
         if not exit_allowed_now("EARLY_EXIT", t.opened_at, now, self.hold_s()):
             return []
-        await self.adapter.flatten(t.account)
+        await self.adapter.flatten(t.account, t.symbol)
         t.closing = reason
         return [Event("FLATTENED", t, reason)]
