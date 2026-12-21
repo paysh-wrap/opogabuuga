@@ -1,21 +1,29 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import ClientsLink, { clientsUrl } from "./ClientsLink";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import ClientsLink, { openClients } from "./ClientsLink";
 
-describe("Clients link (beast admin page)", () => {
-  it("points at the Clients page on the same host, port 8620", () => {
-    expect(clientsUrl({ protocol: "http:", hostname: "100.64.0.7" })).toBe("http://100.64.0.7:8620/clients");
-  });
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Clients link (Clients page inside this app, developer mode only)", () => {
   it("is hidden until the developer password is entered", () => {
     const { container } = render(<ClientsLink developer={false} />);
     expect(container.textContent).toBe("");
-    expect(screen.queryByRole("link", { name: "Clients" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Clients/ })).toBeNull();
   });
-  it("shows Clients link opening a new tab in developer mode", () => {
+  it("shows in developer mode", () => {
     render(<ClientsLink developer />);
-    const a = screen.getByRole("link", { name: "Clients" });
-    expect(a.getAttribute("href")).toMatch(/:8620\/clients$/);
-    expect(a.getAttribute("target")).toBe("_blank");
-    expect(a.getAttribute("rel")).toContain("noopener");
+    expect(screen.getByRole("button", { name: /Clients/ })).toBeInTheDocument();
+  });
+  it("asks for a one-use ticket with the developer token, then opens /beast", async () => {
+    sessionStorage.setItem("pt_dev", "devtok");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ url: "/beast/enter?ticket=t1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const opened: string[] = [];
+    await openClients((u) => { opened.push(u); return null; });
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/dev/clients-ticket");
+    expect(init.method).toBe("POST");
+    expect(new Headers(init.headers).get("x-dev-token")).toBe("devtok");
+    expect(opened).toEqual(["/beast/enter?ticket=t1"]);
   });
 });

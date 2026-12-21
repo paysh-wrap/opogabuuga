@@ -1,17 +1,25 @@
-// Client mode (paysh-wrap/beast): the Clients page is served by beast's relay, not by this app.
-// Same host as this app (server or its Tailscale address), port 8620. Opens in a new tab.
-export const CLIENTS_PORT = 8620;
+// Client mode (paysh-wrap/beast): the Clients page lives inside this app, developer mode only.
+// beast serves it on the server's 127.0.0.1 only; this app passes it through at /beast after checking the login
+// and the developer token (backend/app/api/beast_clients.py). The Clients page keeps its own password too.
+import { useState } from "react";
+import { api } from "../lib/api";
 
-export function clientsUrl(loc: { protocol: string; hostname: string } = window.location): string {
-  return `${loc.protocol}//${loc.hostname}:${CLIENTS_PORT}/clients`;
+export async function openClients(open: (url: string) => Window | null = (u) => window.open(u, "_blank")): Promise<void> {
+  const { url } = await api<{ url: string }>("/api/dev/clients-ticket", { method: "POST" });
+  open(url);
 }
 
-// Developer mode only: hidden until the developer password is entered (the Clients page keeps its own password too).
 export default function ClientsLink({ developer }: { developer: boolean }) {
+  const [err, setErr] = useState("");
   if (!developer) return null;
   return (
-    <a href={clientsUrl()} target="_blank" rel="noopener noreferrer" className="text-blue">
-      Clients
-    </a>
+    <button
+      type="button"
+      className="text-blue"
+      onClick={() => openClients().catch((e: Error) => setErr(e.message))}
+      title={err || "Your clients (opens in a new tab)"}
+    >
+      Clients{err ? " (unlock developer mode again)" : ""}
+    </button>
   );
 }
