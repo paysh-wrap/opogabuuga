@@ -29,7 +29,11 @@ function NewKey({ d, act }: { d: ClientsData; act: Act }) {
         {!trial && <>
           <Feeds feeds={d.feeds} />
           <label className="text-sm">Max contracts <input name="max_qty" type="number" min={1} max={50} defaultValue={1} className={`${field} w-16`} /></label>
-          <select name="kind" aria-label="Kind" className={field}><option value="monthly">Monthly</option><option value="lifetime">Lifetime</option></select>
+          <select name="kind" aria-label="Kind" className={field}>
+            <option value="monthly">{d.business ? `Standard $${d.business.monthly}` : "Monthly"}</option>
+            {d.business && <option value="pro">Pro ${d.business.pro}</option>}
+            <option value="lifetime">Lifetime</option>
+          </select>
         </>}
         <input name="referred_by" aria-label="Invite code" placeholder="Invite code (optional)" className={field} />
         <button className={gold}>{trial ? "Generate trial key" : "Issue key"}</button>
@@ -59,7 +63,7 @@ function Trades({ load, id }: { load: (id: number) => Promise<TradesData>; id: n
 
 function Client({ k, d, act, load }: { k: ClientRow; d: ClientsData; act: Act; load: (id: number) => Promise<TradesData> }) {
   const [edit, setEdit] = useState(false);
-  const path = `keys/${k.id}`, dead = k.state === "cancelled", h = k.health;
+  const path = `keys/${k.id}`, dead = k.state === "cancelled", h = k.health, b = d.business;
   const late = ["expiring", "grace", "expired", "cancelled"].includes(k.state);
   const save = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); act(`${path}/edit`, values(e.currentTarget)); setEdit(false); };
   return (
@@ -69,7 +73,8 @@ function Client({ k, d, act, load }: { k: ClientRow; d: ClientsData; act: Act; l
         <b className="text-gold">{k.client_name}</b><span className="text-xs opacity-80">#{k.id} · {k.contact || "no contact"}</span>
         <span className={`rounded border px-1.5 text-xs ${late ? "border-gold text-goldLight" : "border-border"}`}>{STATE[k.state] ?? k.state}</span>
         {k.paused && <span className="rounded border border-gold px-1.5 text-xs font-semibold text-goldLight">PAUSED</span>}
-        <span className="text-xs">{k.kind}{k.left && ` · ${k.left}`}</span>
+        {k.pro && <span className="rounded border border-gold bg-gold/10 px-1.5 text-xs font-semibold text-gold">PRO</span>}
+        <span className="text-xs">{k.price ? `${k.price} a month, locked` : k.kind}{k.left && ` · ${k.left}`}</span>
       </div>
       <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <div><dt className="inline text-blue">Feed: </dt><dd className="inline">{k.feed_id}</dd></div>
@@ -88,6 +93,7 @@ function Client({ k, d, act, load }: { k: ClientRow; d: ClientsData; act: Act; l
         </>}
         <span className="flex flex-wrap gap-2">
           {k.kind === "monthly" && !dead && <button type="button" className={gold} onClick={() => act(`${path}/renew`, {}, `Renew ${k.client_name} for 30 days?`)}>Renew 30 days</button>}
+          {b && k.kind === "monthly" && !dead && <button type="button" className={plain} onClick={() => act(`${path}/plan`, { pro: k.pro ? 0 : 1 }, `Move ${k.client_name} to ${k.pro ? `Standard, $${b.monthly}` : `Pro, $${b.pro}`} a month?`)}>{k.pro ? "Move to Standard" : "Move to Pro"}</button>}
           <button type="button" className={blue} aria-expanded={edit} onClick={() => setEdit(!edit)}>Edit</button>
           <button type="button" className={plain} onClick={() => act(`${path}/reset_device`, { confirm: "yes" }, `Reset ${k.client_name}'s device? Their current PC is cut off.`)}>Reset device</button>
           {!dead && <button type="button" className={plain} onClick={() => act(`${path}/cancel`, { confirm: "yes" }, `Cancel ${k.client_name}'s key now? No grace.`)}>Cancel key</button>}

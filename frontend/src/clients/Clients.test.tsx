@@ -116,3 +116,45 @@ test("a server that stops keeps your real clients on screen, never sample ones",
   expect(row.isConnected).toBe(true);
   expect(screen.queryByTestId("preview-note")).toBeNull();
 });
+
+test("Pro: plan, prices, referral pay and a member's own strategy, in the preview", async () => {
+  start(() => off);
+  await screen.findByTestId("preview-note");
+  const carla = () => within(screen.getByTestId("client-3"));
+  expect(carla().getByText(/\$150 a month, locked/)).toBeInTheDocument();
+  await userEvent.click(carla().getByRole("button", { name: "Move to Pro" }));
+  expect(carla().getByText("PRO")).toBeInTheDocument();
+  expect(carla().getByText(/\$200 a month, locked/)).toBeInTheDocument();
+  await tab(/Referrals/); await userEvent.click(screen.getByRole("button", { name: "$60" }));
+  expect(screen.getByRole("button", { name: "$60 ✓" })).toBeInTheDocument();
+  await tab(/Settings/); const pro = screen.getByLabelText(/Pro, \$ a month/);
+  await userEvent.clear(pro); await userEvent.type(pro, "250"); await userEvent.click(screen.getByRole("button", { name: "Save prices" }));
+  expect(screen.getByLabelText(/Pro, \$ a month/)).toHaveValue(250);
+  await tab(/Pro strategies \(1\)/);
+  const mine = (id: number) => within(screen.getByTestId(`personal-${id}`));
+  await userEvent.click(mine(2).getByRole("button", { name: "Start building" }));
+  await userEvent.click(mine(2).getByRole("button", { name: "Test on Sim101" }));
+  expect(mine(2).getByRole("button", { name: "Go live" })).toBeDisabled(); // no test trades yet
+  await userEvent.click(mine(1).getByRole("button", { name: "Go live" }));
+  expect(mine(1).getByText("Live")).toBeInTheDocument();
+});
+
+test("with a server: Pro buttons send what the client server expects", async () => {
+  const calls = start((m) => (m === "GET" ? [200, { ...makeSample().d, csrf: "tok" }] : [200, { message: "" }]));
+  await userEvent.click(within(await screen.findByTestId("client-3")).getByRole("button", { name: "Move to Pro" }));
+  await tab(/Referrals/); await userEvent.click(await screen.findByRole("button", { name: "$45" }));
+  await tab(/Pro strategies/); await userEvent.click(within(screen.getByTestId("personal-1")).getByRole("button", { name: "Go live" }));
+  const sent = Object.fromEntries(calls.filter((c) => c.method === "POST").map((c) => [c.path, c.body]));
+  expect(sent["/api/beast/keys/3/plan"]).toBe("pro=1&csrf=tok");
+  expect(sent["/api/beast/ref_rate"]).toBe("dollars=45&csrf=tok");
+  expect(sent["/api/beast/personal/1/status"]).toBe("status=live&note=Test+trades+start+at+the+next+open.&csrf=tok");
+});
+
+test("an older client server without Pro still works", async () => {
+  const { business: _b, personal: _p, alerts: _a, ...old } = makeSample().d;
+  start(() => [200, { ...old, order_flow: { on: true, checks: [], testers: [] } }]);
+  await screen.findByTestId("client-1");
+  expect(screen.queryByRole("button", { name: /Move to/ })).toBeNull();
+  await tab(/Referrals/); await tab(/Settings/); expect(screen.queryByText("Seats and prices")).toBeNull();
+  await tab(/Pro strategies/); expect(screen.getByText(/older version/)).toBeInTheDocument();
+});

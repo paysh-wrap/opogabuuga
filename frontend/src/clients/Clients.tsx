@@ -8,12 +8,13 @@ import { TitleLockup } from "../motion";
 import { usePageTitle } from "../components/usePageTitle";
 import ClientApp from "./ClientApp";
 import ClientList from "./ClientList";
+import PersonalStrategies from "./Personal";
 import { ClientSettings, OrderFlow, Payments, Referrals, Strategies } from "./Panels";
 import { makeSample, pressSample, sampleTrades, type Sample } from "./sample";
 import type { Act, Answer, ClientsData, FeedsData, Form, TradesData } from "./types";
 import { blue, field, gold, plain, Toggle, values } from "./ui";
 
-const TABS = ["Clients", "Payments", "Referrals", "Strategies", "Order flow", "Settings", "Client app"] as const;
+const TABS = ["Clients", "Payments", "Referrals", "Pro strategies", "Strategies", "Order flow", "Settings", "Client app"] as const;
 type Main = ClientsData | { off: true }; // off = no client server on this PC
 const real = (d: Main | undefined): d is ClientsData => !!d && !("off" in d);
 const post = (path: string, form: Form) =>
@@ -124,13 +125,15 @@ export default function Clients() {
           </section>
           <nav aria-label="Clients sections" className="flex flex-wrap gap-2">
             {TABS.map((t) => {
-              const n = t === "Payments" ? d.claims.length : t === "Referrals" ? d.due.length + d.signups.length : 0;
+              const n = t === "Payments" ? d.claims.length : t === "Referrals" ? d.due.length + d.signups.length
+                : t === "Pro strategies" ? (d.personal ?? []).filter((p) => p.status === "requested").length : 0;
               return <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? gold : blue} onClick={() => setTab(t)}>{t}{n > 0 && ` (${n})`}</button>;
             })}
           </nav>
           {tab === "Clients" && <ClientList d={d} act={act} load={load} search={(s, page) => setFind({ q: s, page })} />}
           {tab === "Payments" && <Payments d={d} act={act} />}
           {tab === "Referrals" && <Referrals d={d} act={act} />}
+          {tab === "Pro strategies" && <PersonalStrategies d={d} act={act} />}
           {tab === "Strategies" && (f ? <Strategies f={f} act={act} live={live} /> : <p role="status">{feeds.error ? feeds.error.message : "Loading…"}</p>)}
           {tab === "Order flow" && <OrderFlow d={d} act={act} />}
           {tab === "Settings" && <ClientSettings d={d} act={act} />}

@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import type { Act, ClientsData, FeedsData, PayInfo } from "./types";
+import type { Act, Business, ClientsData, FeedsData, PayInfo } from "./types";
 import { blue, Card, field, gold, plain, show, Table, Toggle, values } from "./ui";
 
 export function Payments({ d, act }: { d: ClientsData; act: Act }) {
@@ -9,9 +9,9 @@ export function Payments({ d, act }: { d: ClientsData; act: Act }) {
         {d.claims.length === 0 ? <p className="text-sm">None waiting.</p> : (
           <Table head={["When", "Client", "Method", "Name on payment", "Transaction", ""]}>
             {d.claims.map((c) => (
-              <tr key={c.id}><td>{c.at}</td><td>{c.client} (#{c.key_id}{c.kind === "trial" && ", trial"})</td><td>{c.method}</td><td>{c.name}</td><td>{show(c.txid)}</td>
+              <tr key={c.id}><td>{c.at}</td><td>{c.client} (#{c.key_id}{c.kind === "trial" && ", trial"})</td><td>{c.method}{c.amount && <b className="text-gold"> {c.amount}</b>}{c.pro && " (Pro)"}</td><td>{c.name}</td><td>{show(c.txid)}</td>
                 <td className="space-x-2 whitespace-nowrap">
-                  <button type="button" className={gold} onClick={() => act(`claims/${c.id}/confirm`, {}, `Did the money arrive? This renews ${c.client} for 30 days${c.kind === "trial" ? " and issues a new full key" : ""}.`)}>Confirm payment</button>
+                  <button type="button" className={gold} onClick={() => act(`claims/${c.id}/confirm`, {}, `Did ${c.amount ?? "the money"} arrive? This renews ${c.client} for 30 days${c.kind === "trial" ? " and issues a new full key" : ""}.`)}>Confirm payment</button>
                   <button type="button" className={plain} onClick={() => act(`claims/${c.id}/reject`, {}, `Reject ${c.client}'s payment?`)}>Reject</button>
                 </td></tr>
             ))}
@@ -30,8 +30,17 @@ export function Payments({ d, act }: { d: ClientsData; act: Act }) {
 }
 
 export function Referrals({ d, act }: { d: ClientsData; act: Act }) {
+  const b = d.business;
   return (
     <div className="space-y-4">
+      {b && (
+        <Card title="Referral pay" note="What a member earns each month for every person they invited who pays. A new rate counts for people invited from then on.">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {b.ref_choices.map((n) => <button key={n} type="button" aria-pressed={n === b.ref_rate} className={n === b.ref_rate ? gold : plain} onClick={() => { if (n !== b.ref_rate) act("ref_rate", { dollars: n }, `Pay $${n} a month for people invited from now on?`); }}>${n}{n === b.ref_rate && " ✓"}</button>)}
+            <span>Inviting a Pro member pays <b className="text-gold">${b.ref_pro}</b> a month by itself.</span>
+          </div>
+        </Card>
+      )}
       <Card title={`Pay today (${d.due.length})`}>
         {d.due.length === 0 ? <p className="text-sm">Nothing due today.</p> : (
           <Table head={["Client", "Amount", "Pay by", ""]}>
@@ -108,12 +117,31 @@ export function Strategies({ f, act, live }: { f: FeedsData; act: Act; live: boo
   );
 }
 
-const PAY: [keyof PayInfo, string][] = [["stripe_monthly", "Stripe monthly link"], ["stripe_lifetime", "Stripe lifetime link"], ["cashtag", "Cashtag"], ["btc_address", "Bitcoin address"], ["support_email", "Support email"], ["telegram", "Telegram"]];
+const PAY: [keyof PayInfo, string][] = [["stripe_monthly", "Stripe Standard link"], ["stripe_lifetime", "Stripe lifetime link"], ["cashtag", "Cashtag"], ["btc_address", "Bitcoin address"], ["support_email", "Support email"], ["telegram", "Telegram"]];
+
+const PHASE = { public: "Open to everyone.", members: "Now only for people a member invited.", full: "Closed: every seat is taken." };
+function Offer({ b, act }: { b: Business; act: Act }) {
+  const cap = b.phase === "public" ? b.seats_public : b.seats_total;
+  return (
+    <Card title="Seats and prices" note="New prices are for new members only. Everyone already in keeps the price they joined at.">
+      <p className="text-sm"><b className="text-gold">{b.seats_taken} of {cap} seats taken.</b> {PHASE[b.phase]}</p>
+      <div className="my-3 h-2 overflow-hidden rounded-full border border-border" aria-hidden><div className="h-full bg-gold" style={{ width: `${Math.min(100, (100 * b.seats_taken) / cap)}%` }} /></div>
+      <form key={`${b.monthly}-${b.pro}-${b.pro_link}`} className="flex flex-wrap items-end gap-3 text-sm" onSubmit={(e) => { e.preventDefault(); act("prices", values(e.currentTarget), "Use these prices for new members?"); }}>
+        <label>Standard, $ a month<input name="monthly" type="number" min={10} max={999} required defaultValue={b.monthly} className={`${field} mt-1 block w-28`} /></label>
+        <label>Pro, $ a month<input name="pro" type="number" min={11} max={1000} required defaultValue={b.pro} className={`${field} mt-1 block w-28`} /></label>
+        <label className="min-w-64 flex-1">Stripe Pro link<input name="pro_link" defaultValue={b.pro_link} placeholder="https://buy.stripe.com/..." className={`${field} mt-1 block w-full`} /></label>
+        <button className={gold}>Save prices</button>
+      </form>
+      {!b.pro_link && <p className="mt-2 text-sm text-goldLight">⚠ No Stripe link for Pro yet. Members can pay for Pro by Cash App or Bitcoin only.</p>}
+    </Card>
+  );
+}
 
 export function ClientSettings({ d, act }: { d: ClientsData; act: Act }) {
   const save = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); act("payinfo", values(e.currentTarget), "Publish these details to every client? A changed Cashtag or Bitcoin address shows clients a warning until an app update confirms it."); };
   return (
     <div className="space-y-4">
+      {d.business && <Offer b={d.business} act={act} />}
       <Card title="Payment and contact details" note={`What clients see in their app. Version ${d.pay.version}.`}>
         <form key={d.pay.version} className="grid gap-3 sm:grid-cols-2" onSubmit={save}>
           {PAY.map(([k, label]) => <label key={k} className="text-sm">{label}<input name={k} defaultValue={String(d.pay[k])} className={`${field} mt-1 block w-full`} /></label>)}
