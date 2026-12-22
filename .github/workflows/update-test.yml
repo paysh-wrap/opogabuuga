@@ -17,7 +17,7 @@ jobs:
       - shell: bash
         run: |
           mkdir -p /c/t/dl /c/t/home /c/t/fresh && cd /c/t/dl
-          gh api repos/${{ github.repository }}/actions/artifacts/16849265068/zip > old.zip && unzip -q old.zip -d old
+          gh api repos/${{ github.repository }}/actions/artifacts/16849265068/zip > old.zip && python -m zipfile -e old.zip old
           gh release download desktop-latest -R ${{ github.repository }} -p Paytience-Windows.zip -O new.zip
           python -m zipfile -e old/Paytience-Windows.zip /c/t/home
           python -m zipfile -e new.zip /c/t/fresh
