@@ -62,3 +62,13 @@ def test_beast_down_is_502(dev_unlocked):
     dev_unlocked.app.state.beast_transport = httpx.MockTransport(down)
     dev_unlocked.get(_ticket(dev_unlocked), follow_redirects=False)
     assert dev_unlocked.get("/beast/clients").status_code == 502
+
+
+def test_locking_developer_mode_closes_the_clients_page(dev_unlocked):
+    dev_unlocked.app.state.beast_transport = httpx.MockTransport(lambda req: httpx.Response(200, text="ok"))
+    spare = _ticket(dev_unlocked)
+    dev_unlocked.get(_ticket(dev_unlocked), follow_redirects=False)
+    assert dev_unlocked.get("/beast/clients").status_code == 200
+    assert dev_unlocked.post("/api/dev/ankhreflect/lock").status_code == 200
+    assert dev_unlocked.get("/beast/clients").status_code == 403
+    assert dev_unlocked.get(spare, follow_redirects=False).status_code == 403

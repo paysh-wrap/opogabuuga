@@ -6,6 +6,7 @@ beast serves its Clients page on 127.0.0.1:8620 only. This app is the only way i
 2. The ticket (one use, 60 s) opens /beast/enter in a new tab, which sets a cookie for /beast only.
 3. Every /beast/... request needs a valid login AND that cookie; it is passed to beast unchanged.
 
+Locking developer mode (or restarting this app) ends it: the cookie works only while that developer token does.
 Cookies live in memory: restarting this app locks the Clients page again, like developer mode itself.
 The Clients page still asks for its own password.
 """
@@ -22,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 
 from app.api.deps import Principal, current_user, get_db
-from app.api.dev import ankh_unlocked
+from app.api.dev import DEV_HEADER, ankh_unlocked, dev_tokens
 from app.auth import SESSION_COOKIE, resolve_session
 
 router = APIRouter()
@@ -35,10 +36,11 @@ def beast_url() -> str:
     return os.environ.get("BEAST_CLIENTS_URL", "http://127.0.0.1:8620").rstrip("/")
 
 
-def _state(request: Request) -> tuple[dict[str, float], set[str]]:
+def _state(request: Request) -> tuple[dict[str, tuple[float, str]], dict[str, str]]:
+    """(tickets: ticket -> expiry + developer token, cookies: cookie -> developer token)"""
     st = request.app.state
     if not hasattr(st, "beast_tickets"):
-        st.beast_tickets, st.beast_tokens = {}, set()
+        st.beast_tickets, st.beast_tokens = {}, {}
     return st.beast_tickets, st.beast_tokens
 
 
@@ -53,21 +55,21 @@ def clients_ticket(request: Request, _: Principal = Depends(current_user), db: A
         raise HTTPException(403, "unlock the developer options first")
     tickets, _tokens = _state(request)
     now = time.monotonic()
-    for t in [t for t, exp in tickets.items() if exp < now]:
+    for t in [t for t, (exp, _dev) in tickets.items() if exp < now]:
         tickets.pop(t)
     t = secrets.token_urlsafe(32)
-    tickets[t] = now + TICKET_S
+    tickets[t] = (now + TICKET_S, request.headers.get(DEV_HEADER, ""))
     return {"url": f"{PREFIX}/enter?ticket={t}"}
 
 
 @router.get(f"{PREFIX}/enter")
 def enter(request: Request, ticket: str = "") -> Response:
     tickets, tokens = _state(request)
-    exp = tickets.pop(ticket, 0.0)
-    if exp < time.monotonic() or not _logged_in(request):
+    exp, dev = tickets.pop(ticket, (0.0, ""))
+    if exp < time.monotonic() or dev not in dev_tokens(request.app) or not _logged_in(request):
         return PlainTextResponse("Open the Clients page from the Clients link in developer mode.", status_code=403)
     tok = secrets.token_urlsafe(32)
-    tokens.add(tok)
+    tokens[tok] = dev
     r = RedirectResponse(f"{PREFIX}/clients", status_code=303)
     r.set_cookie(COOKIE, tok, httponly=True, samesite="strict", path=PREFIX)
     return r
@@ -79,7 +81,7 @@ HOP = {"cookie", "host", "content-length", "connection", "x-forwarded-prefix", "
 @router.api_route(PREFIX + "/{path:path}", methods=["GET", "POST"])
 async def proxy(path: str, request: Request) -> Response:
     _tickets, tokens = _state(request)
-    if request.cookies.get(COOKIE) not in tokens or not _logged_in(request):
+    if tokens.get(request.cookies.get(COOKIE, "")) not in dev_tokens(request.app) or not _logged_in(request):
         return PlainTextResponse("Open the Clients page from the Clients link in developer mode.", status_code=403)
     headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP}
     headers["x-forwarded-prefix"] = PREFIX
