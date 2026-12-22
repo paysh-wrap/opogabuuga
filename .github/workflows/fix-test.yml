@@ -1,0 +1,49 @@
+name: fix-test
+on: { push: { branches: [claude/clever-dirac-78cnza], paths: [tools/fix-paytience.bat, .github/workflows/fix-test.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    strategy: { fail-fast: false, matrix: { case: [folder-locked, not-running, broken-new, file-locked] } }
+    env: { GH_TOKEN: "${{ github.token }}", PAYTIENCE_ADMIN_PASSWORD: throwaway-ci-password-1, CASE: "${{ matrix.case }}", PTFIX_AUTO: "1", PTFIX_ROOT: "C:\\t" }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import hashlib, json, os, subprocess, time, urllib.request, zipfile
+          from pathlib import Path
+          R = os.environ["GITHUB_REPOSITORY"]; case = os.environ["CASE"]
+          t = Path(r"C:\t\my apps"); t.mkdir(parents=True)
+          with open(r"C:\t\o.zip", "wb") as f: subprocess.run(["gh", "api", f"repos/{R}/actions/artifacts/16849265068/zip"], stdout=f, check=True)
+          zipfile.ZipFile(r"C:\t\o.zip").extractall(r"C:\t\o"); zipfile.ZipFile(r"C:\t\o\Paytience-Windows.zip").extractall(t)
+          app = t / "Paytience"; upd = app / "paytience-data" / "updates"
+          def health():
+              try: return json.loads(urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=2).read())["build"]
+              except Exception: return None
+          subprocess.Popen([str(app / "Paytience.exe")], creationflags=0x10, cwd=str(app))
+          while not health(): time.sleep(1)
+          print("BEFORE", health(), flush=True)
+          z = upd / "Paytience-Windows.zip"
+          subprocess.run(["gh", "release", "download", "desktop-latest", "-R", R, "-p", "Paytience-Windows.zip", "-O", str(z)], check=True)
+          bat = Path("tools/fix-paytience.bat").read_text()
+          hold = None
+          if case == "broken-new":
+              src = zipfile.ZipFile(z); bad = upd / "b.zip"
+              with zipfile.ZipFile(bad, "w") as o:
+                  for i in src.infolist():
+                      if not i.filename.endswith("python312.dll"): o.writestr(i, src.read(i))
+              src.close(); bad.replace(z)
+              bat = bat.replace("A9A2FA7722E361320769F1ABA615BD1CE3ABEE069CF83DAD244C69DFB398EE76", hashlib.sha256(z.read_bytes()).hexdigest().upper()).replace("$i -lt 90", "$i -lt 15")
+          if case == "folder-locked":
+              hold = subprocess.Popen(["ping", "-n", "600", "127.0.0.1"], cwd=str(app / "_internal" / "backend"), stdout=subprocess.DEVNULL)
+          if case == "file-locked":
+              hold = subprocess.Popen(["powershell", "-Command", f"$f=[IO.File]::Open('{app}\\_internal\\desktop\\version.json','Open','Read','Read'); Start-Sleep 600"]); time.sleep(4)
+          if case == "not-running": subprocess.run(["taskkill", "/IM", "Paytience.exe", "/T", "/F"], stdout=subprocess.DEVNULL); time.sleep(2)
+          b = Path(r"C:\t\fix it.bat"); b.write_bytes(bat.replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii"))
+          t0 = time.time()
+          r = subprocess.run(["cmd", "/c", str(b)], stdin=subprocess.DEVNULL, capture_output=True, timeout=500)
+          print(r.stdout.decode(errors="replace"), r.stderr.decode(errors="replace"), "TOOK", round(time.time() - t0))
+          print("RESULT", case, health(), "db", (app / "paytience-data" / "paytience.db").exists(), os.listdir(upd))
+          if hold: hold.kill()
+          subprocess.run(["taskkill", "/IM", "Paytience.exe", "/T", "/F"], stdout=subprocess.DEVNULL)
