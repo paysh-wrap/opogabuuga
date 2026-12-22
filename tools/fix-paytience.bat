@@ -29,7 +29,7 @@ function StopApp($app) {
 function Mirror($from, $to) {
   # copies file by file, so it works even when another program keeps the FOLDER open
   $o = & robocopy $from $to /MIR /R:5 /W:1 /NP /NDL /NJH /NJS
-  if ($LASTEXITCODE -ge 8) { $o | Where-Object { $_ -match 'ERROR' } | Select-Object -First 6 | ForEach-Object { Say "  $_" }; return $false }
+  if ($LASTEXITCODE -ge 8) { $o | Where-Object { $_ -cmatch ' ERROR \d' } | Select-Object -First 6 | ForEach-Object { Say "  $_" }; return $false }
   return $true
 }
 function StartAndWait($app, $commit) {
@@ -40,6 +40,28 @@ function StartAndWait($app, $commit) {
     if ($h -and "$($h.build.commit)".StartsWith($commit)) { return $true }
   }
   return $false
+}
+function Holders($files) {
+  # asks Windows (Restart Manager) which programs keep these files open
+  Add-Type -TypeDefinition @"
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class PtRm {
+  [StructLayout(LayoutKind.Sequential)] public struct UP { public int pid; public System.Runtime.InteropServices.ComTypes.FILETIME t; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct PI { public UP p;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string app; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string svc;
+    public int type; public uint status; public uint ts; [MarshalAs(UnmanagedType.Bool)] public bool restart; }
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint h, int f, StringBuilder k);
+  [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint h);
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint h, uint n, string[] f, uint a, IntPtr b, uint c, IntPtr d);
+  [DllImport("rstrtmgr.dll")] static extern int RmGetList(uint h, out uint need, ref uint n, [In, Out] PI[] a, ref uint why);
+  public static string[] Get(string[] files) {
+    uint h; var r = new List<string>(); if (RmStartSession(out h, 0, new StringBuilder(33)) != 0) return r.ToArray();
+    try { RmRegisterResources(h, (uint)files.Length, files, 0, IntPtr.Zero, 0, IntPtr.Zero);
+      uint need, n = 32, why = 0; var a = new PI[32];
+      if (RmGetList(h, out need, ref n, a, ref why) == 0) for (int i = 0; i < n; i++) if (!r.Contains(a[i].app)) r.Add(a[i].app);
+    } finally { RmEndSession(h); } return r.ToArray(); } }
+"@
+  [PtRm]::Get([string[]]$files)
 }
 $ok = $false; $app = $null
 try {
@@ -96,19 +118,28 @@ try {
     Say 'Starting the new version (up to 3 minutes)...'
     $ok = StartAndWait $app $want
     if (-not $ok) { Say 'The new version did not start.' }
-  } else { Say 'A file was in use, so the update could not be installed.' }
+  } else {
+    $who = @()
+    try { $who = @(Holders (@("$app\Paytience.exe") + @(Get-ChildItem "$app\_internal" -File -Recurse | ForEach-Object { $_.FullName }))) }
+    catch { Say "  (could not see which program: $($_.Exception.Message))" }
+    if ($who) { Say "CLOSE THIS PROGRAM, then run this again: $($who -join ', ')" }
+    else { Say 'A file was in use. Restart the PC, then run this again before opening anything else.' }
+  }
 
   if (-not $ok) {
     Say 'Putting your old version back...'
     StopApp $app
-    $back = Mirror "$bak\_internal" "$app\_internal"
+    [void](Mirror "$bak\_internal" "$app\_internal")
     Copy-Item "$bak\Paytience.exe" "$app\Paytience.exe" -Force
     # stop the forced update so you can sign in while this gets fixed
     $vf = "$app\_internal\desktop\version.json"
     $v = Get-Content $vf -Raw | ConvertFrom-Json
     $v | Add-Member -NotePropertyName channel -NotePropertyValue 'master' -Force
-    [IO.File]::WriteAllText($vf, ($v | ConvertTo-Json -Compress))
-    if ($back -and (StartAndWait $app "$($v.commit)".Substring(0, 7))) { Say 'Your old version is running and will let you sign in. Updates are paused.' }
+    $open = $true
+    try { [IO.File]::WriteAllText($vf, ($v | ConvertTo-Json -Compress)) } catch { $open = $false }
+    if (StartAndWait $app "$($v.commit)".Substring(0, 7)) {
+      if ($open) { Say 'Your old version is running and will let you sign in. Updates are paused.' } else { Say 'Your old version is running again.' }
+    }
     else { Say 'The old version did not start by itself.' }
   } else {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
