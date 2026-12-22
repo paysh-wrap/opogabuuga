@@ -1,6 +1,6 @@
 {
-  "name": "Paytience",
-  "short_name": "Paytience",
+  "name": "Sabali's P.F (Prop Firm Automation)",
+  "short_name": "Sabali's P.F",
   "start_url": "/today",
   "scope": "/",
   "display": "standalone",
@@ -29,5 +29,5 @@
       "type": "image/svg+xml"
     }
   ],
-  "description": "Paytience \u2014 Lucid prop-firm trading assistant (MGC + MNQ)"
+  "description": "Sabali's P.F \u2014 Lucid prop-firm trading assistant (MGC + MNQ)"
 }

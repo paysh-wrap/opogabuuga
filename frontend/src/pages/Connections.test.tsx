@@ -51,7 +51,7 @@ test("shows indicator names, external links in new tab, and Not set status", asy
   const link = within(card).getByRole("link", { name: /API keys/ });
   expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
-  expect(document.title).toBe("Paytience · Connections");
+  expect(document.title).toBe("Sabali's P.F · Connections");
 });
 
 test("Save & Test sends PUT with the key, then the card reacts to Connected", async () => {

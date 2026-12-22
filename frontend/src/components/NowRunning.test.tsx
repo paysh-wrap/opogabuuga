@@ -29,7 +29,7 @@ test("nothing ON is a loud warning", async () => {
   wrap({ strategies: [s("noise", "NOISE", false)] });
   const w = await screen.findByTestId("now-running");
   expect(w).toHaveAttribute("role", "alert");
-  expect(w).toHaveTextContent("No strategy is ON — Paytience will not open trades");
+  expect(w).toHaveTextContent("No strategy is ON — Sabali's P.F will not open trades");
 });
 
 test("a failed load says so instead of showing nothing", async () => {

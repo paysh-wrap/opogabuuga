@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
+import { BRAND } from "../lib/brand";
 
 type Step = { n: string; name: string; state: "PASS" | "FAIL" | "INFO" | "WAIT"; message: string };
 type SetupStatus = {
@@ -59,7 +60,7 @@ export default function AnkhSetup() {
   return (
     <div className="mt-3 border-t border-border pt-2" data-testid="ankh-setup">
       <h3 className="font-semibold text-gold">Install AnkhReflect on this PC</h3>
-      <p className="text-xs text-blueLight">One click: copies the add-on into NinjaTrader 8, pairs it with Paytience and runs the Sim-only self-test. Close NinjaTrader first (setup starts it) and connect Simulated Data Feed once it opens. Takes a few minutes.</p>
+      <p className="text-xs text-blueLight">One click: copies the add-on into NinjaTrader 8, pairs it with {BRAND} and runs the Sim-only self-test. Close NinjaTrader first (setup starts it) and connect Simulated Data Feed once it opens. Takes a few minutes.</p>
       <button type="button" disabled={running} onClick={() => start.mutate()}
         className="mt-1 rounded-md border-2 border-blue px-3 py-1 font-semibold text-blue disabled:opacity-50">
         {running ? "Installing…" : "Install & test AnkhReflect on this PC"}

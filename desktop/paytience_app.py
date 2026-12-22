@@ -107,7 +107,7 @@ def apply_keystore(env_file: Path, ks=None, is_windows: bool | None = None) -> N
                 try:
                     import ctypes
 
-                    ctypes.windll.user32.MessageBoxW(0, msg, "Paytience", 0x10)  # type: ignore[attr-defined]
+                    ctypes.windll.user32.MessageBoxW(0, msg, "Sabali's P.F", 0x10)  # type: ignore[attr-defined]
                 except Exception as e:  # noqa: BLE001 - the printed message is enough
                     print(f"  (message box unavailable: {type(e).__name__})", flush=True)
             sys.exit(3)
@@ -396,7 +396,7 @@ def free_port_or_exit() -> None:
             try:
                 import ctypes
 
-                ctypes.windll.user32.MessageBoxW(0, msg, "Paytience", 0x10)  # type: ignore[attr-defined]
+                ctypes.windll.user32.MessageBoxW(0, msg, "Sabali's P.F", 0x10)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 - the printed message is enough
                 pass
         sys.exit(2)
@@ -418,7 +418,7 @@ def serve(host: str) -> None:
 
     from app.main import create_app
 
-    say(f"Paytience is running — open {ui_url()}  (PAPER mode — close this window to stop)")
+    say(f"Sabali's P.F is running — open {ui_url()}  (PAPER mode — close this window to stop)")
     app = create_app()
     server = uvicorn.Server(uvicorn.Config(app, **uvicorn_kwargs(host)))
     app.state.request_shutdown = lambda: setattr(server, "should_exit", True)  # graceful exit for /api/system/shutdown

@@ -5,6 +5,7 @@ import { api, ApiError } from "../lib/api";
 import { usePageTitle } from "../components/usePageTitle";
 import { BuildFooter, StaleUiBanner } from "../components/BuildGuard";
 import { RestartNotice } from "../components/UpdatePanel";
+import { BRAND, BRAND_BY, BRAND_SUB } from "../lib/brand";
 
 interface Required { required: boolean; commit: string | null; blocked: string | null; desktop: boolean }
 
@@ -23,10 +24,10 @@ function UpdateWall({ info }: { info: Required }) {
     <div data-testid="login-update-wall" role="alertdialog" aria-label="Update required"
       className="w-full max-w-md space-y-3 rounded-2xl border border-gold bg-card p-7 text-goldLight shadow-[0_0_40px_-12px_#D4AF37]">
       <h1 className="text-2xl font-bold text-gold">Update required</h1>
-      <p>A newer version of Paytience must be installed before you can sign in
+      <p>A newer version of {BRAND} must be installed before you can sign in
         {info.commit ? <> (version <b className="font-mono text-gold">{info.commit.slice(0, 7)}</b>)</> : null}.</p>
       {info.blocked
-        ? <p data-testid="login-update-blocked">Can't update yet: {info.blocked}. Resolve it, then reopen Paytience.</p>
+        ? <p data-testid="login-update-blocked">Can't update yet: {info.blocked}. Resolve it, then reopen {BRAND}.</p>
         : <button data-testid="login-update-install" disabled={busy || done} onClick={install}
             className="w-full rounded-md border border-gold bg-gold/10 py-2 font-semibold text-gold disabled:opacity-50">
             {busy ? "Downloading…" : done ? "Restarting…" : "Install update"}
@@ -76,7 +77,9 @@ export default function Login() {
       ) : (
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-7 shadow-[0_0_40px_-12px_#D4AF37]">
         <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-wide text-gold">Paytience</h1>
+          <h1 className="text-3xl font-bold tracking-wide text-gold">{BRAND}</h1>
+          <p className="text-sm font-semibold text-goldLight">({BRAND_SUB})</p>
+          <p className="text-xs text-blueLight">{BRAND_BY}</p>
           <p className="mt-1 text-sm">Automated confluence trading · Lucid accounts</p>
           {upd?.required && upd.blocked && <p data-testid="login-update-blocked" className="mt-2 text-sm text-goldLight">Update {upd.commit?.slice(0, 7)} is waiting but blocked: {upd.blocked}. Sign in and fix it (disarm / correct the account), then update.</p>}
         </div>

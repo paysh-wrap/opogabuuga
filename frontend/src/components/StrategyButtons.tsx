@@ -9,6 +9,7 @@ import { AdvisorCardLine, type AdvisorResp } from "./AdvisorCard";
 import LoadError from "./LoadError";
 import AiAdviceCard from "./AiAdvice";
 import { SaveAlert, useSaveAlert } from "./useSaveAlert";
+import { BRAND } from "../lib/brand";
 
 // D55: strategy on/off buttons with the TESTED results next to each (static research facts from the server, not live
 // data). Each click saves a new versioned My Settings entry (rollback on the Risk page).
@@ -172,7 +173,7 @@ function FastPassSizes({ rows }: { rows: FastPassRow[] }) {
     <div className="mt-2 rounded-lg border border-border p-3" data-testid="fast-pass-sizes">
       <h4 className="font-semibold text-gold">Fast Evaluation sizes (the main strategy)</h4>
       <p className="mt-1 text-xs text-blue" data-testid="fast-pass-stage-note">
-        Applies to <b className="text-gold">EVAL accounts only</b>, of the plan's own size, while that plan's fast-pass switch is ON. FUNDED and LIVE accounts only when their own switch below is ON (default OFF, UNVERIFIED); otherwise they keep the Regular profile below. Every Lucid and Paytience check (daily loss limit, loss-limit room, consistency, news, flat times, hedge lock, one position per account, kill switch) still runs after the size and can only shrink or skip the trade.
+        Applies to <b className="text-gold">EVAL accounts only</b>, of the plan's own size, while that plan's fast-pass switch is ON. FUNDED and LIVE accounts only when their own switch below is ON (default OFF, UNVERIFIED); otherwise they keep the Regular profile below. Every Lucid and {BRAND} check (daily loss limit, loss-limit room, consistency, news, flat times, hedge lock, one position per account, kill switch) still runs after the size and can only shrink or skip the trade.
       </p>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
         {rows.map((r) => (
@@ -332,7 +333,7 @@ export default function StrategyButtons() {
           <ol className="mt-1 list-decimal pl-4 text-blue">
             <li>TradingView: open a <b className="text-gold">1-minute {(s.instruments ?? ["MNQ"]).map((x) => `${x}1!`).join(" / ")}</b> chart (one alert per chart), add the Pine script <b className="text-gold">pine/Paytience_OrderFlow.pine</b> ("Paytience Order Flow").</li>
             <li>Paste the webhook secret (Connections page) into the indicator settings.</li>
-            <li>Create an alert: Condition "Paytience Order Flow" → "Any alert() function call", once per bar close, Webhook URL = your Paytience URL /api/webhook/tradingview.</li>
+            <li>Create an alert: Condition "Paytience Order Flow" → "Any alert() function call", once per bar close, Webhook URL = your {BRAND} URL /api/webhook/tradingview.</li>
             <li>Keep the Paytience_Bridge heartbeat alert on as well.</li>
           </ol>
           </MoreInfo>
@@ -384,7 +385,7 @@ export default function StrategyButtons() {
           <ol className="mt-1 list-decimal pl-4 text-blue" data-testid={`${s.key}-rules`}>
             {s.strategy_rules.map((l) => <li key={l.key}><b className="text-gold">{l.key}</b> {l.on ? "" : "(OFF) "}— {l.rule}</li>)}
           </ol>
-          <p className="mt-1 text-blue">* = not from the video. Every Lucid and Paytience safety check still applies (news, DLL, MLL, consistency, flat times, never hedge).</p>
+          <p className="mt-1 text-blue">* = not from the video. Every Lucid and {BRAND} safety check still applies (news, DLL, MLL, consistency, flat times, never hedge).</p>
           </MoreInfo>
         </div>
       )}
@@ -394,7 +395,7 @@ export default function StrategyButtons() {
           <ol className="mt-1 list-decimal pl-4 text-blue" data-testid="gala-rules">
             {s.gala_rules.map((l) => <li key={l.key}><b className="text-gold">{l.key}</b> {l.on ? "" : "(OFF) "}— {l.rule}</li>)}
           </ol>
-          <p className="mt-1 text-blue">Full rule sheet with video times: docs/GALA_RULES.md (* = not from the video). Every Lucid and Paytience safety check still applies (news, DLL, MLL, consistency, 1 position per account, never hedge).</p>
+          <p className="mt-1 text-blue">Full rule sheet with video times: docs/GALA_RULES.md (* = not from the video). Every Lucid and {BRAND} safety check still applies (news, DLL, MLL, consistency, 1 position per account, never hedge).</p>
           </MoreInfo>
         </div>
       )}
@@ -404,7 +405,7 @@ export default function StrategyButtons() {
           <ol className="mt-1 list-decimal pl-4 text-blue" data-testid="jj-rules">
             {s.jj_rules.map((l) => <li key={l.key}><b className="text-gold">{l.key}</b> {l.on ? "" : "(OFF) "}— {l.rule}</li>)}
           </ol>
-          <p className="mt-1 text-blue">Full rule sheet with video times: docs/JJ_FPT_RULES.md. Every Lucid and Paytience safety check still applies (news, DLL, MLL, consistency, 1 position per account, never hedge).</p>
+          <p className="mt-1 text-blue">Full rule sheet with video times: docs/JJ_FPT_RULES.md. Every Lucid and {BRAND} safety check still applies (news, DLL, MLL, consistency, 1 position per account, never hedge).</p>
           </MoreInfo>
         </div>
       )}

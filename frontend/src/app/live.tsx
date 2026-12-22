@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useQueryClient } from "@tanstack/react-query";
 import { LiveSocket, wsUrl } from "../lib/ws";
 import { browserNotify } from "../lib/notify";
+import { BRAND } from "../lib/brand";
 
 type Handler = (data: Record<string, unknown>) => void;
 
@@ -52,7 +53,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         keys.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
       }),
     );
-    offs.push(s.on("notification", (d) => browserNotify(String(d.title ?? "Paytience"), String(d.body ?? ""))));
+    offs.push(s.on("notification", (d) => browserNotify(String(d.title ?? BRAND), String(d.body ?? ""))));
     s.start();
     return () => {
       offs.forEach((f) => f());

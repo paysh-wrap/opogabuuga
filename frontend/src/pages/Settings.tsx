@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { api, type Health } from "../lib/api";
 import { usePageTitle } from "../components/usePageTitle";
 import { UpdatePanel } from "../components/UpdatePanel";
+import { BRAND } from "../lib/brand";
 
 interface Rules {
   rules: {
@@ -61,7 +62,7 @@ function BrowserNotifications() {
     <section className={card}>
       <h2 className="font-semibold text-gold">Notifications</h2>
       <p className="mt-1 text-sm">Alerts (kill switch, pauses, risk alerts, payout ready, pre-flight failures, inactivity) are always listed under the 🔔 in the header.
-        Optionally also show them as browser notifications while Paytience is open — nothing is sent to any outside service.</p>
+        Optionally also show them as browser notifications while {BRAND} is open — nothing is sent to any outside service.</p>
       <button data-testid="browser-notify" onClick={() => void toggle()} disabled={!notifySupported()}
         className="mt-2 rounded-md border border-blue px-3 py-1.5 text-sm font-semibold text-blue disabled:opacity-50">
         {on ? "Turn off browser notifications" : "Turn on browser notifications"}

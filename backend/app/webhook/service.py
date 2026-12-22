@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import audit
+from app.brand import BRAND
 from app.clock import Clock
 from app.config import RulesConfig
 from app.indicators.bars import tf_minutes
@@ -88,13 +89,13 @@ def ingest(
         return r
     if p.event in FRACTAL_EVENTS:
         stats.accepted["LUNQFX_REMOVED"] += 1
-        detail = "LunqFX was removed from Paytience (D105): this alert is ignored - delete it in TradingView"
+        detail = f"LunqFX was removed from {BRAND} (D105): this alert is ignored - delete it in TradingView"
         return Ignored("LUNQFX_REMOVED", detail)
     if p.event in MSO_EVENTS:
         stats.accepted["MSO_REMOVED"] += 1
         return Ignored(
             "MSO_REMOVED",
-            "BigBeluga MSO was removed from Paytience (D120): this alert is ignored - delete it in TradingView",
+            f"BigBeluga MSO was removed from {BRAND} (D120): this alert is ignored - delete it in TradingView",
         )
     expected_tf = rules.profiles.TIGHT.ltf if p.profile == "TIGHT" else rules.profiles.STD.ltf
     try:

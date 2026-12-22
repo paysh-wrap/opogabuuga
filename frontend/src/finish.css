@@ -224,3 +224,8 @@ hr { border-color: rgba(var(--blue-a), .14); }
   .skeleton::after, .mission main > p[role="status"]::after, .mission main > div > p[role="status"]:only-child::after { animation: none; display: none; }
   .mission button:not(:disabled):hover, .mission main .mode-card:hover { transform: none; }
 }
+
+/* ---- brand lockup: name over "(Prop Firm Automation) · By Paysh/Paytience" ---- */
+.hdr-brand { display: inline-flex; flex-direction: column; line-height: 1.1; }
+.hdr-brand-sub { font-family: var(--f-body, inherit); font-size: .62rem; font-weight: 600; letter-spacing: .02em; text-transform: none; color: #8FB4E8; -webkit-text-fill-color: #8FB4E8; text-shadow: none; }
+@media (max-width: 640px) { .hdr-brand-sub { font-size: .55rem; } }

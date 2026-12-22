@@ -105,19 +105,19 @@ const beat = async () => {
     event: "HEARTBEAT", direction: "NONE", price: { o: "20000.25", h: "20001", l: "19999.5", c: "20000.75", v: "10" } }) });
   expect(r.ok(), "heartbeat " + r.status() + " " + (await r.text()));
 };
-// The page heading by its exact text. The D93 mission UI adds `h1::before { content: "Paytience · " }` (mission.css), and
-// the accessible name includes CSS generated content, so the name is "Paytience · Dashboard"; `exact: true` on
+// The page heading by its exact text. The D93 mission UI adds `h1::before { content: "Sabali's P.F · " }` (mission.css), and
+// the accessible name includes CSS generated content, so the name is "Sabali's P.F · Dashboard"; `exact: true` on
 // "Dashboard" never matched since D93. Accept that optional brand prefix (case-insensitive: headings are uppercased).
-const exactName = (t) => new RegExp(`^(Paytience · )?${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+const exactName = (t) => new RegExp(`^(Sabali's P\\.F · )?${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
 const goto = async (path, heading) => { await page.goto(BASE + path); await page.getByRole("heading", { name: exactName(heading) }).first().waitFor(); };
 
 await step("login page carries Paytience branding; bad password is refused", async () => {
   await page.goto(BASE + "/dashboard");
   await page.waitForURL("**/login");
   // the tab title is set by an effect after the route renders → wait for it instead of reading it once (was flaky)
-  await page.waitForFunction(() => document.title === "Paytience · Login", null, { timeout: 15000 }).catch(() => {});
-  expect((await page.title()) === "Paytience · Login", "title " + (await page.title()));
-  await page.getByRole("heading", { name: "Paytience" }).waitFor();
+  await page.waitForFunction(() => document.title === "Sabali's P.F · Login", null, { timeout: 15000 }).catch(() => {});
+  expect((await page.title()) === "Sabali's P.F · Login", "title " + (await page.title()));
+  await page.getByRole("heading", { name: "Sabali's P.F" }).waitFor();
   await page.getByLabel("Password", { exact: true }).fill("wrong-" + password);
   await page.getByLabel("Developer password").fill("e2e-scratch");
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -148,9 +148,9 @@ await step('"Paytience" brand + tab title on every page (incl. 404)', async () =
   for (const [path, heading] of pages()) {
     await goto(path, heading);
     const brand = page.getByTestId("brand");
-    expect((await brand.innerText()).includes("Paytience"), `brand on ${path}`);
-    await page.waitForFunction(() => document.title.startsWith("Paytience · "), null, { timeout: 15000 }).catch(() => {});
-    expect((await page.title()).startsWith("Paytience · "), `title on ${path}: ${await page.title()}`);
+    expect((await brand.innerText()).includes("Sabali's P.F"), `brand on ${path}`);
+    await page.waitForFunction(() => document.title.startsWith("Sabali's P.F · "), null, { timeout: 15000 }).catch(() => {});
+    expect((await page.title()).startsWith("Sabali's P.F · "), `title on ${path}: ${await page.title()}`);
   }
 });
 

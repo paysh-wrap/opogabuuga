@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app import audit, updater
 from app.api.deps import Principal, current_user, get_db
 from app.auth import CSRF_HEADER
+from app.brand import BRAND
 from app.connections import service as conn
 from app.crypto import MasterKeyMissing, Vault
 from app.models import Account
@@ -245,5 +246,5 @@ async def force_install(request: Request, db: Session = Depends(get_db)) -> dict
     # server never allows. A browser Origin that is not this host is refused too.
     origin = request.headers.get("origin")
     if CSRF_HEADER not in request.headers or (origin and urlsplit(origin).netloc != request.headers.get("host")):
-        raise HTTPException(403, "Update install must come from the Paytience app itself")
+        raise HTTPException(403, f"Update install must come from the {BRAND} app itself")
     return await _perform_install(request, db, "login-screen (forced update)")

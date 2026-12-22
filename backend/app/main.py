@@ -52,6 +52,7 @@ from app.api.webhook import router as webhook_router
 from app.auth import SESSION_COOKIE, RateLimiter, resolve_session
 from app.automation.controller import Controller
 from app.bias.tradingagents_adapter import TradingAgentsAdapter
+from app.brand import BRAND
 from app.clock import Clock, SystemClock
 from app.config import load_rules
 from app.db import Base, make_engine, make_sessionmaker
@@ -764,7 +765,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             log.error("paytience.restarted_after_crash", note=note)
             app.state.controller.notify(
                 "error",
-                "Paytience restarted after a crash",
+                f"{BRAND} restarted after a crash",
                 f"{note}. Everything is paused; re-arm yourself.",
                 "restart",
             )

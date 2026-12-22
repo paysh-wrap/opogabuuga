@@ -179,7 +179,7 @@ test("Risk: Fast Evaluation is OFF by default, needs preview + typed phrase, sho
   const calls: string[] = [];
   mock(calls);
   wrap(<Risk />);
-  expect(await screen.findByTestId("fast-eval-panel")).toHaveTextContent("Paytience · Fast Evaluation · OFF");
+  expect(await screen.findByTestId("fast-eval-panel")).toHaveTextContent("Sabali's P.F · Fast Evaluation · OFF");
   expect(await screen.findByTestId("fast-eval-mechanisms")).toHaveTextContent("VERIFY");
   await userEvent.click(await screen.findByTestId("fast-eval-preview"));
   expect(await screen.findByTestId("fast-eval-study")).toHaveTextContent(/No study numbers.*No measured benefit.*UNPROVEN/s);

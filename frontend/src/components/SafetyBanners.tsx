@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import LoadError from "./LoadError";
+import { BRAND } from "../lib/brand";
 
 export interface Safety {
   unmanaged: { account: string; reason: string }[];
@@ -26,7 +27,7 @@ export default function SafetyBanners() {
         ⚠ <b className="text-gold">Restart found an unmanaged position</b> on {u.account}.{" "}
         {u.reason === "RESTART_UNVERIFIED"
           ? "The app could not read the broker after restarting, so new entries are blocked on this account until you check it."
-          : "Paytience flattened it and paused the account. Check Tradovate, then resume the account on the Accounts page."}{" "}
+          : `${BRAND} flattened it and paused the account. Check Tradovate, then resume the account on the Accounts page.`}{" "}
         <Link className="text-blue underline" to="/accounts">Accounts</Link>
       </div>,
     ),

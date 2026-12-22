@@ -27,6 +27,8 @@ from typing import Any
 
 import structlog
 
+from app.brand import BRAND
+
 log = structlog.get_logger()
 
 NGROK_VERSION = "3.18.4"
@@ -197,7 +199,7 @@ def spawn(cmd: list[str]) -> subprocess.Popen[str]:
                 raise RuntimeError(
                     "The downloaded ngrok does not run on this PC (WinError 193: damaged or wrong CPU type). It was "
                     "deleted — press Save & test again to re-download, or install ngrok from ngrok.com/download "
-                    "(Paytience then uses your installed ngrok)."
+                    f"({BRAND} then uses your installed ngrok)."
                 ) from e
             raise
         return subprocess.Popen(  # noqa: S603
@@ -406,7 +408,7 @@ class TunnelManager:
                     continue
                 if why:
                     self.state = TunnelState("none", error=f"tunnel stopped: {why}")
-                    self._alert("error", "No public webhook URL", f"{why}. TradingView alerts cannot reach Paytience.")
+                    self._alert("error", "No public webhook URL", f"{why}. TradingView alerts cannot reach {BRAND}.")
                     self._stop.wait(10)
                 fails = 0  # retry ngrok
             except Exception as e:

@@ -1,3 +1,4 @@
+import { BRAND } from "./brand";
 // Browser notifications (§18 Settings → notifications). Opt-in per browser, permission-gated; no push services.
 const KEY = "pt_browser_notify";
 
@@ -35,6 +36,6 @@ export function disableBrowserNotify(): void {
 
 export function browserNotify(title: string, body: string): boolean {
   if (!browserNotifyEnabled()) return false;
-  new Notification(`Paytience · ${title}`, { body, tag: `pt-${title}` });
+  new Notification(`${BRAND} · ${title}`, { body, tag: `pt-${title}` });
   return true;
 }

@@ -55,9 +55,9 @@ test("ChartStory renders the supplied values (bars, line, donut, progress)", () 
   expect(p).toHaveAttribute("aria-valuemax", "3000");
 });
 
-test("TitleLockup keeps Paytience and uses the page name as the h1", () => {
+test("TitleLockup keeps the product name and uses the page name as the h1", () => {
   render(<TitleLockup wordmark="Strategy" label="live" />);
-  expect(screen.getByText("Paytience")).toBeInTheDocument();
+  expect(screen.getByText("Sabali's P.F")).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1, name: "Strategy" })).toBeInTheDocument();
   expect(screen.getByText("live")).toBeInTheDocument();
 });

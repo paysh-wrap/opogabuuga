@@ -10,6 +10,8 @@ are not modeled. The other cards keep their own (older or not back-testable) not
 
 from __future__ import annotations
 
+from app.brand import BRAND
+
 CATALOG: list[dict[str, object]] = [
     {
         "key": "pm_fade",
@@ -183,7 +185,7 @@ CATALOG: list[dict[str, object]] = [
         "(break-even is about 41%).",
         "note": "Default OFF. MNQ, New York 09:30–11:00 (plus the 08:30 news reversion on red-folder days). Every "
         "trade goes to ONE free account (no copy trading); size = 25% of that account's drawdown, same dollars on "
-        "every stop. Funded / live accounts take break-of-structure entries only. All Lucid rules and Paytience "
+        f"every stop. Funded / live accounts take break-of-structure entries only. All Lucid rules and {BRAND} "
         "safety checks still apply.",
     },
     {
@@ -205,7 +207,7 @@ CATALOG: list[dict[str, object]] = [
         "note": "Default OFF. MNQ, entries 09:35–12:30 ET (D153). One free account per trade (no copy trading); "
         "size fits Lucid's DLL, MLL and consistency for 3 losses a day. With 2+ micros about half comes off at 2R "
         "and the rest runs with its stop moved to each closed 5-minute candle's open until it is above entry (D4/D5, "
-        "D152); 1 micro exits all at 2R. All Lucid rules and Paytience safety checks still apply.",
+        f"D152); 1 micro exits all at 2R. All Lucid rules and {BRAND} safety checks still apply.",
     },
     {
         "key": "conti_orb",
@@ -223,7 +225,7 @@ CATALOG: list[dict[str, object]] = [
         "pro25k_bust_pct": None,
         "period": "Not back-tested yet.",
         "note": "Default OFF. MNQ, one trade a day. Same dollars at risk every trade (fewer micros on a wide range), "
-        "fitted to Lucid's DLL, MLL and consistency. All Lucid rules and Paytience safety checks still apply.",
+        f"fitted to Lucid's DLL, MLL and consistency. All Lucid rules and {BRAND} safety checks still apply.",
     },
     {
         "key": "conti_vwap",
@@ -260,7 +262,7 @@ CATALOG: list[dict[str, object]] = [
         "period": "Not back-tested yet. Okala claims a 70%+ win rate.",
         "note": "Default OFF. MNQ 09:30–11:30. Entries on 3-minute bars (his 200-second chart cannot be built from "
         "1-minute data). The ONLY strategy allowed to add to a winner (D145: same side, stop at break even, inside "
-        "one trade's risk cap). All Lucid rules and Paytience safety checks still apply.",
+        f"one trade's risk cap). All Lucid rules and {BRAND} safety checks still apply.",
     },
     {
         "key": "bruni_structure",
@@ -345,7 +347,7 @@ CATALOG: list[dict[str, object]] = [
         "pro25k_bust_pct": None,
         "period": "Not back-tested yet. Delta is ESTIMATED from 1-minute bars; no DOM / heatmap data.",
         "note": "Default OFF. An Order Flow option (turns Order Flow on with it). MNQ 09:30–11:30, max 3 trades a day. "
-        "All Lucid rules and Paytience safety checks still apply.",
+        f"All Lucid rules and {BRAND} safety checks still apply.",
         "setting_key": "strategy.order_flow_cfg.auction.enabled",
         "also": ["strategy.order_flow"],
     },

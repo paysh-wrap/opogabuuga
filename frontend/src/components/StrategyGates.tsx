@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { etDateTime } from "../lib/time";
 import type { StrategiesResp } from "./StrategyButtons";
+import { BRAND } from "../lib/brand";
 
 // D106: each strategy shows ONLY the gates its own backend code checks (GET /api/strategy-gates), with live
 // pass/fail from that strategy's latest decision. Firm/safety checks are shown once as "Lucid rules (always on)".
@@ -95,7 +96,7 @@ export default function StrategyGates() {
   const rows = [...d.strategies].sort((a, b) => Number(b.on) - Number(a.on));
   return (
     <section className="space-y-3" data-testid="strategy-gates">
-      <h2 className="font-semibold text-gold">Paytience · Gates per strategy</h2>
+      <h2 className="font-semibold text-gold">{BRAND} · Gates per strategy</h2>
       <p className="text-sm text-blue">Each strategy lists only the checks its own code makes, in order, with the result of its latest decision. A gate can only block a trade, never add one.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         {rows.map((s) => <StrategyCard key={s.key} s={s} aiAcc={aiAcc} />)}

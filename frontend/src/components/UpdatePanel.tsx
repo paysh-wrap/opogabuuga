@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
+import { BRAND } from "../lib/brand";
 
 export interface UpdateCheck {
   available: boolean;
@@ -72,10 +73,10 @@ export function RestartNotice() {
   }, []);
   return (
     <div data-testid="update-restart-notice" className="mt-2">
-      <b className="text-gold">Installing the update — a NEW Paytience server is starting.</b> The old window closes and a new one
+      <b className="text-gold">Installing the update — a NEW {BRAND} server is starting.</b> The old window closes and a new one
       opens in about 30–60 seconds ({waited}s). This page reloads by itself when the new server is ready; if it says it cannot
       connect, just wait. A black window may flash — leave it alone. If nothing has appeared after 3 minutes
-      {waited >= 180 ? " (now)" : ""}: open Task Manager, end <b>Paytience</b>, then start Paytience again — your old version is restored
+      {waited >= 180 ? " (now)" : ""}: open Task Manager, end <b>Paytience.exe</b>, then start the app again — your old version is restored
       automatically if the update fails.
     </div>
   );
@@ -109,7 +110,7 @@ export function UpdateGate({ children }: { children: JSX.Element }) {
       className="mission flex min-h-screen items-center justify-center p-6">
       <div className={`${box} max-w-xl`}>
         <h1 className="text-xl font-bold text-gold">Update required</h1>
-        <p className="mt-2">A newer version of Paytience is required before you can continue
+        <p className="mt-2">A newer version of {BRAND} is required before you can continue
           {d!.last_check?.commit ? <> (version <b className="font-mono text-gold">{d!.last_check.commit.slice(0, 7)}</b>)</> : null}.
           Install it to use the app.</p>
         {d!.failed_update && (
@@ -118,7 +119,7 @@ export function UpdateGate({ children }: { children: JSX.Element }) {
             {!!d!.failed_log?.length && (
               <pre className="mt-1 whitespace-pre-wrap font-mono text-xs opacity-80">{d!.failed_log.join("\n")}</pre>
             )}
-            <div className="mt-1">Close NinjaTrader and anything started from Paytience, then tap Install update again.</div>
+            <div className="mt-1">Close NinjaTrader and anything started from {BRAND}, then tap Install update again.</div>
           </div>
         )}
         <div className="mt-3">

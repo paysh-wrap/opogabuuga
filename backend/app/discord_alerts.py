@@ -19,6 +19,8 @@ from zoneinfo import ZoneInfo
 
 import structlog
 
+from app.brand import BRAND
+
 log = structlog.get_logger()
 
 WEBHOOK_PREFIXES = ("https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/")
@@ -58,7 +60,7 @@ class DiscordAlerter:
                 if last is not None and now - last < self.cooldown_s:
                     return False
                 self._last[title] = now
-            text = f"**Paytience {level.upper()}**: {title}" + (f"\n{body[:1500]}" if body else "")
+            text = f"**{BRAND} {level.upper()}**: {title}" + (f"\n{body[:1500]}" if body else "")
             if self.background:
                 threading.Thread(target=self._send, args=(text,), name="discord-alert", daemon=True).start()
             else:

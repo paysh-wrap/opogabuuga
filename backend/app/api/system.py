@@ -14,6 +14,7 @@ import os
 import structlog
 from fastapi import APIRouter, Header, HTTPException, Request
 
+from app.brand import BRAND
 from app.buildinfo import SHUTDOWN_TOKEN_ENV, is_local_request
 
 router = APIRouter(prefix="/api/system")
@@ -31,7 +32,7 @@ def shutdown(request: Request, x_paytience_shutdown: str = Header(default="")) -
     log.warning("system.shutdown_requested", reason="a newer Paytience start needs port 8000")
     with contextlib.suppress(Exception):  # never block the shutdown on a notification problem
         request.app.state.controller.notify(
-            "warn", "Paytience is closing", "A newer start asked this server to exit.", "system"
+            "warn", f"{BRAND} is closing", "A newer start asked this server to exit.", "system"
         )
     hook()
     return {"ok": True}

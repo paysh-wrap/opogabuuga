@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
+from app.brand import BRAND
+
 FieldKind = Literal["secret", "text", "select"]
 Category = Literal["signals", "ai_bias", "broker", "data", "notifications", "network", "firm", "updates"]
 
@@ -302,12 +304,12 @@ PROVIDERS: tuple[Provider, ...] = (
         name="AnkhReflect (our own Tradovate bridge via NinjaTrader)",
         category="broker",
         testable=False,
-        purpose="D194: Paytience's own replacement for CrossTrade. A NinjaTrader 8 add-on on your Windows PC (or a "
+        purpose="D194: The app's own replacement for CrossTrade. A NinjaTrader 8 add-on on your Windows PC (or a "
         "Windows cloud server) places the app's orders on your Lucid Tradovate account and reports positions, fills "
         "and P&L back. TradingView stays your signal source and manual trading panel.",
         links=(Link("Spec", "https://github.com/paysh-wrap/opogabuuga/blob/main/docs/ANKHREFLECT_SPEC.md"),),
         fields=(FieldSpec("token", "Pairing secret (32+ random characters — paste the same into the add-on)"),),
-        note="Your Tradovate login is typed into NinjaTrader only; it never reaches Paytience. Save only ONE broker "
+        note=f"Your Tradovate login is typed into NinjaTrader only; it never reaches {BRAND}. Save only ONE broker "
         "bridge (CrossTrade or AnkhReflect). Connection status shows on the Live page while the add-on is running.",
         steps=(
             "Install NinjaTrader 8 (free) and log in with the Tradovate username/password Lucid gave you.",
@@ -463,7 +465,7 @@ PROVIDERS: tuple[Provider, ...] = (
         id="ngrok",
         name="ngrok (permanent webhook URL)",
         category="network",
-        purpose="Free static domain so the TradingView webhook URL never changes. Paytience downloads and starts "
+        purpose=f"Free static domain so the TradingView webhook URL never changes. {BRAND} downloads and starts "
         "ngrok by itself — no command prompt. If ngrok is not set up or fails, a temporary Cloudflare link is used "
         "(with a warning) and the URL changes on every restart.",
         links=(
@@ -479,7 +481,7 @@ PROVIDERS: tuple[Provider, ...] = (
             "Sign up at ngrok.com (free).",
             "Dashboard → Domains → claim your free static domain (looks like your-name.ngrok-free.app).",
             "Dashboard → Your Authtoken → copy it.",
-            "Paste both here, Save & test. Paytience starts ngrok automatically from then on.",
+            f"Paste both here, Save & test. {BRAND} starts ngrok automatically from then on.",
         ),
         note="Permanent — set the webhook URL once in TradingView. The authtoken is encrypted and never shown again.",
     ),
@@ -487,7 +489,7 @@ PROVIDERS: tuple[Provider, ...] = (
         id="github_updates",
         name="GitHub (app updates)",
         category="updates",
-        purpose="Optional (D88): lets the Windows desktop app check for and install new versions of Paytience. "
+        purpose=f"Optional (D88): lets the Windows desktop app check for and install new versions of {BRAND}. "
         "Use a READ-ONLY fine-grained token. The app works without it.",
         links=(Link("Create a fine-grained token", "https://github.com/settings/personal-access-tokens/new"),),
         fields=(FieldSpec("token", "GitHub fine-grained token", placeholder="github_pat_…"),),

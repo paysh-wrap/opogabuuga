@@ -38,7 +38,7 @@ body {
   font-family: var(--f-mono); font-weight: 700; font-size: .82rem; letter-spacing: .16em; text-transform: uppercase; line-height: 1.4;
   background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #D4AF37; -webkit-text-fill-color: #D4AF37;
 }
-.mission main h1::before { content: "Paytience · "; }
+.mission main h1::before { content: "Sabali's P.F · "; }
 .mission main h1::after { display: none; }
 
 /* ---- tiles: every card becomes a mission tile ---- */

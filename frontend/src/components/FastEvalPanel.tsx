@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
+import { BRAND } from "../lib/brand";
 
 const card = "rounded-xl border border-border bg-card p-4";
 const btn = "rounded-md border px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
@@ -66,7 +67,7 @@ export function FastEvalPanel() {
   const s = preview?.study;
   return (
     <section className={card} data-testid="fast-eval-panel">
-      <h2 className="font-semibold text-gold">Paytience · Fast Evaluation {d?.enabled ? "· ON" : "· OFF"}</h2>
+      <h2 className="font-semibold text-gold">{BRAND} · Fast Evaluation {d?.enabled ? "· ON" : "· OFF"}</h2>
       <p className="text-xs">EVAL accounts only (funded/live never change). Default OFF. Simulated / unproven. Day-cap harvesting and the early tier showed no measured benefit. Never changes the kill switch, DLL/MLL, gates, R:R or hedge/news/flat rules; size never rises after a loss.</p>
       {d && (
         <ul className="mt-2 text-xs" data-testid="fast-eval-mechanisms">

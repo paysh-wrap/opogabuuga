@@ -40,7 +40,7 @@ test("Trade: approvals execute/skip, positions, arming gated on attestation, FLA
   expect(await screen.findByTestId("approval-9")).toBeInTheDocument();
   expect(await screen.findByTestId("position-1")).toHaveTextContent("▼ SHORT 2");
   expect(screen.getByTestId("exit-pending-1")).toHaveTextContent("exit pending broker confirmation");
-  expect(document.title).toBe("Paytience · Trade");
+  expect(document.title).toBe("Sabali's P.F · Trade");
   expect(await screen.findByTestId("order-7")).toHaveTextContent("▼ SELL 2 bracket");
   expect(screen.getByTestId("order-7")).toHaveTextContent("2 @ 4100.40");
   expect(await screen.findByTestId("arm-1")).toBeDisabled(); // not attested
@@ -92,7 +92,7 @@ test("Accounts: selector, priority, drawdown, eval override (EVAL only), inactiv
   await waitFor(() => expect(screen.getByTestId("override-1")).toBeEnabled());
   fireEvent.change(screen.getByTestId("override-1"), { target: { value: "SEMI" } });
   await waitFor(() => expect(calls).toContain('PATCH /api/accounts/1 {"mode_override":"SEMI"}'));
-  expect(document.title).toBe("Paytience · Accounts");
+  expect(document.title).toBe("Sabali's P.F · Accounts");
 });
 
 test("Accounts: per-account rule plan dropdown (D168) + invalid-plan warning", async () => {
@@ -118,7 +118,7 @@ test("Settings: mode, schedule, connections and purchase gate from the API", asy
   expect(await screen.findByTestId("settings-connections")).toHaveTextContent("Discord");
   expect(await screen.findByTestId("gate-status")).toHaveTextContent("Not passed");
   expect(screen.getByTestId("gate-trades")).toHaveTextContent("not tracked");
-  expect(document.title).toBe("Paytience · Settings");
+  expect(document.title).toBe("Sabali's P.F · Settings");
   expect(await screen.findByTestId("settings-weights")).toHaveTextContent("cisd before c2 close25");
   expect(screen.getByText(/neutral-bias minimum 60/)).toBeInTheDocument();
 });

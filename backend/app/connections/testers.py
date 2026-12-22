@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.brand import BRAND
 from app.connections.registry import LLM_PROVIDERS, qwen_base_url, qwen_model
 
 
@@ -114,7 +115,7 @@ async def _tunnel(v: dict[str, str], http: httpx.AsyncClient) -> TestResult:
     r = await http.get(f"{base}/api/health")
     if r.status_code == 200 and r.json().get("app") == "paytience":
         return TestResult(True, "Reachable from the internet — this is your webhook base URL")
-    return TestResult(False, f"Not reachable or not Paytience (HTTP {r.status_code})")
+    return TestResult(False, f"Not reachable or not {BRAND} (HTTP {r.status_code})")
 
 
 async def _ngrok(v: dict[str, str], http: httpx.AsyncClient) -> TestResult:

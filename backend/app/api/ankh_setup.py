@@ -26,6 +26,7 @@ from app import audit
 from app.api.deps import Principal, current_user, get_db
 from app.api.dev import ankh_unlocked
 from app.bias.ta_updater import scrubbed_env
+from app.brand import BRAND
 
 router = APIRouter(prefix="/api/dev/ankhreflect")
 
@@ -217,7 +218,7 @@ async def start_setup(
         raise HTTPException(400, "the one-tap setup only runs on the Windows PC where NinjaTrader 8 is installed")
     d = addon_dir()
     if d is None:
-        raise HTTPException(400, f"the add-on setup files ({SCRIPT_NAME}) were not found in this Paytience copy")
+        raise HTTPException(400, f"the add-on setup files ({SCRIPT_NAME}) were not found in this {BRAND} copy")
     secret = await _ensure_secret(request, db, p.user.username)
     server = request.scope.get("server") or ("127.0.0.1", 8000)
     port = int(server[1] or 8000)

@@ -68,7 +68,7 @@ test("Order Flow page labels every panel ESTIMATED, shows summary, profile and a
   expect(screen.getByTestId("of-zone-type")).toHaveTextContent("✓ POSITION");
   expect(screen.getByTestId("of-zone-toggle")).toHaveTextContent("ON — turn off");
   expect(screen.getByTestId("of-footprint")).toBeInTheDocument();
-  expect(document.title).toBe("Paytience · Order Flow");
+  expect(document.title).toBe("Sabali's P.F · Order Flow");
 });
 
 test("Order Flow page shows an empty state without bars (no mock data)", async () => {

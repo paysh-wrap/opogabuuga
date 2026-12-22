@@ -41,7 +41,7 @@ test("Signals shows gates, reason and plan prices", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Plan" }));
   expect(screen.getByTestId("plan-7")).toHaveTextContent("19981");
   expect(screen.getByTestId("results-7")).toHaveTextContent("E1 · 2 ct · standard risk · guard ON · gross 2.05R · net 1.98R · ▼ −$12.50 · TP");
-  expect(document.title).toBe("Paytience · Signals");
+  expect(document.title).toBe("Sabali's P.F · Signals");
 });
 
 test("Journal lists logs, reports the chain and builds CSV", async () => {

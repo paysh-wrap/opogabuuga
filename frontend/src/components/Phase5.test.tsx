@@ -178,7 +178,7 @@ test("browser notifications are opt-in and permission-gated", async () => {
   FakeNotification.requestPermission = vi.fn(async () => { FakeNotification.permission = "granted"; return "granted" as NotificationPermission; });
   expect(await enableBrowserNotify()).toBe("granted");
   expect(browserNotify("KILL SWITCH", "by admin")).toBe(true);
-  expect(shown).toEqual(["Paytience · KILL SWITCH"]);
+  expect(shown).toEqual(["Sabali's P.F · KILL SWITCH"]);
   disableBrowserNotify();
   expect(browserNotify("y", "")).toBe(false);
   vi.unstubAllGlobals();

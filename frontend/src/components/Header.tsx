@@ -7,6 +7,7 @@ import { Brand3D, Ticker } from "../motion";
 import HeaderStatus from "./HeaderStatus";
 import NowRunning from "./NowRunning";
 import { AlertsBell, JobsIndicator } from "./HeaderAlerts";
+import { BRAND, BRAND_BY, BRAND_SUB } from "../lib/brand";
 
 function useEtClock(): string {
   const fmt = () =>
@@ -50,7 +51,7 @@ function CompactBar({ show, mode, clock }: { show: boolean; mode: string; clock:
   if (!show) return null; // not in the DOM (or the tab order) until the full header has scrolled away
   return (
     <div className="hdr-compact" data-testid="header-compact" data-show="on">
-      <span className="text-sm font-bold text-gold">Paytience</span>
+      <span className="text-sm font-bold text-gold">{BRAND}</span>
       <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold text-goldLight">{mode}</span>
       <span className="ml-auto font-mono text-xs text-goldLight">{clock} ET</span>
       <button type="button" onClick={openKill} data-testid="compact-kill"
@@ -91,7 +92,10 @@ export default function Header() {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <span data-testid="brand" className="flex items-center gap-2 text-xl font-bold tracking-wide text-gold">
           <Brand3D />
-          Paytience
+          <span className="hdr-brand">
+            <span className="hdr-brand-name">{BRAND}</span>
+            <small className="hdr-brand-sub">({BRAND_SUB}) · {BRAND_BY}</small>
+          </span>
         </span>
         <span data-testid="mode" className="rounded border border-border px-2 py-0.5 text-xs font-semibold text-goldLight">
           {health.data?.mode ?? "…"}

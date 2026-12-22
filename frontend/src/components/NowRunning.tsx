@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { choiceOf, choiceTitle, MGC_KEY, type StrategiesResp, type Strat } from "./StrategyButtons";
+import { BRAND } from "../lib/brand";
 
 /** Names of the strategies that are ON, one entry per choice (NOISE + CANDACE is one MAIN choice). Pure, from /api/strategies. */
 export function runningNames(strategies: Strat[], combined?: { enabled: boolean; title: string }): string[] {
@@ -30,7 +31,7 @@ export default function NowRunning({ compact = false }: { compact?: boolean }) {
       <span role="alert" data-testid="now-running" className="rounded border border-gold px-2 py-0.5 text-xs font-semibold text-goldLight">No strategy ON · no trades</span>
     ) : (
       <div role="alert" data-testid="now-running" className="rounded-lg border border-gold bg-card p-3 text-sm text-goldLight">
-        ⚠ <b className="text-gold">No strategy is ON</b> — Paytience will not open trades. Turn one on in the Strategy page.
+        ⚠ <b className="text-gold">No strategy is ON</b> — {BRAND} will not open trades. Turn one on in the Strategy page.
       </div>
     );
   }

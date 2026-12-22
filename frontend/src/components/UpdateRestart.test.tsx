@@ -37,7 +37,7 @@ describe("UpdateBanner install", () => {
     const btn = await screen.findByRole("button", { name: /install now/i });
     btn.click();
     expect(await screen.findByTestId("update-restart-notice")).toBeTruthy();
-    expect(screen.getByText(/NEW Paytience server is starting/i)).toBeTruthy();
+    expect(screen.getByText(/NEW Sabali's P\.F server is starting/i)).toBeTruthy();
   });
 });
 
