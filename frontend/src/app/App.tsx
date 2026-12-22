@@ -26,6 +26,7 @@ const Journal = lazy(() => import("../pages/Journal"));
 const Trade = lazy(() => import("../pages/Trade"));
 const Accounts = lazy(() => import("../pages/Accounts"));
 const Settings = lazy(() => import("../pages/Settings"));
+const Clients = lazy(() => import("../clients/Clients"));
 const LabPage = lazy(() => import("../pages/Lab"));
 
 export function useMe() {
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="/replay" element={<Replay />} />
         <Route path="/orderflow" element={<RequireDev><OrderFlow /></RequireDev>} />
         <Route path="/lab" element={<RequireDev><LabPage /></RequireDev>} />
+        <Route path="/clients" element={<RequireDev><Clients /></RequireDev>} />
         <Route path="/connections" element={<Connections />} />
         <Route path="/automation" element={<Automation />} />
         <Route path="/risk" element={<Risk />} />
