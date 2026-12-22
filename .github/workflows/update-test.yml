@@ -27,8 +27,8 @@ jobs:
         shell: python
         run: |
           import subprocess, time, urllib.request
-          log = open(r"C:\t\fresh.log", "w")
-          p = subprocess.Popen([r"C:\t\fresh\Paytience\Paytience.exe"], stdout=log, stderr=log, cwd=r"C:\t\fresh\Paytience")
+          pass
+          p = subprocess.Popen([r"C:\t\fresh\Paytience\Paytience.exe"], creationflags=0x10, cwd=r"C:\t\fresh\Paytience")
           t = time.time()
           while time.time() - t < 100:
               try:
@@ -36,7 +36,6 @@ jobs:
               except Exception as e: time.sleep(1)
           else: print("NO HEALTH, exit code", p.poll())
           subprocess.run(["taskkill", "/IM", "Paytience.exe", "/T", "/F"])
-          print(open(r"C:\t\fresh.log", errors="replace").read()[-5000:])
       - name: Real update old to new
         shell: python
         run: |
@@ -46,8 +45,8 @@ jobs:
           def health():
               try: return json.loads(urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=2).read())
               except Exception: return None
-          log = open(r"C:\t\old.log", "w")
-          subprocess.Popen([str(app / "Paytience.exe")], stdout=log, stderr=log, cwd=str(app))
+          pass
+          subprocess.Popen([str(app / "Paytience.exe")], creationflags=0x10, cwd=str(app))
           t = time.time()
           while not (h := health()) and time.time() - t < 100: time.sleep(1)
           print("OLD", h)
@@ -65,5 +64,4 @@ jobs:
               time.sleep(5); txt = (upd / "update.log").read_text(errors="replace")
               if "update done" in txt or "FAILED" in txt: break
           print(txt); print("AFTER", health()); print(os.listdir(upd))
-          print(open(r"C:\t\old.log", errors="replace").read()[-3000:])
           subprocess.run(["taskkill", "/IM", "Paytience.exe", "/T", "/F"])
