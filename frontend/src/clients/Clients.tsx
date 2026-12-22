@@ -2,17 +2,20 @@
 // the client server (paysh-wrap/beast), passed through /api/beast. With no server on this PC it runs on sample data.
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { TitleLockup } from "../motion";
 import { usePageTitle } from "../components/usePageTitle";
 import ClientApp from "./ClientApp";
 import ClientList from "./ClientList";
 import { ClientSettings, OrderFlow, Payments, Referrals, Strategies } from "./Panels";
-import { makeSample, pressSample, sampleTrades } from "./sample";
+import { makeSample, pressSample, sampleTrades, type Sample } from "./sample";
 import type { Act, Answer, ClientsData, FeedsData, Form, TradesData } from "./types";
 import { blue, field, gold, plain, Toggle, values } from "./ui";
 
 const TABS = ["Clients", "Payments", "Referrals", "Strategies", "Order flow", "Settings", "Client app"] as const;
+type Main = ClientsData | { off: true }; // off = no client server on this PC
+const real = (d: Main | undefined): d is ClientsData => !!d && !("off" in d);
 const post = (path: string, form: Form) =>
   api<Answer>(`/api/beast/${path}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(Object.entries(form).map(([k, v]) => [k, String(v)])).toString() });
 
@@ -44,21 +47,32 @@ function IssuedKey({ a, close }: { a: Answer; close: () => void }) {
 export default function Clients() {
   usePageTitle("Clients");
   const qc = useQueryClient();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Clients");
+  const [params, setParams] = useSearchParams(); // the section is in the address, so a refresh stays on it
+  const tab = TABS.find((t) => t === params.get("section")) ?? "Clients";
+  const setTab = (t: string) => setParams({ section: t }, { replace: true });
   const [find, setFind] = useState({ q: "", page: 1 });
-  const [sample, setSample] = useState(makeSample);
+  // Kept outside the page, so opening another tab and coming back does not reset it.
+  const sample = useQuery({ queryKey: ["clients-sample"], queryFn: makeSample, initialData: makeSample, staleTime: Infinity, gcTime: Infinity }).data;
+  const setSample = (s: Sample) => qc.setQueryData(["clients-sample"], s);
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
   const [issued, setIssued] = useState<Answer | null>(null);
   const busy = useRef(false);
 
   const main = useQuery({
     queryKey: ["beast", "clients", find], retry: false, placeholderData: (old) => old,
-    queryFn: () => api<ClientsData>(`/api/beast/clients?q=${encodeURIComponent(find.q)}&page=${find.page}`),
-    refetchInterval: (q) => (q.state.error ? 30000 : 15000),
+    // "No server" is an answer, not an error: an error without data would blank and rebuild the page on every check.
+    // Once real clients were shown, a stopped server is an error; the page never swaps back to made-up clients.
+    queryFn: () => api<Main>(`/api/beast/clients?q=${encodeURIComponent(find.q)}&page=${find.page}`).catch((e: unknown) => {
+      const seen = qc.getQueriesData<Main>({ queryKey: ["beast", "clients"] }).some(([, d]) => real(d));
+      if (e instanceof ApiError && e.status === 502 && !seen) return { off: true } as const;
+      throw e;
+    }),
+    refetchInterval: (q) => (real(q.state.data) ? 15000 : 30000),
   });
   const code = main.error instanceof ApiError ? main.error.status : 0;
-  const preview = code === 502; // no client server on this PC
-  const live = !!main.data && !main.error;
+  const now = code === 401 ? undefined : main.data; // signed out: hide clients. Any other failed check: keep showing them.
+  const preview = !!now && !real(now);
+  const live = real(now);
   const feeds = useQuery({ queryKey: ["beast", "feeds"], queryFn: () => api<FeedsData>("/api/beast/feeds"), enabled: live && tab === "Strategies", retry: false });
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ["beast"] });
@@ -76,12 +90,12 @@ export default function Clients() {
       return;
     }
     busy.current = true;
-    post(path, { ...form, csrf: main.data?.csrf ?? "" }).then(finish, (e: Error) => setSaid({ text: e.message, bad: true })).finally(() => { busy.current = false; refresh(); });
+    post(path, { ...form, csrf: real(main.data) ? main.data.csrf : "" }).then(finish, (e: Error) => setSaid({ text: e.message, bad: true })).finally(() => { busy.current = false; refresh(); });
   };
 
   const q = find.q.toLowerCase();
   const keys = sample.d.keys.filter((k) => !q || `${k.client_name} ${k.contact} ${k.feed_id} ${k.id}`.toLowerCase().includes(q));
-  const d = preview ? { ...sample.d, keys, total: keys.length, q: find.q } : live ? main.data : undefined;
+  const d = preview ? { ...sample.d, keys, total: keys.length, q: find.q } : live ? now : undefined;
   const f = preview ? sample.f : feeds.data;
   const load = (id: number) => (preview ? Promise.resolve(sampleTrades(sample.d, id)) : api<TradesData>(`/api/beast/clients/${id}/trades`));
 
@@ -95,7 +109,7 @@ export default function Clients() {
         </p>
       )}
       {code === 401 && <SignIn done={refresh} />}
-      {main.error && !preview && code !== 401 && <p role="alert" className="rounded-lg border border-gold p-3 text-sm text-goldLight">⚠ {main.error.message} <button type="button" className={`${plain} ml-2`} onClick={refresh}>Try again</button></p>}
+      {main.error && code !== 401 && <p role="alert" className="rounded-lg border border-gold p-3 text-sm text-goldLight">⚠ {main.error.message} <button type="button" className={`${plain} ml-2`} onClick={refresh}>Try again</button></p>}
       {main.isLoading && <p role="status">Loading…</p>}
       {said && <p role={said.bad ? "alert" : "status"} className={`rounded-lg border p-3 text-sm ${said.bad ? "border-gold text-goldLight" : "border-blue text-blueLight"}`}>{said.bad && "⚠ "}{said.text}</p>}
       {issued && <IssuedKey a={issued} close={() => setIssued(null)} />}

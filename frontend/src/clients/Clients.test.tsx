@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -6,6 +6,7 @@ import { visibleNav } from "../lib/developer";
 import Clients from "./Clients";
 import { makeSample } from "./sample";
 
+let qc: QueryClient;
 type Reply = [number, unknown];
 function start(reply: (method: string, path: string, body: string) => Reply) {
   const calls: { method: string; path: string; body: string }[] = [];
@@ -15,7 +16,8 @@ function start(reply: (method: string, path: string, body: string) => Reply) {
     const [status, body] = reply(c.method, c.path, c.body);
     return new Response(JSON.stringify(body), { status });
   });
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Clients /></MemoryRouter></QueryClientProvider>);
+  qc = new QueryClient();
+  render(<QueryClientProvider client={qc}><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Clients /></MemoryRouter></QueryClientProvider>);
   return calls;
 }
 const off: Reply = [502, { detail: "off" }];
@@ -85,5 +87,32 @@ test("saying no to the question does nothing", async () => {
 test("a server that times out is an error, never sample data", async () => {
   start(() => [504, { detail: "did not answer" }]);
   expect(await screen.findByRole("alert")).toHaveTextContent("did not answer");
+  expect(screen.queryByTestId("preview-note")).toBeNull();
+});
+
+test("checking for the server again never rebuilds the page or loses what was typed", async () => {
+  const calls = start(() => off);
+  await screen.findByTestId("preview-note");
+  const name = screen.getByLabelText("Client name");
+  await userEvent.type(name, "half typed");
+  let gone = false;
+  const watch = new MutationObserver(() => { gone ||= !name.isConnected; });
+  watch.observe(document.body, { childList: true, subtree: true });
+  await act(async () => { await qc.refetchQueries({ queryKey: ["beast"] }); await qc.refetchQueries({ queryKey: ["beast"] }); });
+  watch.disconnect();
+  expect(calls.length).toBe(3);
+  expect(gone).toBe(false);
+  expect(screen.getByLabelText("Client name")).toBe(name);
+  expect(name).toHaveValue("half typed");
+});
+
+test("a server that stops keeps your real clients on screen, never sample ones", async () => {
+  let up = true;
+  start(() => (up ? [200, { ...makeSample().d, order_flow: { on: true, checks: [], testers: [] } }] : off));
+  const row = await screen.findByTestId("client-1");
+  up = false;
+  await act(async () => { await qc.refetchQueries({ queryKey: ["beast"] }); });
+  expect(await screen.findByRole("alert")).toHaveTextContent("off");
+  expect(row.isConnected).toBe(true);
   expect(screen.queryByTestId("preview-note")).toBeNull();
 });

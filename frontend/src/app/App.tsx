@@ -49,7 +49,7 @@ function RequireAuth({ children }: { children: JSX.Element }) {
   const loc = useLocation();
   if (me.isLoading) return <p className="p-6" role="status">Loading…</p>;
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
-  if (me.error) return <p className="p-6" role="alert">Cannot reach the Paytience server: {String(me.error.message)}</p>;
+  if (me.error && !me.data) return <p className="p-6" role="alert">Cannot reach the Paytience server: {String(me.error.message)}</p>;
   return <LiveProvider><UpdateGate>{children}</UpdateGate></LiveProvider>;
 }
 
