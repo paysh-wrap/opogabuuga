@@ -1,0 +1,69 @@
+name: update-test
+on:
+  push:
+    branches: [claude/clever-dirac-78cnza]
+    paths: [.github/workflows/update-test.yml]
+permissions: { contents: read, actions: read }
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PAYTIENCE_ADMIN_PASSWORD: throwaway-ci-password-1
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - shell: bash
+        run: |
+          mkdir -p /c/t/dl /c/t/home /c/t/fresh && cd /c/t/dl
+          gh api repos/${{ github.repository }}/actions/artifacts/16849265068/zip > old.zip && unzip -q old.zip -d old
+          gh release download desktop-latest -R ${{ github.repository }} -p Paytience-Windows.zip -O new.zip
+          python -m zipfile -e old/Paytience-Windows.zip /c/t/home
+          python -m zipfile -e new.zip /c/t/fresh
+          python -m pip install -q httpx cryptography
+          cat /c/t/home/Paytience/_internal/desktop/version.json /c/t/fresh/Paytience/_internal/desktop/version.json
+      - name: New build on its own, fresh folder
+        shell: python
+        run: |
+          import subprocess, time, urllib.request
+          log = open(r"C:\t\fresh.log", "w")
+          p = subprocess.Popen([r"C:\t\fresh\Paytience\Paytience.exe"], stdout=log, stderr=log, cwd=r"C:\t\fresh\Paytience")
+          t = time.time()
+          while time.time() - t < 100:
+              try:
+                  print("HEALTH after", round(time.time() - t, 1), urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=2).read()[:600]); break
+              except Exception as e: time.sleep(1)
+          else: print("NO HEALTH, exit code", p.poll())
+          subprocess.run(["taskkill", "/IM", "Paytience.exe", "/T", "/F"])
+          print(open(r"C:\t\fresh.log", errors="replace").read()[-5000:])
+      - name: Real update old to new
+        shell: python
+        run: |
+          import json, os, subprocess, sys, time, urllib.request
+          from pathlib import Path
+          app = Path(r"C:\t\home\Paytience"); upd = app / "paytience-data" / "updates"
+          def health():
+              try: return json.loads(urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=2).read())
+              except Exception: return None
+          log = open(r"C:\t\old.log", "w")
+          subprocess.Popen([str(app / "Paytience.exe")], stdout=log, stderr=log, cwd=str(app))
+          t = time.time()
+          while not (h := health()) and time.time() - t < 100: time.sleep(1)
+          print("OLD", h)
+          sys.path.insert(0, str(app / "_internal" / "backend")); sys.dont_write_bytecode = True
+          from app import updater
+          want = json.loads(Path(r"C:\t\fresh\Paytience\_internal\desktop\version.json").read_text())["commit"]
+          new = updater.extract(Path(r"C:\t\dl\new.zip"), upd / "staging")
+          (upd / updater.EXPECTED_FILE).write_text(want)
+          bat = upd / "apply-update.bat"
+          bat.write_text(updater.updater_script(app, new, upd / f"old-{int(time.time())}", upd, h["pid"], expected_commit=want), encoding="oem")
+          subprocess.Popen(["cmd", "/c", str(bat)], creationflags=0x08000000 | 0x200, close_fds=True, cwd=str(upd))
+          time.sleep(2); subprocess.run(["taskkill", "/PID", str(h["pid"]), "/F"])
+          t = time.time()
+          while time.time() - t < 200:
+              time.sleep(5); txt = (upd / "update.log").read_text(errors="replace")
+              if "update done" in txt or "FAILED" in txt: break
+          print(txt); print("AFTER", health()); print(os.listdir(upd))
+          print(open(r"C:\t\old.log", errors="replace").read()[-3000:])
+          subprocess.run(["taskkill", "/IM", "Paytience.exe", "/T", "/F"])
