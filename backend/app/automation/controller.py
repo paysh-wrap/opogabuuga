@@ -1097,7 +1097,8 @@ class Controller:
             shrink_fraction=r.strategy.drawdown_shrink
             if strategy in ("NOISE", "MGC_NOISE", "AI_BIAS", "AI_DUO")
             else None,
-            max_risk_usd=budget_left(risk_cap(  # D85 AI Duo $250 · D115 strategy budget · D115 plan per-trade cap
+            max_risk_usd=risk_cap(
+                budget_left(risk_cap(  # D85 AI Duo $250 · D115 strategy budget · D115 plan per-trade cap
                 duo.max_risk_usd if duo is not None else None,
                 {
                     "AI_BIAS": r.strategy.ai_bias_cfg.max_risk_usd,
@@ -1105,6 +1106,8 @@ class Controller:
                 }.get(strategy),
                 r.strategy.max_trade_risk_usd if strategy else None,
             ), open_usd),
+                r.strategy.order_flow_cfg.max_loss_usd if strategy == "ORDER_FLOW" else None,  # D248
+            ),
             shrink_min_pct=r.strategy.drawdown_min_stop_pct,
             tp_fit_waiver=strategy not in TP_FIT_STRATEGIES and not funded_fp,  # D180: funded never waives the cap fit  # B: only NOISE-like exits keep the N6 waiver
         )

@@ -1594,3 +1594,5 @@ Location = any one of fib 0.705-0.886 / outside value / key level. No entries af
 which raises the account day limit from 3 for ORDER_FLOW only; 2 losses in a row still stop. max stop 240 ticks MNQ, 120 MGC. Micros
 25K/50K/100K/150K = 1/2/3/4; 25K gets a new $250 per-trade cap, other caps unchanged. Pro plans turn the Order Flow trail ON
 (break-even at +0.5R). No backtest; no claim of an edge.
+
+## D248 (user 2026-12-25): Order Flow per-trade loss caps 150/250/375/500 (25K-150K); Pine option to time the entry on 1-minute candles (off, UNVERIFIED).

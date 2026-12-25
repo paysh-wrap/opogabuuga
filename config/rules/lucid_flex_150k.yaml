@@ -102,6 +102,7 @@ strategy:   # D63: per-account auto size (size_table). Previous: D58 (user 2026-
   order_flow_cfg:   # D96 (user 2026-11-11): MGC on for ORDER FLOW only; instruments.MGC.enabled stays false (every other strategy keeps MGC off). Data: Databento MGC.v.0 (volume roll), never MGC.c.0
     contracts: 4                # D247: micros at a ~50 pt MNQ stop ($100 each) ≈ 10% of the MLL per trade; UNVERIFIED
     max_risk_usd: 1350          # D247: per-trade cap; 1 contract over it = skip
+    max_loss_usd: 500         # D248: most one trade may lose; 2 losses stay well under the daily loss limit
     brake_below: 0.5          # D115 1 micro while (equity - MLL) < 50% of the MLL (the size-table brake)
     instruments: [MNQ, MGC]
     max_risk_ticks: 240       # D247: ~60 pt MNQ stop beyond a 5-minute absorption

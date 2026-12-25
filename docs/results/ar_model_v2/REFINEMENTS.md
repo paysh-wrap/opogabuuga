@@ -14,12 +14,14 @@ Source: 5 videos by the teacher (watched as sampled frames + full captions; audi
 He takes 0-2 (some days none). Cap is 4 across MNQ + MGC; it is never forced, so 2-4 a day is NOT guaranteed.
 
 ## Size per trade (micros; a trade whose 1-contract risk exceeds the cap is skipped)
-| Plan | Micros | Risk cap $ |
-|---|---|---|
-| 25K Pro / Flex / Daily | 1 | 250 |
-| 50K Pro / Flex | 2 | 600 |
-| 100K Pro / Flex | 3 | 900 |
-| 150K Pro / Flex | 4 | 1350 |
+| Plan | Micros | Most one trade loses $ | 2 losses $ | Daily loss limit (Pro) $ |
+|---|---|---|---|---|
+| 25K | 1 | 150 | 300 | 600 |
+| 50K | 2 | 250 | 500 | 1200 |
+| 100K | 3 | 375 | 750 | 1800 |
+| 150K | 4 | 500 | 1000 | 2700 |
+
+D248: Flex has no daily loss limit; same caps. Pine option `entry1m` (off): 5m confirms, a finished 1-minute candle times the entry; live alerts only, untested.
 
 ## Not built
 - Take-profit at the nearest key level (target stays 2R).

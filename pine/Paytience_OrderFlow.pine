@@ -46,6 +46,7 @@ lvlTicks  = input.int(12, "Key level within N ticks of the confirmation candle",
 lvnPct    = input.float(30.0, "LVN = prior RTH row volume <= % of the POC row", minval = 5, maxval = 60)
 outK      = input.float(3.0, "Delta outlier = |delta| >= k x average |delta|", minval = 1.5)
 onlyOpen  = input.bool(false, "Only alert 09:30-11:00 ET (the app cuts off at 11:00 anyway)")
+entry1m   = input.bool(false, "OPTION: time the entry on 1-minute candles (5m still confirms) — live alerts only, untested")
 showMarks = input.bool(true, "Show markers")
 
 if timeframe.period != "5"
@@ -427,13 +428,59 @@ float defended = na
 int confirmT = na
 float absLow = na
 float absHigh = na
+varip int firedT = na   // confirmation already traded by a 1-minute entry (var state rolls back inside a bar)
+if cDir != 0 and not na(firedT) and cTime == firedT
+    cDir := 0
+
+// OPTION 1-minute timing: each finished minute inside the developing 5m candle (realtime only)
+varip int mT = na
+varip float mL = na
+varip float mH = na
+varip float mO = na
+varip float mC = na
+varip float mD0 = 0.0
+varip float mD1 = 0.0
+float m1Pos = na
+if entry1m and barstate.isrealtime
+    int nowM = int(math.floor(timenow / 60000))
+    bool rolled = not na(mT) and nowM != mT
+    if not rolled and not na(mT)
+        mL := math.min(mL, close)
+        mH := math.max(mH, close)
+        mC := close
+        mD1 := delta
+    if (rolled or barstate.isconfirmed) and not na(mT) and cDir != 0
+        int age1 = bar_index - cBar
+        float md = mD1 - mD0
+        bool back = cDir == 1 ? mL <= cLvn and mC > mO and md > 0 and close > cLo : mH >= cLvn and mC < mO and md < 0 and close < cHi
+        if age1 >= 1 and age1 <= waitBars and back
+            sig := cDir
+            kind := cKind
+            confirmT := cTime
+            absLow := aLo
+            absHigh := aHi
+            defended := cDir == 1 ? aLo : aHi
+            m1Pos := mH > mL ? (mC - mL) / (mH - mL) : 0.5
+            firedT := cTime
+            cDir := 0
+    if barstate.isconfirmed
+        mT := na
+    else if rolled or na(mT)
+        mD0 := barstate.isnew ? 0.0 : mD1
+        mD1 := delta
+        mT := nowM
+        mO := close
+        mL := close
+        mH := close
+        mC := close
+
 if barstate.isconfirmed and cDir != 0
     int age = bar_index - cBar
     // the far side of the whole confirmation candle must hold
     bool broken = cDir == 1 ? close < cLo : close > cHi
     if age > waitBars or broken
         cDir := 0
-    else if age >= 1 and (cDir == 1 ? low <= cLvn and delta > 0 : high >= cLvn and delta < 0)   // pullback, then re-flip
+    else if not entry1m and age >= 1 and (cDir == 1 ? low <= cLvn and delta > 0 : high >= cLvn and delta < 0)   // pullback, then re-flip
         sig := cDir
         kind := cKind
         confirmT := cTime
@@ -441,7 +488,7 @@ if barstate.isconfirmed and cDir != 0
         absHigh := aHi
         defended := cDir == 1 ? aLo : aHi
         cDir := 0
-if cDirNow != 0 and sig == 0
+if cDirNow != 0 and sig == 0 and barstate.isconfirmed
     cDir := cDirNow
     cBar := bar_index
     cTime := time_close
@@ -463,6 +510,7 @@ f_px(float x) => na(x) ? "null" : str.tostring(x, format.mintick)
 f_q(string s) => s == "" ? "null" : '"' + s + '"'
 
 float entry = close
+int barT = entry1m ? timenow : time_close
 float stop = na
 float target = na
 if sig != 0 and onlyOpen and na(time(timeframe.period, "0930-1100", "America/New_York"))
@@ -490,9 +538,9 @@ if sig != 0
         fib := 2.0   // reversal idea invalidated (a close beyond 0.886): outside every allowed zone
     [vah, val] = f_va(math.min(swHt, swLt))
     string vSide = na(vah) ? "" : defended > vah ? "ABOVE_VAH" : defended < val ? "BELOW_VAL" : "IN_VALUE"
-    alert('{"v":1,"secret":"' + secret + '","id":"' + syminfo.ticker + "-STD-" + str.tostring(time_close) +
+    alert('{"v":1,"secret":"' + secret + '","id":"' + syminfo.ticker + "-STD-" + str.tostring(barT) +
           "-ORDER_FLOW-" + dir + '","symbol":"' + syminfo.ticker + '","profile":"STD","tf":"' + timeframe.period +
-          '","bar_time_ms":' + str.tostring(time_close) + ',"event":"ORDER_FLOW","direction":"' + dir +
+          '","bar_time_ms":' + str.tostring(barT) + ',"event":"ORDER_FLOW","direction":"' + dir +
           '","order_flow":{"kind":"' + kind + '","entry":' + f_px(entry) + ',"defended":' + f_px(defended) +
           ',"stop":' + f_px(stop) + ',"target":' + f_px(target) + ',"delta":' + str.tostring(delta, "#.##") +
           ',"env":' + f_q(env) + ',"location_zone":' + f_q(locZone) + ',"fib":' + (na(fib) ? "null" : str.tostring(fib, "#.###")) +
@@ -500,12 +548,12 @@ if sig != 0
           ',"delta_source":"' + dSrc + '","confirm_time":' + str.tostring(confirmT) +
           ',"absorption_low":' + f_px(absLow) + ',"absorption_high":' + f_px(absHigh) +
           ',"stacked":' + str.tostring(cStack) +
-          ',"close_pos":' + str.tostring(closePos, "#.###") + ',"cvd_slope":' + str.tostring(cvdSlope, "#.##") +
+          ',"close_pos":' + str.tostring(na(m1Pos) ? closePos : m1Pos, "#.###") + ',"cvd_slope":' + str.tostring(cvdSlope, "#.##") +
           ',"open_vs_value":' + f_q(openVsValue) +
           ',"prior_va_width_atr":' + (na(vaWidthAtr) ? "null" : str.tostring(vaWidthAtr, "#.###")) +
           ',"prev_rth_vah":' + f_px(pVah) + ',"prev_rth_val":' + f_px(pVal) + ',"prev_rth_poc":' + f_px(pPoc) +
           ',"eth_vwap":' + f_px(ethVwap) + ',"key_level_type":' + f_q(cKey) + "}}",
-          alert.freq_once_per_bar_close)
+          entry1m ? alert.freq_once_per_bar : alert.freq_once_per_bar_close)
 
 plotshape(showMarks and sig == 1, "Order flow LONG", shape.triangleup, location.belowbar, color.new(#3B82F6, 0), size = size.tiny)
 plotshape(showMarks and sig == -1, "Order flow SHORT", shape.triangledown, location.abovebar, color.new(#D4AF37, 0), size = size.tiny)

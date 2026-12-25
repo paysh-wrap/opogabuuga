@@ -305,6 +305,7 @@ strategy:   # D101: Order Flow AR-Model defaults (legacy Daily plan: everything 
   order_flow_cfg:
     contracts: 1                # D247: micros at a ~50 pt MNQ stop ($100 each) ≈ 10% of the MLL per trade; UNVERIFIED
     max_risk_usd: 250          # D247: per-trade cap; 1 contract over it = skip
+    max_loss_usd: 150         # D248: most one trade may lose; 2 losses stay well under the daily loss limit
     brake_below: 0.5          # D115 1 micro while (equity - MLL) < 50% of the MLL (the size-table brake)
     ar:   # D101 AR Model gates (UNVERIFIED; only remove trades). Env + confirmation always on; location/path = switches
       required: true            # alert without AR fields → OF_NO_CONFIRM

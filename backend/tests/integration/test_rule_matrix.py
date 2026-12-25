@@ -127,7 +127,8 @@ def realistic_stop_pts(r: RulesConfig, spec: Spec) -> D:
     if spec.mode == "NOISE" and r.strategy.noise_cfg.emergency_stop_usd is not None:
         return stop_pts_for_usd(r.strategy.noise_cfg.emergency_stop_usd, i.tick, i.tick_value, i.fee_rt, slip)
     if spec.mode == "ORDER_FLOW":
-        return r.strategy.order_flow_cfg.max_risk_ticks * i.tick
+        c = r.strategy.order_flow_cfg
+        return (c.max_risk_ticks_mgc if spec.symbol == "MGC" else c.max_risk_ticks) * i.tick
     return 2 * (i.min_stop_ticks or r.trade_plan.min_stop_ticks) * i.tick
 
 

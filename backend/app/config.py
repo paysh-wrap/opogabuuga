@@ -411,6 +411,7 @@ class OrderFlowCfg(_M):
     rr_min: D = D("1.5")  # firm floor (D49): config refuses lower
     min_risk_ticks: int = Field(default=8, ge=1)
     max_risk_ticks: int = Field(default=240, ge=1)  # D247: ~50-60 pt MNQ stop beyond a 5m absorption
+    max_loss_usd: Decimal | None = Field(default=None, gt=0)  # D248: most one order-flow trade may lose
     max_risk_ticks_mgc: int = Field(default=120, ge=1)  # D247: gold ticks are twice the dollars of MNQ
     max_per_day: int = Field(default=4, ge=1, le=10)  # a cap, never a target
     entry_cutoff: str = "11:00"  # D247: no new entries after this ET time ("" = no cutoff)
