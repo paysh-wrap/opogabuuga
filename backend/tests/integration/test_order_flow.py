@@ -27,11 +27,11 @@ def _rules(loaded_rules, **strategy):
 
 def _p(ms=MS, direction="LONG", entry="20010", defended="20000", stop="19999.75", kind="ABSORPTION"):
     return {
-        "v": 1, "secret": WEBHOOK_SECRET, "id": f"MNQ1!-TIGHT-{ms}-ORDER_FLOW-{direction}", "symbol": "MNQ1!",
-        "profile": "TIGHT", "tf": "1", "bar_time_ms": ms, "event": "ORDER_FLOW", "direction": direction,
+        "v": 1, "secret": WEBHOOK_SECRET, "id": f"MNQ1!-STD-{ms}-ORDER_FLOW-{direction}", "symbol": "MNQ1!",
+        "profile": "STD", "tf": "5", "bar_time_ms": ms, "event": "ORDER_FLOW", "direction": direction,
         "order_flow": {
             "kind": kind, "entry": entry, "defended": defended, "stop": stop, "target": "20030.5", **AR,
-            "confirm_time": ms - 60000, "value_side": "BELOW_VAL" if direction == "LONG" else "ABOVE_VAH",
+            "confirm_time": ms - 300000, "value_side": "BELOW_VAL" if direction == "LONG" else "ABOVE_VAH",
             "close_pos": "0.8" if direction == "LONG" else "0.2",  # D108: close away from the trapped side
         },
     }  # fmt: skip
@@ -150,7 +150,7 @@ def _mgc_rules(loaded_rules, instruments=("MNQ", "MGC"), **strategy):
 def _pm(ms=MS, direction="LONG", entry="2650.0", defended="2648.0", stop="2647.9"):
     p = _p(ms=ms, direction=direction, entry=entry, defended=defended, stop=stop)
     p["order_flow"]["target"] = "2654.2"
-    return {**p, "id": f"MGC1!-TIGHT-{ms}-ORDER_FLOW-{direction}", "symbol": "MGC1!"}
+    return {**p, "id": f"MGC1!-STD-{ms}-ORDER_FLOW-{direction}", "symbol": "MGC1!"}
 
 
 def _run_mgc(s, rules, p, at=AT):
@@ -289,7 +289,7 @@ def test_d108_casper_refinements_gate_audit_and_switch(client, loaded_rules):
     """D108: Casper rules run after the AR layers; default-ON ones skip, OFF ones only when switched on."""
     rules = _rules(loaded_rules)
     with client.app.state.sessionmaker() as s:
-        p = _p(ms=MS + 2 * 3_600_000)
+        p = _p(ms=MS + 1_800_000)
         p["order_flow"].update({"close_pos": "0.2", "confirm_time": p["bar_time_ms"] - 60000})
         assert _run(s, rules, p).updates == []
         row = s.query(AuditLog).filter_by(action="order_flow.skip").order_by(AuditLog.id.desc()).first()
@@ -299,7 +299,7 @@ def test_d108_casper_refinements_gate_audit_and_switch(client, loaded_rules):
         cas = cfg.casper.model_copy(update={"condition": True, "price_confirms": False})
         on = rules.model_copy(update={"strategy": rules.strategy.model_copy(
             update={"order_flow_cfg": cfg.model_copy(update={"casper": cas})})})  # fmt: skip
-        p = _p(ms=MS + 2 * 3_600_000 + 60000)
+        p = _p(ms=MS + 1_800_000 + 60000)
         p["order_flow"].update(
             {"close_pos": "0.2", "open_vs_value": "BELOW_VAL", "confirm_time": p["bar_time_ms"] - 60000}
         )
@@ -310,7 +310,7 @@ def test_d108_casper_refinements_gate_audit_and_switch(client, loaded_rules):
         cas = cfg.casper.model_copy(update={"round_stop": True})
         rs = rules.model_copy(update={"strategy": rules.strategy.model_copy(
             update={"order_flow_cfg": cfg.model_copy(update={"casper": cas})})})  # fmt: skip
-        p = _p(ms=MS + 2 * 3_600_000 + 120000)
+        p = _p(ms=MS + 1_800_000 + 120000)
         p["order_flow"]["confirm_time"] = p["bar_time_ms"] - 60000
         u = _run(s, rs, p).updates[0]
         assert u.status == "PASS"

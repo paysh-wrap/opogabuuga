@@ -93,21 +93,14 @@ def test_cushion_stop_blocks_until_the_next_session(authed, clock):
     assert res.ok, res
 
 
-def test_order_flow_ar_trade_gets_the_d101_trail_zone_trade_does_not(authed, clock):
+def test_order_flow_ar_trade_gets_the_d101_trail(authed, clock):
     st, (aid,) = _setup(
         authed, clock, [("a", "25000")], order_flow=True, dynamic_trail=DynamicTrailCfg(order_flow=True)
     )
     res = _run(st, "ORDER_FLOW", "O1", aid)
     assert res.ok, res
     t = st.controller.om.trades[res.trade_ref]
-    assert t.dyn_trail is not None and t.dyn_trail.of_trail == (5, D("1.0")) and t.dyn_trail.k_minus == 0
-    asyncio.run(st.controller.flatten(aid, "tester", "MANUAL_FLATTEN"))
-    st.controller.om.trades.clear()
-    clock.set(AT.replace(hour=16))
-    res = _run(st, "ORDER_FLOW", "O2", aid, features={"zone": {"signal": "POSITION"}})
-    assert res.ok, res
-    t = st.controller.om.trades[res.trade_ref]
-    assert t.dyn_trail is not None and t.dyn_trail.of_trail is None
+    assert t.dyn_trail is not None and t.dyn_trail.of_trail == (5, D("0.5")) and t.dyn_trail.k_minus == 0
 
 
 def test_controller_on_bar_feeds_the_bar_buffer_and_moves_the_stop(authed, clock):

@@ -11,6 +11,7 @@ SRC = (Path(__file__).resolve().parents[3] / "pine" / "Paytience_OrderFlow.pine"
 
 def test_header_attribution_and_contract():
     assert SRC.startswith("//@version=6\n") and "PERSONAL USE ONLY" in SRC and "UNVERIFIED" in SRC
+    assert '"profile":"STD"' in SRC and 'timeframe.period != "5"' in SRC and "quiet" not in SRC.split("indicator(")[1]  # D247
     assert '"-ORDER_FLOW-" + dir' in SRC and '"secret":"\' + secret' in SRC  # id ends -DIRECTION (D12)
     assert set(re.findall(r'cKindNow := "([A-Z_]+)"', SRC)) == {"ABSORPTION", "DELTA_DIVERGENCE", "STACKED_IMBALANCE"}
     assert set(re.findall(r'cKindNow := "([A-Z_]+)"', SRC)) <= KINDS

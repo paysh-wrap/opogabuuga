@@ -173,74 +173,7 @@ def describe(r: Any) -> list[dict[str, Any]]:
         _g("FLAT", "Flat", f"Closed on the {du.flat_at} ET bar.", (), "exit"),
     ]
     a = of.ar
-    am = of.amt  # D110 AMT+ button: CONTEXT → LOCATION before the AR layers
-    amt = (
-        [
-            _g(
-                "AMT_CONTEXT",
-                "AMT+ · Context",
-                "Trade only with the acceptance vs the prior RTH value area (above = longs, below = shorts); balance: "
-                + ("VA-edge trades only." if am.balance_mode == "edges" else "no trade."),
-                ("OF_AMT_NO_CONTEXT", "OF_AMT_COUNTER_CONTEXT", "OF_AMT_BALANCE"),
-            ),
-            *(
-                [
-                    _g(
-                        "AMT_LOCATION",
-                        "AMT+ · Key level",
-                        f"Signal at a key level ({', '.join(am.levels)}).",
-                        ("OF_AMT_NO_LEVEL",),
-                    )
-                ]
-                if am.level_filter
-                else []
-            ),
-        ]
-        if am.enabled
-        else []
-    )
-    z = of.zone_atr  # D111 ATR-zone type (iceberg PROXY)
-    zone = (
-        [
-            _g(
-                "ZONE_EVENT",
-                "Zone · Event (iceberg PROXY)",
-                f"Footprint absorption / large-volume zone ≥ min size; modes {', '.join(z.modes)}.",
-                (
-                    "OF_ZONE_NOT_ENTRY",
-                    "OF_ZONE_MODE_OFF",
-                    "OF_ZONE_NO_EVENT",
-                    "OF_ZONE_EVENT_SMALL",
-                    "OF_ZONE_EXCLUSIVE",
-                ),
-            ),
-            _g(
-                "ZONE_TIME",
-                "Zone · Time filters",
-                f"Dead zone {z.dead_zone[0]}–{z.dead_zone[1]} ET needs rel. volume ≥ {z.dead_zone_min_rvol}; "
-                f"no new trades in the last {z.last_minutes} min of RTH.",
-                ("OF_ZONE_DEAD_ZONE", "OF_ZONE_LAST_MINUTES"),
-            ),
-            _g(
-                "ZONE_SETUP",
-                "Zone · ATR setup",
-                f"POSITION {z.entry_atr_pct}×ATR out of the zone; REVERSION at 1/2/3 ATR with price-change confirm, "
-                "no fade on a TICK program day.",
-                (
-                    "OF_ZONE_NOT_PROVEN",
-                    "OF_ZONE_REV_LEVEL",
-                    "OF_ZONE_NO_PRICE_CHANGE",
-                    "OF_ZONE_PROGRAM_DAY",
-                    "OF_ZONE_NOT_A_PLUS",
-                ),
-            ),
-        ]
-        if z.enabled
-        else []
-    )
     flow = [
-        *amt,
-        *zone,
         _g(
             "ENVIRONMENT",
             "AR · Environment",
@@ -252,7 +185,7 @@ def describe(r: Any) -> list[dict[str, Any]]:
                 _g(
                     "LOCATION",
                     "AR · Location",
-                    f"Fib {a.fib_min}–{a.fib_max}, value side {a.value_side}.",
+                    f"{'Any one of' if a.location_mode == 'ANY' else 'All of'}: fib {a.fib_min}–{a.fib_max}, {a.value_side}, key level.",
                     ("OF_LOCATION",),
                 )
             ]
@@ -282,16 +215,12 @@ def describe(r: Any) -> list[dict[str, Any]]:
             "PLAN",
             "Stop + R:R plan",
             f"Stop beyond the absorption zone + {of.buffer_ticks} tick(s), {of.min_risk_ticks}–{of.max_risk_ticks} "
-            f"ticks, target {of.rr}R, ≥ {of.rr_min}R"
-            + (
-                f"; AMT+ target = next key level when {of.rr_min}–{am.target_max_rr}R."
-                if am.enabled and am.target_to_level
-                else "."
-            ),
+            f"ticks, target {of.rr}R, ≥ {of.rr_min}R.",
             PLAN_CODES,
         ),
         _g("WINDOW", "Trading window", f"Market in Order Flow markets ({', '.join(of.instruments)}).", WINDOW_CODES),
         _g("ONE_POSITION", "One order-flow position", "One open order-flow position at a time.", ("OF_POSITION_OPEN",)),
+        _g("CUTOFF", "Entry cutoff", f"No new entries after {of.entry_cutoff or '—'} ET.", ("OF_AFTER_CUTOFF",)),
         _g("DAILY_CAP", "Daily cap", f"At most {of.max_per_day} per day.", ("OF_DAILY_CAP",)),
         _lucid_step(),
         _g("FLAT", "Flat", f"Closed from {of.flat_at} ET.", (), "exit"),

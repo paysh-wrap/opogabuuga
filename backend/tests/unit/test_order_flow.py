@@ -108,7 +108,7 @@ def test_ar_all_layers_agree():
         (Direction.LONG, {"path_zone": "MAX", "path_side": "ABOVE"}, "OF_PATH_EXHAUSTED", "PATH"),
         (Direction.SHORT, {"value_side": "ABOVE_VAH", "path_zone": "MAX"}, "OF_PATH_EXHAUSTED", "PATH"),
         (Direction.LONG, {"confirm_time_ms": BAR}, "OF_NO_CONFIRM", "CONFIRMATION"),  # must precede the entry bar
-        (Direction.LONG, {"confirm_time_ms": BAR - 4 * 60_000}, "OF_NO_CONFIRM", "CONFIRMATION"),  # too old
+        (Direction.LONG, {"confirm_time_ms": BAR - 11 * 60_000}, "OF_NO_CONFIRM", "CONFIRMATION"),  # too old
     ],
 )
 def test_ar_skips(d, kw, code, layer):

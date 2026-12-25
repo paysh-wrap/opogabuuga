@@ -24,8 +24,6 @@ export interface Strat {
   disabled?: boolean; off_for_now?: string; // D175: Iceberg proxy card greyed out, OFF for now
   ar_side_by_side?: ArSideBySide; // D160: AR Model beside NOISE + pre-session TradingAgents runs
   ar_layers?: { key: string; on: boolean; rule: string }[]; // D101: AR Model layers (plan file)
-  amt_layers?: { key: string; on: boolean; rule: string }[]; // D110: AMT+ context / location / target layers
-  zone_layers?: { key: string; on: boolean; rule: string }[]; // D111: ATR-zone type (iceberg PROXY)
   jj_rules?: { key: string; on: boolean; rule: string }[]; // JJ F.P.T STRAT: his rules with the plan's live numbers
   gala_rules?: { key: string; on: boolean; rule: string }[]; // D144 GALA PRICE ACTION: rule sheet + plan numbers
   strategy_rules?: { key: string; on: boolean; rule: string }[]; // D146+: rule-sheet strategies (CONTI, OKALA)
@@ -102,8 +100,7 @@ const card = "rounded-xl border border-border bg-card p-4";
  *  option marked OFF looked like it switched EOD off). The chosen option says IN USE, the other one says USE THIS. */
 const pickLabel = (inUse: boolean) => (inUse ? "✓ IN USE" : "USE THIS");
 /** Order-flow cards fold their study note together with their setup guide (one "More info" button per card). */
-const noteInSetup = (s: Strat) =>
-  s.key === "order_flow" || (s.key === "order_flow_amt" && !!s.amt_layers) || (s.key === "order_flow_zone" && !!s.zone_layers);
+const noteInSetup = (s: Strat) => s.key === "order_flow";
 
 const planName = (stem: string) => { const [kind = "", size = ""] = stem.replace(/^lucid_/, "").split("_"); return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${size.toUpperCase()}`; }; // lucid_pro_25k → Pro 25K
 const pb = (o: DdOdds, j = false) => `${Math.round(j ? o.j_pass : o.pass)}/${Math.round(j ? o.j_bust : o.bust)}`;
@@ -330,7 +327,7 @@ export default function StrategyButtons() {
             </ol>
           )}
           <ol className="mt-1 list-decimal pl-4 text-blue">
-            <li>TradingView: open a <b className="text-gold">1-minute {(s.instruments ?? ["MNQ"]).map((x) => `${x}1!`).join(" / ")}</b> chart (one alert per chart), add the Pine script <b className="text-gold">pine/Paytience_OrderFlow.pine</b> ("Paytience Order Flow").</li>
+            <li>TradingView: open a <b className="text-gold">5-minute {(s.instruments ?? ["MNQ"]).map((x) => `${x}1!`).join(" / ")}</b> chart (one alert per chart), add the Pine script <b className="text-gold">pine/Paytience_OrderFlow.pine</b> ("Paytience Order Flow").</li>
             <li>Paste the webhook secret (Connections page) into the indicator settings.</li>
             <li>Create an alert: Condition "Paytience Order Flow" → "Any alert() function call", once per bar close, Webhook URL = your Paytience URL /api/webhook/tradingview.</li>
             <li>Keep the Paytience_Bridge heartbeat alert on as well.</li>
@@ -355,27 +352,6 @@ export default function StrategyButtons() {
             ))}
           </ul>
           <p className="mt-1 text-blue" data-testid="ar-sbs-evidence"><EvidenceBadge verified={s.ar_side_by_side.verified} /> {s.ar_side_by_side.evidence} TradingAgents bias is advice only and never blocks trading.</p>
-        </div>
-      )}
-      {s.key === "order_flow_amt" && s.amt_layers && (
-        <div className="mt-2 text-xs" data-testid="amt-setup">
-          <MoreInfo testId={`more-${s.key}`}>
-          <p className="text-blue">{s.note}</p>
-          <p className="mt-1 text-blue">Top-down (D110): context first, location next, the order-flow signal LAST. Turning it on also turns Order Flow on; it only removes trades (codes OF_AMT_*).</p>
-          <ol className="mt-1 list-decimal pl-4 text-blue" data-testid="amt-layers">
-            {s.amt_layers.map((l) => <li key={l.key}><b className="text-gold">{l.key}</b> {l.on ? "" : "(OFF) "}— {l.rule}</li>)}
-          </ol>
-          </MoreInfo>
-        </div>
-      )}
-      {s.key === "order_flow_zone" && s.zone_layers && (
-        <div className="mt-2 text-xs" data-testid="zone-setup">
-          <MoreInfo testId={`more-${s.key}`}>
-          <p className="text-blue">{s.note}</p>
-          <ol className="mt-1 list-decimal pl-4 text-blue" data-testid="zone-layers">
-            {s.zone_layers.map((l) => <li key={l.key}><b className="text-gold">{l.key}</b> {l.on ? "" : "(OFF) "}— {l.rule}</li>)}
-          </ol>
-          </MoreInfo>
         </div>
       )}
       {s.strategy_rules && (

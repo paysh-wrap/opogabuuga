@@ -1586,3 +1586,11 @@ uses the first with a price; `LastPrice` subscribes to market data (AddOn `new M
 `Instrument.MarketData` is empty for an instrument no chart has open; a Playback fill timeout says Playback must be PLAYING. Setup starts
 NinjaTrader itself when it is closed (it never closes an open NinjaTrader: it may hold a live connection, and only a start or F5 compiles).
 The app's button text says to close NinjaTrader first and connect Simulated Data Feed. VERIFY on PC.
+
+## D247 (user 2026-12-25): Order Flow = 5-minute AR Model v2 (UNVERIFIED)
+Refined from the teacher's 5 videos; details and size table in docs/results/ar_model_v2/REFINEMENTS.md. Supersedes the D101
+1-minute confirmation and removes D110 (AMT+), D111 (ATR zones) and D150 (IMRE auction); old saved keys are ignored.
+Location = any one of fib 0.705-0.886 / outside value / key level. No entries after 11:00 ET; max 4 a day (MNQ + MGC),
+which raises the account day limit from 3 for ORDER_FLOW only; 2 losses in a row still stop. max stop 240 ticks MNQ, 120 MGC. Micros
+25K/50K/100K/150K = 1/2/3/4; 25K gets a new $250 per-trade cap, other caps unchanged. Pro plans turn the Order Flow trail ON
+(break-even at +0.5R). No backtest; no claim of an edge.

@@ -149,8 +149,8 @@ def plan_fast_pass(st: StrategyCfg, account_size: Decimal) -> tuple[bool, FastPa
 
 
 def ar_side_by_side(st: StrategyCfg, features: Mapping[str, Any] | None) -> bool:
-    """D160: True for an AR-Model Order Flow signal (not the ATR-zone type) while the side-by-side option is on."""
-    return st.order_flow and st.order_flow_cfg.ar_side_by_side and "zone" not in (features or {})
+    """D160: True for an AR-Model Order Flow signal while the side-by-side option is on."""
+    return st.order_flow and st.order_flow_cfg.ar_side_by_side
 
 
 def ar_side_cap(size: int, noise: FastPassSize | None) -> int:

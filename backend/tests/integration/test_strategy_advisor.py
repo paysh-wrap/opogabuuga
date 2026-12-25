@@ -20,7 +20,7 @@ AT = datetime(2026, 10, 13, 14, 52, tzinfo=UTC)
 RUNNERS = {
     "JJ_FPT": SS.run_jj_fpt, "GALA_PA": SS.run_gala_pa, "CONTI_ORB": SS.run_conti_orb,
     "CONTI_VWAP": SS.run_conti_vwap, "OKALA_8020": SS.run_okala_8020, "BRUNI_STRUCTURE": SS.run_bruni_structure,
-    "CANDACE_ICT": SS.run_candace_ict, "ORDER_FLOW_AUCTION": SS.run_order_flow_auction,
+    "CANDACE_ICT": SS.run_candace_ict,
 }  # fmt: skip
 
 
@@ -134,7 +134,7 @@ def test_settings_and_api(authed, monkeypatch):
         s.commit()
         sid = sig.id
     adv = authed.get("/api/strategies").json()["advisor"]
-    assert adv["mode"] == "ADVISORY" and adv["connected"] is False and set(adv["cards"]) >= {"jj_fpt", "order_flow_auction"}
+    assert adv["mode"] == "ADVISORY" and adv["connected"] is False and set(adv["cards"]) >= {"jj_fpt", "okala_8020"}
     assert adv["cards"]["gala_pa"]["call_label"] is None
     row = next(x for x in authed.get("/api/signals").json()["signals"] if x["id"] == sid)
     assert row["advisor"]["verdict"] == "NO_CALL"

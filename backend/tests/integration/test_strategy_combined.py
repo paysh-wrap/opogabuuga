@@ -1,6 +1,6 @@
 """D175 / D181: MAIN and Order Flow are mutually exclusive (also through the Order Flow options); the ONLY way they run
 together is the combined choice "MAIN FAST PASS + ORDER FLOW (same account)" (ar_side_by_side ON, 2+ eligible
-accounts). Iceberg proxy (zone_atr) is forced OFF."""
+accounts)."""
 
 import asyncio
 
@@ -29,8 +29,6 @@ def _on_now(authed):
 def test_plain_main_and_plain_order_flow_are_exclusive(authed):
     assert _put(authed, MAIN).status_code == 200
     assert _put(authed, {"strategy.order_flow": True}).status_code == 422
-    for k in ("amt", "zone_atr", "auction"):  # Order Flow options count as Order Flow ON
-        assert _put(authed, {"strategy.order_flow": True, f"strategy.order_flow_cfg.{k}.enabled": True}).status_code == 422
     assert _put(authed, {**{k: False for k in MAIN}, "strategy.order_flow": True}).status_code == 200
     assert _put(authed, {"strategy.noise": True}).status_code == 422  # main cannot join plain Order Flow
     assert _put(authed, {"strategy.candace_ict": True}).status_code == 422
@@ -76,19 +74,17 @@ def test_old_d160_save_main_plus_order_flow_plus_sbs_is_the_combined_choice(auth
     assert _on_now(authed) == [COMBINED_CHOICE]
 
 
-def test_iceberg_proxy_cannot_be_turned_on_and_old_saves_load_off(authed):
+def test_removed_order_flow_options_in_old_saves_are_ignored(authed):
+    """D247: a stored AMT+ / ATR-zone / auction switch from before the removal loads cleanly and does nothing."""
     from tests.integration.test_strategy_exclusive import _legacy_row
 
-    z = "strategy.order_flow_cfg.zone_atr.enabled"
-    r = _put(authed, {z: True})
-    assert r.status_code == 422 and "Iceberg" in str(r.json())
-    _legacy_row(authed, 97, {"strategy.order_flow": True, z: True}, active=True)
+    old = {f"strategy.order_flow_cfg.{k}.enabled": True for k in ("amt", "zone_atr", "auction")}
+    _legacy_row(authed, 97, {"strategy.order_flow": True, **old}, active=True)
     with authed.app.state.sessionmaker() as s:
         authed.app.state.rules.refresh(s)
-    st = authed.app.state.rules.rules.strategy
-    assert st.order_flow_cfg.zone_atr.enabled is False
-    card = next(x for x in authed.get("/api/strategies").json()["strategies"] if x["key"] == "order_flow_zone")
-    assert card["enabled"] is False and card["disabled"] is True and card["off_for_now"] == "OFF for now"
+    assert authed.app.state.rules.rules.strategy.order_flow is True
+    keys = {x["key"] for x in authed.get("/api/strategies").json()["strategies"]}
+    assert not keys & {"order_flow_amt", "order_flow_zone", "order_flow_auction"}
 
 
 def test_size_card_fast_pass_rows_come_from_the_plan_yamls(authed):

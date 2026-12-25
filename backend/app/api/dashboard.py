@@ -783,57 +783,6 @@ def candace_rules(r: Any) -> list[dict[str, object]]:
     ]
 
 
-def auction_rules(r: Any) -> list[dict[str, object]]:
-    """ORDER FLOW · AUCTION (IMRE) card (docs/IMRE_AMT_RULES.md; * = not from the video)."""
-    c = r.strategy.order_flow_cfg.auction
-    return [
-        {
-            "key": "REGIME",
-            "on": True,
-            "rule": "daily one-time-framing (strict HH + HL + HC up, LH + LL + LC down) = "
-            "IMBALANCE, else BALANCE (A2/A3); weekly shown as context",
-        },
-        {
-            "key": "VALUE",
-            "on": True,
-            "rule": f"prior cash-session profile: POC, {c.value_area_pct * 100:.0f}% value "
-            "area, low-volume nodes (B1/B5); where today opened vs that value (B7)",
-        },
-        {
-            "key": "DELTA",
-            "on": True,
-            "rule": f"ESTIMATED from 1-minute bars (no footprint delta stored); big bubble = "
-            f"|delta| ≥ {c.bubble_mult}* × the {c.bubble_bars}*-bar average (C5). DOM / heatmap NOT available (C4)",
-        },
-        {
-            "key": "FAILED AUCTION",
-            "on": True,
-            "rule": "BALANCE only: V-shape reclaim of VAL / VAH + big bubble, or "
-            "the slower micro-range flavour plan A / B (D1–D8); target POC, then the opposite value extreme",
-        },
-        {
-            "key": "BREAKOUT",
-            "on": True,
-            "rule": f"IMBALANCE only, with the trend: never the first break; micro range "
-            f"({c.micro_bars}* bars ≤ {c.micro_max_pts}* pt) beyond value, plan A reclaim / plan B break of its VAH "
-            f"(E1–E5), risk split {c.risk_share_a}/{1 - c.risk_share_a}, target {c.breakout_target_r}R*",
-        },
-        {
-            "key": "STOP / TARGET",
-            "on": True,
-            "rule": f"{c.stop_buffer_ticks}* ticks beyond the absorbing side; ≥ 1:"
-            f"{c.min_rr}* to the first target; 2+ micros: about half off there and the stop to entry (F1)",
-        },
-        {
-            "key": "WINDOW",
-            "on": True,
-            "rule": f"{c.window}* ET, never before 09:30 (F4); max {c.max_trades_per_day}* "
-            "trades a day; news = the Lucid blackout (F5)",
-        },
-        {"key": "SIZE", "on": True, "rule": fit_size_row(r, c, c.max_trades_per_day, ("8", "16"))},
-    ]
-
-
 def mgc_nc_rules(r: Any) -> list[dict[str, object]]:
     """D165 NOISE + CANDACE · MGC card: the same engines as the MNQ cards on MGC, with the 30-day picks."""
     m = r.strategy.mgc_noise_candace_cfg
@@ -885,7 +834,6 @@ def mgc_nc_rules(r: Any) -> list[dict[str, object]]:
 
 RULE_CARDS: dict[str, Any] = {
     "mgc_noise_candace": mgc_nc_rules,
-    "order_flow_auction": auction_rules,
     "candace_ict": candace_rules,
     "bruni_structure": bruni_rules,
     "conti_orb": conti_orb_rules,
@@ -896,9 +844,9 @@ RULE_CARDS: dict[str, Any] = {
 
 def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
     """D96: the Order Flow card lists the markets it trades (plan file strategy.order_flow_cfg.instruments)."""
-    if c["key"] not in ("order_flow", "order_flow_amt", "order_flow_zone"):
+    if c["key"] != "order_flow":
         return {}
-    from app.api.orderflow import amt_rules, ar_rules, zone_rules
+    from app.api.orderflow import ar_rules
 
     cfg = r.strategy.order_flow_cfg
     return {
@@ -906,8 +854,6 @@ def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
         "paper_only": cfg.paper_only,
         "flat_at": cfg.flat_at,
         "ar_layers": ar_rules(r)["layers"],  # D101: ENVIRONMENT → LOCATION → PATH → CONFIRMATION
-        "amt_layers": amt_rules(r.strategy.order_flow_cfg.amt),  # D110: AMT+ context / location / target
-        "zone_layers": zone_rules(r.strategy.order_flow_cfg.zone_atr),  # D111: ATR-zone type
     }
 
 
@@ -1021,8 +967,6 @@ def strategies(request: Request, _: Principal = Depends(current_user), db: Sessi
         "ai_bias": r.strategy.ai_bias,
         "ai_duo": r.strategy.ai_duo,
         "order_flow": r.strategy.order_flow,
-        "order_flow_amt": r.strategy.order_flow and r.strategy.order_flow_cfg.amt.enabled,  # D110
-        "order_flow_zone": r.strategy.order_flow and r.strategy.order_flow_cfg.zone_atr.enabled,  # D111
         "pm_fade": r.strategy.noise and r.strategy.pm_fade,  # D58 MAIN card = NOISE + fade both on
         "jj_fpt": r.strategy.jj_fpt,
         "gala_pa": r.strategy.gala_pa,
@@ -1032,7 +976,6 @@ def strategies(request: Request, _: Principal = Depends(current_user), db: Sessi
         "bruni_structure": r.strategy.bruni_structure,
         "candace_ict": r.strategy.candace_ict,
         "mgc_noise_candace": r.strategy.mgc_noise_candace,  # D165
-        "order_flow_auction": r.strategy.order_flow and r.strategy.order_flow_cfg.auction.enabled,  # D150
     }
     nc = r.strategy.noise_cfg
     stored = [
@@ -1051,8 +994,6 @@ def strategies(request: Request, _: Principal = Depends(current_user), db: Sessi
                 "setting": str(c.get("setting_key") or f"strategy.{c['key']}"),
                 **_order_flow_markets(c, r),
                 **({"ar_side_by_side": _ar_side_by_side(db, r, sess)} if c["key"] == "order_flow" else {}),
-                # D175: Iceberg proxy greyed out, cannot be turned on (backend refuses the save, forces OFF on load)
-                **({"disabled": True, "off_for_now": "OFF for now"} if c["key"] == "order_flow_zone" else {}),
                 **({"jj_rules": jj_rules(r)} if c["key"] == "jj_fpt" else {}),
                 **({"gala_rules": gala_rules(r)} if c["key"] == "gala_pa" else {}),
                 **({"strategy_rules": RULE_CARDS[str(c["key"])](r)} if c["key"] in RULE_CARDS else {}),
@@ -1102,7 +1043,6 @@ ADVISOR_CARDS = {
     "okala_8020": "OKALA_8020",
     "bruni_structure": "BRUNI_STRUCTURE",
     "candace_ict": "CANDACE_ICT",
-    "order_flow_auction": "ORDER_FLOW_AUCTION",
 }
 
 
@@ -1161,8 +1101,6 @@ def advisor_view(db: Session, r: Any, sess: Any) -> dict[str, Any]:
 
 
 def _advised_symbol(r: Any, key: str) -> str:
-    if key == "order_flow_auction":
-        return str(r.strategy.order_flow_cfg.auction.symbol)
     return str(getattr(r.strategy, f"{key}_cfg").symbol)
 
 

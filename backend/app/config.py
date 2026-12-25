@@ -344,7 +344,9 @@ class ArModelCfg(_M):
     fib_max: D = D("0.886")  # a close beyond 0.886 invalidates the reversal idea
     value_side: Literal["OUTSIDE_VALUE", "NOT_OPPOSITE"] = "OUTSIDE_VALUE"  # LONG below VAL / SHORT above VAH
     path_block_zone: Literal["L1", "AVR-", "AVR", "AVR+", "MAX"] = "MAX"  # at/beyond this zone WITH the move → skip
-    confirm_max_age_min: int = Field(default=3, ge=1, le=15)  # entry candle at most this many minutes after confirm
+    # D247: confirmation and pullback are 5-minute candles → the entry closes 5 (next) or 10 minutes after the confirm
+    confirm_max_age_min: int = Field(default=10, ge=1, le=15)
+    location_mode: Literal["ANY", "ALL"] = "ANY"  # D247: ANY one of fib zone / outside value / key level
     require_real_delta: bool = False  # True → delta_source "est" alerts are skipped (OF_DELTA_ESTIMATED)
     trail_candle_min: Literal[5, 15] = 5  # trail behind the last closed 5m (or 15m) candle — ratchet only
     be_after_r: D = D("1.0")  # break-even once follow-through reaches this many R
@@ -396,108 +398,6 @@ class CasperCfg(_M):
         return self
 
 
-AmtLevel = Literal["ETH_VWAP", "PRIOR_VAH", "PRIOR_VAL", "PRIOR_POC", "LVN", "DELTA_OUTLIER", "PRIOR_HIGH", "PRIOR_LOW"]
-
-
-class AmtCfg(_M):
-    """D110 (user 2026-11-11 "AMT+ Order flow button"): the prop-firm trader's top-down framing
-    (docs/results/session18/order_flow/AMT_PLUS_RULES.md) — CONTEXT → LOCATION → order flow LAST. Strategy-page button
-    `enabled` (default OFF). UNVERIFIED; the gates only remove trades (engine/order_flow.check_amt, OF_AMT_*); the
-    level target may only pick a TP inside rr_min … target_max_rr (else the normal rr)."""
-
-    enabled: bool = False
-    balance_mode: Literal["skip", "edges"] = "skip"  # BALANCE context: stand aside, or VA-edge trades only
-    level_filter: bool = True  # LOCATION: the signal must form at a key level (else OF_AMT_NO_LEVEL)
-    levels: list[AmtLevel] = ["ETH_VWAP", "PRIOR_VAH", "PRIOR_VAL", "PRIOR_POC", "LVN", "DELTA_OUTLIER",
-                              "PRIOR_HIGH", "PRIOR_LOW"]  # fmt: skip
-    target_to_level: bool = True  # TP = nearest liquidity / key level beyond entry when its R fits
-    target_max_rr: D = D("3.0")  # §7 pillar cap (TP ≤ 3R)
-
-    @model_validator(mode="after")
-    def _check(self) -> AmtCfg:
-        if not self.levels or len(set(self.levels)) != len(self.levels):
-            raise ValueError("order_flow.amt: levels needs ≥ 1 key level, no duplicates")
-        if not (D("1.5") <= self.target_max_rr <= D("3.0")):
-            raise ValueError("order_flow.amt: 1.5 ≤ target_max_rr ≤ 3.0 (TP ≤ 3R pillar)")
-        return self
-
-
-class AuctionImreCfg(_M):
-    """ORDER FLOW · AUCTION (IMRE) (D150): an Order Flow option built ONLY from docs/IMRE_AMT_RULES.md
-    (engine/auction_imre.py). Delta is ESTIMATED from 1-minute bars (no stored footprint delta); no DOM / heatmap."""
-
-    enabled: bool = False  # setting strategy.order_flow_cfg.auction.enabled (turns Order Flow on with it)
-    symbol: str = "MNQ"
-    history_sessions: int = Field(default=10, ge=2, le=40)  # A2 daily / weekly context  # not from the video
-    value_area_pct: D = D("0.7")  # B1 about 70%
-    lvn_pct: D = Field(default=D("0.3"), gt=D(0), lt=D(1))  # E7 [GAP] low-volume node  # not from the video
-    bubble_mult: D = Field(default=D("2"), gt=D(0))  # C5 [GAP]  # not from the video
-    bubble_bars: int = Field(default=20, ge=3, le=200)  # C5 [GAP]  # not from the video
-    micro_bars: int = Field(default=5, ge=2, le=60)  # D6/E2 [GAP] micro range length  # not from the video
-    micro_max_pts: D = Field(default=D("15"), gt=D(0))  # D6/E2 [GAP] micro range height  # not from the video
-    stop_buffer_ticks: int = Field(default=2, ge=0, le=20)  # F7 [GAP]  # not from the video
-    min_rr: D = Field(default=D("1.5"), ge=D(1))  # F7 [GAP] to the first target  # not from the video
-    breakout_target_r: D = Field(default=D("2"), ge=D("1.5"))  # E4 [GAP] "further expansion"  # not from the video
-    risk_share_a: D = Field(default=D("0.5"), gt=D(0), lt=D(1))  # E5 split A / B (same total budget)
-    window: str = "09:30-11:30"  # F4/F8 [GAP]  # not from the video
-    max_trades_per_day: int = Field(default=3, ge=1, le=10)  # F8 [GAP] also the sizing divisor  # not from the video
-    risk_pct_of_drawdown: D = Field(default=D("0.25"), gt=D(0), le=D("0.5"))  # Lucid fit  # not from the video
-    dll_use_pct: D = Field(default=D("0.9"), gt=D(0), le=D(1))
-    one_account_per_trade: bool = True
-    paper_only: bool = False
-
-
-class ZoneAtrCfg(_M):
-    """D111 (user 2026-11-11 "use all info in the transcript to finalize order flow trading"): the Scott / Chart
-    Fanatics ATR-zone framework (docs/results/session18/order_flow/ICEBERG_ATR_RULES.md) as a SEPARATE Order Flow type
-    (Order Flow page + Strategy page toggle, default OFF). The iceberg / stop event is an iceberg PROXY (no MBO data):
-    a footprint absorption / large-volume cluster from pine/Paytience_OrderFlow.pine (kind ZONE). UNVERIFIED.
-    POSITION: entry entry_atr_pct × ATR(5m) outside the event zone, stop back through the zone + stop_atr_pct × ATR,
-    trail ONLY to a new same-direction event (never breakeven). REVERSION: entry at 1/2/3 ATR away, target the zone,
-    stop at the next ATR line (R:R floor rr_min still applies → in practice the 2/3-ATR levels); exit on an opposing
-    event. Engine: engine/zone_atr.py (codes OF_ZONE_*)."""
-
-    enabled: bool = False
-    modes: list[Literal["POSITION", "REVERSION"]] = ["POSITION"]
-    exclusive: bool = False  # True = only ZONE alerts trade while on (AR-type alerts skip OF_ZONE_EXCLUSIVE)
-    entry_atr_pct: D = D("1.15")
-    stop_atr_pct: D = D("1.15")
-    reversion_levels: list[int] = [1, 2, 3]
-    a_plus_only: bool = False  # REVERSION A+: entry in front of a PRIOR event only
-    min_event_size: dict[Literal["MNQ", "MGC"], int] = {"MNQ": 150, "MGC": 150}  # proxy contracts
-    max_risk_ticks: int = Field(default=400, ge=8, le=1000)  # the ATR stop is wide by design; Lucid risk still sizes
-    dead_zone_filter: bool = True
-    dead_zone: tuple[str, str] = ("11:15", "13:30")  # ET (10:15–12:30 CT)
-    dead_zone_min_rvol: D = D("1.5")
-    last_minutes_filter: bool = True
-    rth_close: str = "16:00"
-    last_minutes: int = Field(default=10, ge=1, le=60)
-    price_change_confirm: bool = True  # REVERSION: 5-min range ≥ price_change_pct × ATR(5m)
-    price_change_pct: D = D("0.70")
-    tick_filter: bool = True  # program day: |TICK| ≥ tick_extreme against the fade → no reversion (off without TICK)
-    tick_extreme: int = Field(default=1000, ge=500, le=2000)
-
-    @model_validator(mode="after")
-    def _check(self) -> ZoneAtrCfg:
-        if not self.modes or len(set(self.modes)) != len(self.modes):
-            raise ValueError("order_flow.zone_atr: modes needs POSITION and/or REVERSION, no duplicates")
-        if not (D("1") <= self.entry_atr_pct <= D("2")) or not (D("1") <= self.stop_atr_pct <= D("2")):
-            raise ValueError("order_flow.zone_atr: entry/stop ATR % within 100–200%")
-        if not self.reversion_levels or any(k not in (1, 2, 3) for k in self.reversion_levels):
-            raise ValueError("order_flow.zone_atr: reversion_levels ⊆ {1, 2, 3}")
-        if any(v < 1 for v in self.min_event_size.values()):
-            raise ValueError("order_flow.zone_atr: min_event_size ≥ 1")
-        times = [*self.dead_zone, self.rth_close]
-        if (
-            not all(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in times)
-            or self.dead_zone[0] >= self.dead_zone[1]
-        ):
-            raise ValueError("order_flow.zone_atr: times are HH:MM, dead_zone start < end")
-        if not (D("1") <= self.dead_zone_min_rvol <= D("3")) or not (D("0.3") <= self.price_change_pct <= D("1.5")):
-            raise ValueError("order_flow.zone_atr: dead_zone_min_rvol 1–3, price_change_pct 0.3–1.5")
-        return self
-
-
 class OrderFlowCfg(_M):
     """D95 (user button, 2026-11-11): order-flow signals from pine/Paytience_OrderFlow.pine (ORDER_FLOW webhook
     alerts) — UNVERIFIED (no order-flow backtest: no tick data); D102: not forced paper-only (contracts stay 1).
@@ -510,8 +410,10 @@ class OrderFlowCfg(_M):
     rr: D = D("2.0")  # target = 2R
     rr_min: D = D("1.5")  # firm floor (D49): config refuses lower
     min_risk_ticks: int = Field(default=8, ge=1)
-    max_risk_ticks: int = Field(default=120, ge=1)
-    max_per_day: int = Field(default=3, ge=1, le=10)
+    max_risk_ticks: int = Field(default=240, ge=1)  # D247: ~50-60 pt MNQ stop beyond a 5m absorption
+    max_risk_ticks_mgc: int = Field(default=120, ge=1)  # D247: gold ticks are twice the dollars of MNQ
+    max_per_day: int = Field(default=4, ge=1, le=10)  # a cap, never a target
+    entry_cutoff: str = "11:00"  # D247: no new entries after this ET time ("" = no cutoff)
     # D115 (user 2026-11-11): per-plan size CAP (config/rules/*.yaml; 25K = 1 micro). Risk-based: the trade gets
     # min(contracts, floor(max_risk_usd / per-contract risk at its own ATR/absorption stop)); 0 → STOP_TOO_WIDE.
     contracts: int = Field(default=1, ge=1)
@@ -525,9 +427,6 @@ class OrderFlowCfg(_M):
     # existing bias job runs ta_advisor_lead_min before the earliest Order Flow entry window start (ET). Advisory only:
     # an opposite ORDER_FLOW signal is annotated + warned; it is skipped (OF_TA_DISAGREES) only when
     # ta_advisor_blocks is true AND the AI-accuracy ledger has proven the call (ai_gate_min_accuracy).
-    zone_atr: ZoneAtrCfg = ZoneAtrCfg()  # D111: ATR-zone type (iceberg PROXY), separate toggle
-    amt: AmtCfg = AmtCfg()  # D110: AMT+ context / location gates + level target (Strategy-page button)
-    auction: AuctionImreCfg = AuctionImreCfg()  # D150: Imre auction / order-flow option (separate toggle)
     ta_advisor: bool = False
     ta_advisor_blocks: bool = False
     ta_advisor_lead_min: int = Field(default=60, ge=15, le=240)
@@ -545,8 +444,8 @@ class OrderFlowCfg(_M):
             raise ValueError("order_flow: rr_min ≥ 1.5 and rr ≥ rr_min")
         if self.min_risk_ticks > self.max_risk_ticks:
             raise ValueError("order_flow: min_risk_ticks ≤ max_risk_ticks")
-        if self.amt.target_max_rr < self.rr_min:
-            raise ValueError("order_flow.amt: target_max_rr ≥ rr_min")
+        if self.entry_cutoff and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", self.entry_cutoff):
+            raise ValueError("order_flow: entry_cutoff is HH:MM or empty")
         return self
 
 
@@ -1281,7 +1180,6 @@ ADVISED_MODES = (
     "OKALA_8020",
     "BRUNI_STRUCTURE",
     "CANDACE_ICT",
-    "ORDER_FLOW_AUCTION",
 )
 
 
