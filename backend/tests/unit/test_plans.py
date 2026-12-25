@@ -99,10 +99,10 @@ def test_no_plan_can_aim_below_15r():
 
 @pytest.mark.parametrize("plan", [f"lucid_{p}_{k}k" for p in ("pro", "flex") for k in (25, 50, 100, 150)])
 def test_strategy_buttons_d55(plan):
-    """D55 (user 2026-11-09): NOISE (verified noise-area momentum, MNQ) on; Opening-drive is a button, off; the
+    """D55 (user 2026-11-09): NOISE (noise-area momentum, MNQ) off since D252 (Order Flow is main); Opening-drive is a button, off; the
     verified NOISE parameters ship unchanged. D105: no LunqFX key."""
     s = r(plan).strategy
-    assert s.noise and not hasattr(s, "open_drive") and not hasattr(s, "lunqfx")
+    assert s.order_flow and not s.noise and not hasattr(s, "open_drive") and not hasattr(s, "lunqfx")
     n = s.noise_cfg
     assert (n.symbol, n.lookback_days, n.check_minutes, n.first_check, n.flat_at) == ("MNQ", 14, 60, "10:00", "16:00")
     assert n.emergency_stop_pct == D("0.01") and n.emergency_stop_usd == D(250) and n.max_entries_per_day == 3

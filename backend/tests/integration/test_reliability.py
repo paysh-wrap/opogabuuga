@@ -134,7 +134,7 @@ def test_missed_check_minute_detected_once_and_cleared_by_a_late_bar(authed, clo
 
 
 def test_missed_check_alert_is_sent_once(authed, clock):
-    put(authed, **{"strategy.noise": True})
+    put(authed, **{"strategy.order_flow": False, "strategy.noise": True})
     check = datetime(2026, 11, 5, 15, 0, tzinfo=UTC)
     with authed.app.state.sessionmaker() as s:
         add_bar(s, check - timedelta(minutes=1))

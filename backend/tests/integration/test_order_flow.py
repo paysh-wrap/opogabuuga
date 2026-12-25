@@ -238,7 +238,7 @@ def test_webhook_maps_mgc1_and_plan_files(client, clock):
     for p in sorted((Path(__file__).resolve().parents[3] / "config" / "rules").glob("lucid_*.yaml")):
         lr = load_rules(p).rules
         assert lr.instruments["MGC"].enabled is False, p.name  # MGC stays off for every other strategy (D55)
-        assert lr.strategy.order_flow is False and not lr.strategy.order_flow_cfg.paper_only, p.name  # OFF; D102
+        assert lr.strategy.order_flow is True and not lr.strategy.order_flow_cfg.paper_only, p.name  # D252: main
         want = ["MNQ"] if "daily" in p.name else ["MNQ", "MGC"]
         assert lr.strategy.order_flow_cfg.instruments == want, p.name
 

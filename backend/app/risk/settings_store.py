@@ -297,10 +297,10 @@ def merged_raw(base: LoadedRules, firm: dict[str, Any], mine: dict[str, Any]) ->
         if k in REMOVED_SETTING_KEYS:
             continue  # D174: saved toggles of removed strategies are ignored, never a crash
         _set(raw, k, _denorm(v))
-    user_max = mine.get("internal.max_trades_per_day")
-    if user_max is not None:  # D252: Order Flow's own daily cap may never raise a limit the user set
+    user_max = str(mine.get("internal.max_trades_per_day", ""))
+    if user_max.isdecimal():  # D252: Order Flow's own daily cap may never raise a limit the user set (bad value: 422)
         own = _get(raw, "strategy.order_flow_cfg.max_per_day")
-        _set(raw, "strategy.order_flow_cfg.max_per_day", min(int(own if own is not None else 4), int(str(user_max))))
+        _set(raw, "strategy.order_flow_cfg.max_per_day", min(int(own if own is not None else 4), int(user_max)))
     return raw
 
 

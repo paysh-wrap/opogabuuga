@@ -283,7 +283,7 @@ def test_addon_is_not_a_strategy_choice_and_old_saves_load_as_saved(authed):
     from tests.integration.test_strategy_exclusive import _legacy_row
 
     put = lambda ch: authed.put("/api/risk/settings", json={"changes": ch, "note": "t"})  # noqa: E731
-    assert put({"strategy.noise": True, "strategy.candace_ict": True}).status_code == 200
+    assert put({"strategy.order_flow": False, "strategy.noise": True, "strategy.candace_ict": True}).status_code == 200
     assert put({"strategy.mgc_noise_candace": True}).status_code == 200  # beside MAIN, no 422
     s = authed.app.state.rules.rules.strategy
     assert s.noise and s.mgc_noise_candace and strategy_choices_on(s) == ["main_noise_candace"]

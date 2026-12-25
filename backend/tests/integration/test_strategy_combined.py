@@ -10,6 +10,7 @@ from tests.integration.trade_helpers import _setup, _sig
 
 SBS = "strategy.order_flow_cfg.ar_side_by_side"
 MAIN = {"strategy.noise": True, "strategy.candace_ict": True}
+PICK_MAIN = {**MAIN, "strategy.order_flow": False}  # D252: Order Flow is ON by default
 
 
 def _put(authed, changes):
@@ -27,7 +28,7 @@ def _on_now(authed):
 
 
 def test_plain_main_and_plain_order_flow_are_exclusive(authed):
-    assert _put(authed, MAIN).status_code == 200
+    assert _put(authed, PICK_MAIN).status_code == 200
     assert _put(authed, {"strategy.order_flow": True}).status_code == 422
     assert _put(authed, {**{k: False for k in MAIN}, "strategy.order_flow": True}).status_code == 200
     assert _put(authed, {"strategy.noise": True}).status_code == 422  # main cannot join plain Order Flow
@@ -37,14 +38,14 @@ def test_plain_main_and_plain_order_flow_are_exclusive(authed):
 
 def test_ar_toggle_alone_never_makes_plain_main_plus_order_flow_legal(authed):
     _accounts(authed, 2)
-    assert _put(authed, {**MAIN}).status_code == 200
+    assert _put(authed, PICK_MAIN).status_code == 200
     r = _put(authed, {"strategy.order_flow": True})  # no combined switch: refused
     assert (r.status_code == 422 and "combined" in str(r.json())) or "one strategy" in str(r.json())
 
 
 def test_combined_is_a_legal_third_choice_with_one_account(authed):
     _accounts(authed, 1)  # D181: one account is enough
-    assert _put(authed, MAIN).status_code == 200
+    assert _put(authed, PICK_MAIN).status_code == 200
     assert _put(authed, {"strategy.order_flow": True, SBS: True}).status_code == 200
     assert _on_now(authed) == [COMBINED_CHOICE]
     assert _put(authed, {"strategy.jj_fpt": True}).status_code == 422  # a 3rd choice is still refused
