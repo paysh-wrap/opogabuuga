@@ -28,7 +28,6 @@ from app.clock import ET, Clock, session_date
 from app.config import ADVISED_MODES, CandaceIctCfg, NoiseCfg, RulesConfig
 from app.early_close import table as early_table
 from app.engine import ai_duo as DU
-from app.engine import auction_imre as AU
 from app.engine import bruni_structure as BR
 from app.engine import candace_ict as CI
 from app.engine import conti_orb as CO
@@ -42,7 +41,6 @@ from app.engine import order_flow as OF
 from app.engine import pm_fade as PF
 from app.engine import structure_filter as SF
 from app.engine import ta_mgc as TM
-from app.engine import zone_atr as ZA
 from app.engine.filters import in_windows, news_block
 from app.engine.trade_plan import Direction
 from app.indicators.bars import Bar as IBar
@@ -95,6 +93,10 @@ def load_days(s: Session, symbol: str, until: datetime) -> list[DayBars]:
 def _today_signals(s: Session, symbol: str, tag: str, day: str) -> list[Signal]:
     prefix = f"{symbol}-{tag}-{day}"
     return list(s.execute(select(Signal).where(Signal.model_key.like(f"{prefix}%")).order_by(Signal.id)).scalars())
+
+
+def _of_today(s: Session, day: str) -> list[Signal]:
+    return [x for sym in ("MNQ", "MGC") for x in _today_signals(s, sym, "OF", day)]
 
 
 def _gate(
@@ -436,6 +438,7 @@ def run_order_flow(
         path_side=of.path_side,
         delta_source=of.delta_source,
         confirm_time_ms=of.confirm_time,
+        key_level=of.key_level_type,
     )
     a = cfg.ar
     absorption = (
@@ -443,77 +446,9 @@ def run_order_flow(
         if of.absorption_low is not None and of.absorption_high is not None
         else None
     )
-    am = cfg.amt  # D110 AMT+ (button): CONTEXT → LOCATION before any order-flow layer ("order flow LAST")
-    amt_f = OF.AmtFields(context=of.context, key_level_type=of.key_level_type, target_level=of.target_level)
-    res: OF.OrderFlowPlan | OF.OrderFlowSkip | None = (
-        OF.check_amt(
-            direction,
-            amt_f,
-            OF.AmtRules(
-                balance_mode=am.balance_mode,
-                level_filter=am.level_filter,
-                levels=frozenset(am.levels),
-                target_to_level=am.target_to_level,
-                target_max_rr=am.target_max_rr,
-            ),
-        )
-        if am.enabled
-        else None
-    )
-    z = cfg.zone_atr  # D111 ATR-zone type (iceberg PROXY): a ZONE alert never runs the AR / Casper layers
-    is_zone = of.kind == "ZONE" or of.zone_signal is not None
-    if is_zone and not z.enabled:
-        return out  # the type is off: zone alerts are ignored
-    zf = ZA.ZoneFields(
-        signal=of.zone_signal,
-        zone_hi=of.event_zone_hi,
-        zone_lo=of.event_zone_lo,
-        event_size=of.event_size,
-        atr5=of.atr5,
-        rev_level=of.rev_level,
-        prior_hi=of.prior_event_hi,
-        prior_lo=of.prior_event_lo,
-        rvol=of.rvol,
-        range5_atr=of.range5_atr,
-        tick=of.tick,
-    )
-    if is_zone and of.zone_signal == "EVENT":
-        out.exits += _zone_event(s, clock, symbol, day, direction, zf, z.stop_atr_pct, inst.tick, at)
-        s.commit()
-        return out
-    if is_zone:
-        zr = ZA.ZoneRules(
-            modes=frozenset(z.modes),
-            entry_atr_pct=z.entry_atr_pct,
-            stop_atr_pct=z.stop_atr_pct,
-            reversion_levels=frozenset(z.reversion_levels),
-            a_plus_only=z.a_plus_only,
-            min_event_size=z.min_event_size.get(symbol, 150),
-            dead_zone_filter=z.dead_zone_filter,
-            dead_zone=(_mod(z.dead_zone[0]), _mod(z.dead_zone[1])),
-            dead_zone_min_rvol=z.dead_zone_min_rvol,
-            last_minutes_filter=z.last_minutes_filter,
-            rth_close=_mod(z.rth_close),
-            last_minutes=z.last_minutes,
-            price_change_confirm=z.price_change_confirm,
-            price_change_pct=z.price_change_pct,
-            tick_filter=z.tick_filter,
-            tick_extreme=z.tick_extreme,
-        )
-        res = res or ZA.check_zone(direction, of.entry, at.hour * 60 + at.minute, zf, zr)
-        res = res or ZA.plan_zone(
-            direction,
-            of.entry,
-            zf,
-            zr,
-            tick=inst.tick,
-            rr=cfg.rr,
-            rr_min=cfg.rr_min,
-            min_risk_ticks=max(cfg.min_risk_ticks, inst.min_stop_ticks or 0),
-            max_risk_ticks=z.max_risk_ticks,
-        )
-    elif z.enabled and z.exclusive:
-        res = res or OF.OrderFlowSkip("OF_ZONE_EXCLUSIVE", "ATR-zone type is exclusive: AR alerts do not trade", "ZONE")
+    res: OF.OrderFlowPlan | OF.OrderFlowSkip | None = None
+    if payload.tf != "5":  # D247: the confirmation is a 5-minute candle; the old 1-minute indicator never trades
+        res = OF.OrderFlowSkip("OF_OLD_INDICATOR", f"alert from a {payload.tf}m chart; use the 5m indicator", "CONFIRMATION")
     # D101 AR Model: ENVIRONMENT → LOCATION → PATH → CONFIRMATION first ("the signal comes last"), then the plan
     res = res or OF.check_ar(
         direction,
@@ -530,6 +465,7 @@ def run_order_flow(
             path_block_zone=a.path_block_zone,
             confirm_max_age_min=a.confirm_max_age_min,
             require_real_delta=a.require_real_delta,
+            location_any=a.location_mode == "ANY",
         ),
     )
     c = cfg.casper  # D108 Casper refinements after the AR layers (each a switch)
@@ -565,11 +501,11 @@ def run_order_flow(
         rr=cfg.rr,
         rr_min=cfg.rr_min,
         min_risk_ticks=max(cfg.min_risk_ticks, inst.min_stop_ticks or 0),  # D96: the market's own floor (MGC 16)
-        max_risk_ticks=cfg.max_risk_ticks,
+        max_risk_ticks=(cfg.max_risk_ticks_mgc if symbol == "MGC" else cfg.max_risk_ticks),
         alert_stop=of.stop,
         absorption=absorption,
     )
-    if c.round_stop and not is_zone and isinstance(res, OF.OrderFlowPlan) and symbol in c.round_step:
+    if c.round_stop and isinstance(res, OF.OrderFlowPlan) and symbol in c.round_step:
         res = OF.casper_round_stop(
             res,
             tick=inst.tick,
@@ -577,16 +513,10 @@ def run_order_flow(
             buffer_ticks=c.round_buffer_ticks,
             rr=cfg.rr,
             rr_min=cfg.rr_min,
-            max_risk_ticks=cfg.max_risk_ticks,
+            max_risk_ticks=(cfg.max_risk_ticks_mgc if symbol == "MGC" else cfg.max_risk_ticks),
         )
-    pos_ok = not is_zone or of.zone_signal == "POSITION"  # a reversion targets its own zone
-    if am.enabled and am.target_to_level and pos_ok and isinstance(res, OF.OrderFlowPlan):  # D110: next level
-        res = OF.amt_target(res, of.target_level, tick=inst.tick, rr_min=cfg.rr_min, max_rr=am.target_max_rr)
     layers = {
-        "context": of.context,
-        "ctx_session": of.ctx_session,
         "key_level_type": of.key_level_type,
-        "target_level": None if of.target_level is None else str(of.target_level),
         "eth_vwap": None if of.eth_vwap is None else str(of.eth_vwap),
         "prev_rth_vah": None if of.prev_rth_vah is None else str(of.prev_rth_vah),
         "prev_rth_val": None if of.prev_rth_val is None else str(of.prev_rth_val),
@@ -625,10 +555,12 @@ def run_order_flow(
     today = _today_signals(s, symbol, "OF", day)
     # D96: the per-strategy instrument list decides (MGC may be on for Order Flow only; the global switch stays off)
     gate = _gate(rules, symbol, at, calendar, enabled=symbol in cfg.instruments)
+    if gate[0] and cfg.entry_cutoff and at.hour * 60 + at.minute >= _mod(cfg.entry_cutoff):
+        gate = (False, "OF_AFTER_CUTOFF", f"no new order-flow entries after {cfg.entry_cutoff} ET")
     if gate[0] and any(_holds_position(s, x) for x in today):
         gate = (False, "OF_POSITION_OPEN", "one order-flow position at a time")
-    if gate[0] and sum(1 for x in today if x.status == "PASS") >= cfg.max_per_day:
-        gate = (False, "OF_DAILY_CAP", f"max {cfg.max_per_day} per day")
+    if gate[0] and sum(1 for x in _of_today(s, day) if x.status == "PASS") >= cfg.max_per_day:
+        gate = (False, "OF_DAILY_CAP", f"max {cfg.max_per_day} per day (MNQ + MGC together)")
     if gate[0]:
         for tag in ("NOISE", "DUO", "OD", "FADE", "AI"):  # "OD": legacy Opening-drive positions still lock (D107)
             lock = hedge_lock_vs(s, symbol, tag, day, direction)
@@ -665,19 +597,6 @@ def run_order_flow(
             "paper_only": cfg.paper_only,
             "unverified": True,
             "ar": layers,  # D101: the four AR-Model layers this signal passed
-            **(
-                {
-                    "zone": {
-                        "signal": of.zone_signal,
-                        "hi": str(of.event_zone_hi),
-                        "lo": str(of.event_zone_lo),
-                        "atr5": str(of.atr5),
-                        "proxy": "iceberg PROXY (no MBO data)",
-                    }
-                }
-                if is_zone
-                else {}
-            ),
             **({"ta_advice": ta_note} if ta_note is not None else {}),  # D109 advisory annotation
         },
         plan=("ORDER_FLOW", res.entry, res.stop, res.take_profit, res.risk_pts, res.rr),
@@ -685,40 +604,6 @@ def run_order_flow(
     s.commit()
     out.updates.append(SignalUpdate(new.id, new.model_key, new.status, new.skip_reason, None))
     return out
-
-
-def _zone_event(
-    s: Session,
-    clock: Clock,
-    symbol: str,
-    day: str,
-    direction: Direction,
-    zf: ZA.ZoneFields,
-    pct: Decimal,
-    tick: Decimal,
-    at: datetime,
-) -> list[tuple[int, str]]:
-    """D111: a new event (iceberg PROXY) for open ZONE positions — same direction: trail to its 115%-ATR line (ratchet,
-    never breakeven; enforced at bar close by order_flow_exits); opposite direction: exit (OF_ZONE_OPPOSING_EVENT)."""
-    exits: list[tuple[int, str]] = []
-    if zf.zone_hi is None or zf.zone_lo is None or zf.atr5 is None:
-        return exits
-    for x in _today_signals(s, symbol, "OF", day):
-        zone = x.features.get("zone")
-        if not zone or not _holds_position(s, x):
-            continue
-        d = Direction(x.direction)
-        if d is not direction:
-            _close(s, x, "OF_ZONE_OPPOSING_EVENT", at, clock)
-            exits.append((x.id, "OF_ZONE_OPPOSING_EVENT"))
-            continue
-        plan = s.execute(select(TradePlanRow).where(TradePlanRow.signal_id == x.id)).scalar_one_or_none()
-        cur = Decimal(str(x.features.get("zone_trail_stop") or (plan.stop if plan is not None else 0)))
-        new = ZA.zone_trail(d, cur, zf.zone_hi, zf.zone_lo, zf.atr5, pct, tick) if cur > 0 else None
-        if new is not None:
-            x.features = {**x.features, "zone_trail_stop": str(new)}
-            audit.record(s, clock, "engine", "order_flow.zone_trail", x.model_key, {"from": str(cur), "to": str(new)})
-    return exits
 
 
 def order_flow_exits(s: Session, rules: RulesConfig, clock: Clock, symbol: str, at: datetime) -> StrategyOutput:
@@ -733,18 +618,6 @@ def order_flow_exits(s: Session, rules: RulesConfig, clock: Clock, symbol: str, 
         if x.features.get("state") == "OPEN" and "exit_requested" not in x.features:
             _close(s, x, "OF_FLAT_1600", at, clock)
             out.exits.append((x.id, "OF_FLAT_1600"))
-    return out
-
-
-def zone_trail_exits(s: Session, symbol: str, close: Decimal, at: datetime, clock: Clock) -> StrategyOutput:
-    """D111: a closed bar beyond a ZONE position's trail line (set only by a new same-direction event) exits it."""
-    out = StrategyOutput()
-    for x in _today_signals(s, symbol, "OF", at.astimezone(ET).date().isoformat()):
-        t = x.features.get("zone_trail_stop")
-        live = t and x.features.get("state") == "OPEN" and "exit_requested" not in x.features
-        if live and ZA.trail_hit(Direction(x.direction), Decimal(str(t)), close):
-            _close(s, x, "OF_ZONE_TRAIL", at, clock)
-            out.exits.append((x.id, "OF_ZONE_TRAIL"))
     return out
 
 
@@ -1659,48 +1532,6 @@ def run_late_day(
     return out
 
 
-def run_order_flow_auction(
-    s: Session, rules: RulesConfig, clock: Clock, calendar: CalendarProvider, at: datetime, exits_only: bool = False
-) -> StrategyOutput:
-    """D150 ORDER FLOW · AUCTION (IMRE): replay the cash session from stored 1-minute bars (estimated delta); a
-    signal on THIS bar. Exits are the broker legs (first target + stop to entry, then the second target)."""
-    cfg = rules.strategy.order_flow_cfg.auction
-    out = StrategyOutput()
-    if exits_only:
-        return out
-    today = session_mbars(s, cfg.symbol, at)
-    if not today or today[-1].close_time != at:
-        return out
-    day0 = _et_at(at.astimezone(ET).date(), "00:00")
-    rows = s.execute(
-        select(Bar)
-        .where(Bar.symbol == cfg.symbol, Bar.tf == "1")
-        .where(Bar.close_time > day0 - timedelta(days=cfg.history_sessions * 2 + 7), Bar.close_time <= day0)
-        .order_by(Bar.close_time)
-    ).scalars()
-    hist = [CO.MBar(b.close_time, b.o, b.h, b.l, b.c, b.v or Decimal(0)) for b in rows]
-    rep = AU.replay_day(hist, today, cfg, rules.instrument(cfg.symbol).tick)
-    day = at.astimezone(ET).date().isoformat()
-    for x in rep.signals:
-        if x.time != at:
-            continue
-        key = f"{cfg.symbol}-OFA-{day}-{x.time.astimezone(ET).strftime('%H%M')}"
-        if _key_id(s, key) is not None:
-            continue
-        risk = (x.entry - x.stop) * x.direction.sign
-        rr = (x.tp2 - x.entry) * x.direction.sign / risk
-        new = _new_signal(
-            s, clock, symbol=cfg.symbol, key=key, direction=x.direction, at=at,
-            gate=_gate(rules, cfg.symbol, at, calendar),
-            features={"setup": x.setup, "regime": rep.regime, "weekly": rep.weekly, "open_vs_value": rep.open_vs_value,
-                      "tp1": str(x.tp1), "be_cover_pts": "0", "risk_share": str(x.risk_share),
-                      "delta": "ESTIMATED", "paper_only": cfg.paper_only},
-            plan=("ORDER_FLOW_AUCTION", x.entry, x.stop, x.tp2, risk, rr), rules=rules,
-        )  # fmt: skip
-        out.updates.append(SignalUpdate(new.id, new.model_key, new.status, new.skip_reason, None))
-    return out
-
-
 def _iso(out: StrategyOutput, name: str, fn: Any, s: Session, *args: Any) -> StrategyOutput:
     """Run ONE strategy runner inside its own savepoint. An exception rolls back only that runner's writes, is
     recorded in `out.errors` (the webhook raises the banner + notification: no silent failure) and logged; the other
@@ -1747,9 +1578,6 @@ def run(
         r = _iso(out, "run_jj_fpt", run_jj_fpt, s, rules, clock, calendar, at, exits_only)
         out.updates += r.updates
         out.exits += r.exits
-    if st.order_flow and st.order_flow_cfg.auction.enabled and symbol == st.order_flow_cfg.auction.symbol:
-        r = _iso(out, "run_order_flow_auction", run_order_flow_auction, s, rules, clock, calendar, at, exits_only)
-        out.updates += r.updates
     if st.candace_ict and symbol == st.candace_ict_cfg.symbol:
         r = _iso(out, "run_candace_ict", run_candace_ict, s, rules, clock, calendar, at, exits_only)
         out.updates += r.updates
@@ -1810,10 +1638,5 @@ def run(
         out.updates += r.updates
         out.exits += r.exits
     out.exits += _iso(out, "order_flow_exits", order_flow_exits, s, rules, clock, symbol, at).exits
-    bar = s.execute(
-        select(Bar).where(Bar.symbol == symbol, Bar.tf == "1", Bar.close_time <= at).order_by(Bar.close_time.desc())
-    ).first()
-    if bar is not None:  # D111: ZONE trail line (new same-direction event), checked on the closed bar
-        out.exits += _iso(out, "zone_trail_exits", zone_trail_exits, s, symbol, bar[0].c, at, clock).exits
     s.commit()
     return out

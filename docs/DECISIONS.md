@@ -1587,6 +1587,7 @@ uses the first with a price; `LastPrice` subscribes to market data (AddOn `new M
 NinjaTrader itself when it is closed (it never closes an open NinjaTrader: it may hold a live connection, and only a start or F5 compiles).
 The app's button text says to close NinjaTrader first and connect Simulated Data Feed. VERIFY on PC.
 
+
 ## D247 (app update blocked by NinjaTrader, 2026-12-15)
 - Cause: the AnkhReflect setup ran PowerShell with the app's cwd (inside `_internal`), and NinjaTrader started by it inherited that folder, so the update .bat could not move `_internal` and rolled back with no reason shown.
 - Fix: setup runs with cwd = the temp folder; the script starts NinjaTrader with its own bin folder as working directory.
@@ -1599,3 +1600,14 @@ The app's button text says to close NinjaTrader first and connect Simulated Data
 ## D249 (connections badge + webhook timing, 2026-12-15)
 - Header "Connections x/y" counts required cards plus optional cards that were set up; an optional card never set up is not "missing", and the alternatives of a working route (AnkhReflect vs CrossTrade/Tradovate, ngrok vs own tunnel) are not counted. The badge links to Connections and names what is not connected.
 - Webhook processing is now split on the Connection speed card: waiting for the same chart (lock), strategy check, and exits/stops/feed check. Order sending stays on its own row. Speed-up waits for these real numbers from his PC.
+
+## D250 (user 2026-12-25; code comments say D247): Order Flow = 5-minute AR Model v2 (UNVERIFIED)
+Refined from the teacher's 5 videos; details and size table in docs/results/ar_model_v2/REFINEMENTS.md. Supersedes the D101
+1-minute confirmation and removes D110 (AMT+), D111 (ATR zones) and D150 (IMRE auction); old saved keys are ignored.
+Location = any one of fib 0.705-0.886 / outside value / key level. No entries after 11:00 ET; max 4 a day (MNQ + MGC),
+which raises the account day limit from 3 for ORDER_FLOW only; 2 losses in a row still stop. max stop 240 ticks MNQ, 120 MGC. Micros
+25K/50K/100K/150K = 1/2/3/4; 25K gets a new $250 per-trade cap, other caps unchanged. Pro plans turn the Order Flow trail ON
+(break-even at +0.5R). No backtest; no claim of an edge.
+
+## D251 (user 2026-12-25; code comments say D248): Order Flow per-trade loss caps 150/250/375/500 (25K-150K); Pine option to time the entry on 1-minute candles (off, UNVERIFIED).
+

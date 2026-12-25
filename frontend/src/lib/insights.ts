@@ -103,6 +103,8 @@ const SKIP_LABELS: Record<string, string> = {
   SETUP_MALFORMED: "Research setup unreadable",
   SETUP_ZONE_INVALID: "Research setup zone invalid",
   // order flow
+  OF_OLD_INDICATOR: "Order Flow: old 1-minute indicator",
+  OF_AFTER_CUTOFF: "Order Flow: after the daily cutoff",
   OF_BAD_PRICE: "Order Flow: bad price",
   OF_COMPRESSION: "Order Flow: compression (no movement)",
   OF_DAILY_CAP: "Order Flow: daily trade cap reached",
@@ -117,14 +119,11 @@ const SKIP_LABELS: Record<string, string> = {
   OF_TA_ADVICE: "Order Flow: AI advice against",
   OF_TA_DISAGREES: "Order Flow: AI call disagrees",
   OF_UNKNOWN_SIGNAL: "Order Flow: unknown signal",
-  OF_ZONE_EXCLUSIVE: "Order Flow zones: another zone strategy is active",
 };
 
 /** Prefix rules for families of codes (checked after the exact list). */
 const SKIP_PREFIX_LABELS: [string, string][] = [
   ["NEWS", "News blackout"],
-  ["OF_AMT_", "AMT+ Order Flow filter"],
-  ["OF_ZONE_", "Order Flow zone filter"],
   ["OF_CASPER_", "Order Flow Casper filter"],
   ["OF_", "Order Flow filter"],
 ];

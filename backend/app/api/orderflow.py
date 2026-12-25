@@ -66,12 +66,12 @@ def _profile(p: FP.Profile) -> dict[str, Any]:
 AR_KEYS = (
     "env", "location_zone", "fib", "value_side", "path_zone", "path_side", "delta_source", "confirm_time",
     "close_pos", "cvd_slope", "open_vs_value", "prior_va_width_atr",  # D108 Casper fields
-    "context", "ctx_session", "key_level_type", "target_level",  # D110 AMT+ fields
+    "key_level_type",  # D247
 )  # fmt: skip
 SKIP_LABELS = {  # D101 skip reason codes of the Order Flow strategy (engine/order_flow.py), by AR layer
     "OF_COMPRESSION": "Environment: compression / low participation — no trade",
     "OF_ENVIRONMENT": "Environment not allowed by the plan",
-    "OF_LOCATION": "Location: not in the 0.705–0.886 zone / wrong value-area side",
+    "OF_LOCATION": "Location: no fib zone / value edge / key level (or reversal invalidated)",
     "OF_PATH_UNKNOWN": "Path: Asia range zone unknown",
     "OF_PATH_EXHAUSTED": "Path: move already beyond the Asia + ATR zone limit",
     "OF_NO_CONFIRM": "Confirmation: no (recent) confirmation candle",
@@ -83,24 +83,8 @@ SKIP_LABELS = {  # D101 skip reason codes of the Order Flow strategy (engine/ord
     "OF_CASPER_CONDITION": "Casper: against the open vs prior value-area lean",
     "OF_CASPER_BUNCHED": "Casper: levels bunched (narrow prior value area) — no trade",
     "OF_CASPER_ROUND_STOP": "Casper: stop moved off the round number no longer fits risk / R:R",
-    # D110 AMT+ (CONTEXT → LOCATION before the order-flow layers)
-    "OF_AMT_NO_CONTEXT": "AMT+: context unknown (indicator sent no acceptance read)",
-    "OF_AMT_COUNTER_CONTEXT": "AMT+: against the accepted context (prior RTH value area)",
-    "OF_AMT_BALANCE": "AMT+: balance context — stand aside / VA edges only",
-    "OF_AMT_NO_LEVEL": "AMT+: not at a key level",
-    # D111 ATR-zone type (iceberg PROXY)
-    "OF_ZONE_NOT_ENTRY": "Zone: not an entry alert",
-    "OF_ZONE_MODE_OFF": "Zone: this mode (POSITION / REVERSION) is off",
-    "OF_ZONE_NO_EVENT": "Zone: event zone / ATR missing",
-    "OF_ZONE_EVENT_SMALL": "Zone: event too small (iceberg proxy)",
-    "OF_ZONE_LAST_MINUTES": "Zone: last minutes of RTH — no new trades",
-    "OF_ZONE_DEAD_ZONE": "Zone: dead zone without enough relative volume",
-    "OF_ZONE_NOT_PROVEN": "Zone: price not 115% ATR out of the zone",
-    "OF_ZONE_REV_LEVEL": "Zone: not at a 1/2/3 ATR reversion level",
-    "OF_ZONE_NO_PRICE_CHANGE": "Zone: no price-change (too far too fast) confirm",
-    "OF_ZONE_PROGRAM_DAY": "Zone: TICK program day — no fade",
-    "OF_ZONE_NOT_A_PLUS": "Zone: not in front of a prior event (A+ only)",
-    "OF_ZONE_EXCLUSIVE": "Zone type exclusive: AR alert not traded",
+    "OF_OLD_INDICATOR": "Old 1-minute indicator: add the 5-minute 'Paytience Order Flow' script",
+    "OF_AFTER_CUTOFF": "After the daily entry cutoff",
 }
 
 
@@ -123,43 +107,6 @@ def casper_rules(c: Any) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def amt_rules(m: Any) -> list[dict[str, Any]]:
-    """D110: the AMT+ layers as configured (strategy.order_flow_cfg.amt); all OFF while the button is off."""
-    return [
-        {"key": "CONTEXT", "on": m.enabled,
-         "rule": "acceptance vs the prior RTH value area at the session open: above = longs only, below = shorts "
-         f"only; balance = {'VA-edge trades only' if m.balance_mode == 'edges' else 'no trade'}"},
-        {"key": "LOCATION", "on": m.enabled and m.level_filter,
-         "rule": f"signal at a key level ({', '.join(m.levels)})"},
-        {"key": "TARGET", "on": m.enabled and m.target_to_level,
-         "rule": f"TP = next key level beyond entry when it gives rr_min–{m.target_max_rr}R, else the normal target"},
-    ]  # fmt: skip
-
-
-def zone_rules(z: Any) -> list[dict[str, Any]]:
-    """D111: the ATR-zone Order Flow type (iceberg PROXY, no MBO data), strategy.order_flow_cfg.zone_atr."""
-    on = z.enabled
-    return [
-        {"key": "EVENT", "on": on,
-         "rule": "iceberg PROXY (no MBO data): footprint absorption / large-volume zone, size ≥ "
-         + ", ".join(f"{k} {v}" for k, v in z.min_event_size.items())},
-        {"key": "POSITION", "on": on and "POSITION" in z.modes,
-         "rule": f"entry {z.entry_atr_pct}×ATR(5m) outside the zone; stop back through it + {z.stop_atr_pct}×ATR; "
-         "trail only to a new same-direction event, never breakeven"},
-        {"key": "REVERSION", "on": on and "REVERSION" in z.modes,
-         "rule": f"entry {'/'.join(map(str, z.reversion_levels))} ATR away, target the zone, stop at the next ATR"
-         f"{'; A+ only (in front of a prior event)' if z.a_plus_only else ''}; exit on an opposing event"},
-        {"key": "DEAD_ZONE", "on": on and z.dead_zone_filter,
-         "rule": f"{z.dead_zone[0]}–{z.dead_zone[1]} ET only with relative volume ≥ {z.dead_zone_min_rvol}×"},
-        {"key": "LAST_MINUTES", "on": on and z.last_minutes_filter,
-         "rule": f"no new trades in the last {z.last_minutes} min before {z.rth_close} ET"},
-        {"key": "PRICE_CHANGE", "on": on and z.price_change_confirm,
-         "rule": f"reversion needs a 5-min range ≥ {z.price_change_pct}×ATR"},
-        {"key": "PROGRAM_DAY", "on": on and z.tick_filter,
-         "rule": f"no fade with |TICK| ≥ {z.tick_extreme} against it (off when the alert has no TICK)"},
-    ]  # fmt: skip
-
-
 def ar_rules(rules: Any) -> dict[str, Any]:
     """D101: the AR-Model layer rules as configured in the plan file (strategy.order_flow_cfg.ar)."""
     r = rules.strategy
@@ -177,7 +124,9 @@ def ar_rules(rules: Any) -> dict[str, Any]:
             {
                 "key": "LOCATION",
                 "on": a.location_filter,
-                "rule": f"fib {a.fib_min}–{a.fib_max} of the swing range, {a.value_side.replace('_', ' ').lower()}; "
+                "rule": f"{'ANY ONE of' if a.location_mode == 'ANY' else 'ALL of'}: fib {a.fib_min}–{a.fib_max}, "
+                f"{a.value_side.replace('_', ' ').lower()}"
+                f"{', key level (prior / overnight / weekly / VWAP)' if a.location_mode == 'ANY' else ''}; "
                 "a close beyond 0.886 invalidates",
             },
             {
@@ -188,18 +137,12 @@ def ar_rules(rules: Any) -> dict[str, Any]:
             {
                 "key": "CONFIRMATION",
                 "on": True,
-                "rule": "absorption / delta flip / stacked imbalance candle, "
+                "rule": "5-minute absorption / delta flip / stacked imbalance candle, "
                 f"entry pullback ≤ {a.confirm_max_age_min} min"
                 f"{' (real delta only)' if a.require_real_delta else ''}; stop beyond the absorption zone",
             },
         ],
         "casper": casper_rules(r.order_flow_cfg.casper),  # D108: refinement layer list (each a switch)
-        "amt": amt_rules(r.order_flow_cfg.amt),  # D110: AMT+ layers (button)
-        "amt_enabled": r.order_flow_cfg.amt.enabled,
-        "zone": zone_rules(r.order_flow_cfg.zone_atr),  # D111: ATR-zone type
-        "zone_enabled": r.order_flow_cfg.zone_atr.enabled,
-        "zone_setting": "strategy.order_flow_cfg.zone_atr.enabled",
-        "zone_modes": list(r.order_flow_cfg.zone_atr.modes),
     }
 
 

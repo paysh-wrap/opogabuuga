@@ -110,7 +110,6 @@ STRATEGY_MODES = (
     "OKALA_8020",
     "BRUNI_STRUCTURE",
     "CANDACE_ICT",
-    "ORDER_FLOW_AUCTION",
     "MGC_NOISE",  # D165: NOISE / CANDACE on MGC, fixed 1 micro; every pre-trade check only shrinks / skips
     "MGC_CANDACE",
     "MGC_LATE_DAY",  # D184: late-day momentum on the MGC add-on, fixed 1 micro, EVAL only like the MNQ one
@@ -124,7 +123,6 @@ FIT_TAGS = {
     "OKALA_8020": "OKALA",
     "BRUNI_STRUCTURE": "BRUNI",
     "CANDACE_ICT": "CAND",
-    "ORDER_FLOW_AUCTION": "OFA",
 }
 
 
@@ -132,9 +130,6 @@ def fit_cfg(st: Any, mode: str) -> tuple[str, Any, int] | None:
     """The Lucid-fit settings of a fit-sized strategy mode (None for every other mode)."""
     if mode == "GALA_PA":
         return FIT_TAGS[mode], st.gala_pa_cfg, st.gala_pa_cfg.max_trades_per_day
-    if mode == "ORDER_FLOW_AUCTION":
-        c = st.order_flow_cfg.auction
-        return FIT_TAGS[mode], c, c.max_trades_per_day
     if mode == "CANDACE_ICT":
         return FIT_TAGS[mode], st.candace_ict_cfg, st.candace_ict_cfg.max_losses_per_day
     if mode == "BRUNI_STRUCTURE":
@@ -148,7 +143,14 @@ def fit_cfg(st: Any, mode: str) -> tuple[str, Any, int] | None:
     return None
 
 
-TWO_LEG_MODES = ("OKALA_8020", "ORDER_FLOW_AUCTION")  # first target leg + stop-to-entry runner (2+ micros)
+TWO_LEG_MODES = ("OKALA_8020",)
+
+
+def _strategy_day_limits(lim: Any, strategy: str | None, rules: Any) -> Any:
+    """D247: the 5-minute AR Model may take up to order_flow_cfg.max_per_day (4) entries; losses-in-a-row stop unchanged."""
+    if strategy != "ORDER_FLOW":
+        return lim
+    return replace(lim, max_trades=max(lim.max_trades, rules.strategy.order_flow_cfg.max_per_day))  # first target leg + stop-to-entry runner (2+ micros)
 RESTART_UNMANAGED = "RESTART_UNMANAGED"  # paused_reason: a restart found a position nothing manages
 NO_PNL_PAUSE_S = 60  # D232: seconds without live P&L before the account pauses (entries are blocked from the start)
 CLOSE_GRACE_S = 60  # flat at the broker but no exit fill seen this long → close with a loud "P&L unverified" alert
@@ -870,9 +872,6 @@ class Controller:
                 r.strategy.max_trade_risk_usd,
                 gcons.day_stop if gcons is not None else None,
             )
-            if strategy == "ORDER_FLOW_AUCTION":  # IMRE E5: plans A and B split the same budget (never more)
-                share = min(Decimal(str((sig.features or {}).get("risk_share", "1"))), Decimal(1))
-                risk_usd = (risk_usd * share).quantize(Decimal("0.01"), rounding="ROUND_DOWN")
             fixed = fit_contracts(risk_usd, plan.risk_pts, inst.tick, inst.tick_value, inst.fee_rt, slip)
             if add_legs is not None:  # D145: the whole position's worst case stays inside the same per-trade cap
                 okc = r.strategy.okala_8020_cfg
@@ -1098,7 +1097,8 @@ class Controller:
             shrink_fraction=r.strategy.drawdown_shrink
             if strategy in ("NOISE", "MGC_NOISE", "AI_BIAS", "AI_DUO")
             else None,
-            max_risk_usd=budget_left(risk_cap(  # D85 AI Duo $250 · D115 strategy budget · D115 plan per-trade cap
+            max_risk_usd=risk_cap(
+                budget_left(risk_cap(  # D85 AI Duo $250 · D115 strategy budget · D115 plan per-trade cap
                 duo.max_risk_usd if duo is not None else None,
                 {
                     "AI_BIAS": r.strategy.ai_bias_cfg.max_risk_usd,
@@ -1106,6 +1106,8 @@ class Controller:
                 }.get(strategy),
                 r.strategy.max_trade_risk_usd if strategy else None,
             ), open_usd),
+                r.strategy.order_flow_cfg.max_loss_usd if strategy == "ORDER_FLOW" else None,  # D248
+            ),
             shrink_min_pct=r.strategy.drawdown_min_stop_pct,
             tp_fit_waiver=strategy not in TP_FIT_STRATEGIES and not funded_fp,  # D180: funded never waives the cap fit  # B: only NOISE-like exits keep the N6 waiver
         )
@@ -1118,7 +1120,7 @@ class Controller:
             ctx=st.risk_ctx(s, a, base, now, r),
             floor=fl,
             day=st.day_state(s, a, opnl, now),
-            day_limits=st.day_limits(r, a.stage),
+            day_limits=_strategy_day_limits(st.day_limits(r, a.stage), strategy, r),
             consistency=consistency_lim,
             lim=lim,
             hedge_conflict=hedge_conflict(
@@ -1196,9 +1198,9 @@ class Controller:
                 ar = r.strategy.order_flow_cfg.ar
                 of = (
                     (ar.trail_candle_min, ar.be_after_r)
-                    if strategy == "ORDER_FLOW" and "zone" not in (sig.features or {})
+                    if strategy == "ORDER_FLOW"
                     else None
-                )  # D101 AR candle trail wired here (zone trades keep their own D111 bar-close trail)
+                )  # D101 AR candle trail wired here
                 t.dyn_trail = trail_params(dt, fee_cover_ticks(inst.fee_rt, inst.tick_value), cush_k, of)
             lock = r.strategy.noise_profit_lock()  # D82 / D75-P1 (preset C); D132 100/80 pt trigger toggle
             if strategy == "NOISE" and fp is not None:

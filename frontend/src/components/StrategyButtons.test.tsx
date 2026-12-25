@@ -11,8 +11,6 @@ const resp: StrategiesResp = {
     { key: "noise", name: "NOISE — intraday momentum (MNQ)", source: "Zarattini", verified: true, status: "VERIFIED", win_pct: 45, profit_factor: 1.33, usd_per_trade: 25.81, trades_per_week: 3, held_out_trades: 440, pro25k_pass_pct: 56.9, pro25k_bust_pct: 42.2, eval_odds: { plan: "lucid_pro_25k", table: "regular", eod_on: false, text: "pass 56.9% / bust 42.2% · last 12 mo 55/45 · EOD toggle OFF", pass_pct: 56.9, bust_pct: 42.2, last12_pass_pct: 55, last12_bust_pct: 45 }, period: "held-out 2024-01 → 2026-11", note: "n", enabled: true, setting: "strategy.noise" },
     { key: "ai_duo", name: "AI Duo — both AIs agree", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT measured", note: "n", enabled: false, setting: "strategy.ai_duo", also: [] },
     { key: "order_flow", name: "Order Flow — TradingView order-flow alerts (MNQ + MGC) — UNVERIFIED", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: false, setting: "strategy.order_flow", instruments: ["MNQ", "MGC"], paper_only: false, flat_at: "16:00", ar_layers: [{ key: "ENVIRONMENT", on: true, rule: "no compression" }, { key: "PATH", on: false, rule: "Asia zones" }] },
-    { key: "order_flow_amt", name: "AMT+ Order Flow — context → location → order flow last — UNVERIFIED", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: false, setting: "strategy.order_flow_cfg.amt.enabled", also: ["strategy.order_flow"], amt_layers: [{ key: "CONTEXT", on: false, rule: "acceptance vs prior RTH value" }] },
-    { key: "order_flow_zone", name: "Order Flow · ATR zones (iceberg PROXY) — UNVERIFIED", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: false, setting: "strategy.order_flow_cfg.zone_atr.enabled", also: ["strategy.order_flow"], zone_layers: [{ key: "EVENT", on: false, rule: "footprint absorption zone" }] },
     { key: "ai_bias", name: "AI only — TradingAgents + Vibe-Trading (MNQ)", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: 1.35, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT back-testable", note: "n", enabled: false, setting: "strategy.ai_bias" },
   ],
   noise_warmup: { sessions: 3, needed: 10, ready: false },
@@ -57,10 +55,10 @@ test("strategy buttons show tested win/pass rates and toggle via versioned setti
   expect(screen.getByTestId("odds-noise")).toHaveTextContent("pass 56.9% / bust 42.2% · last 12 mo 55/45 · EOD toggle OFF"); // D137
   expect(screen.queryByTestId("odds-ai_bias")).toBeNull();
   expect(screen.getByTestId("win-ai_bias")).toHaveTextContent("—"); // D56: not back-testable → no fake numbers
-  expect(screen.getAllByText("— (not testable)").length).toBe(5); // AI only + D92 split + D95 order flow + D110 AMT+ + D111 zones
+  expect(screen.getAllByText("— (not testable)").length).toBe(3); // AI only + D92 split + D95 order flow
   expect(screen.getByTestId("evidence-order_flow")).toHaveTextContent("UNVERIFIED"); // D95 (D102: no paper-only label)
   expect(screen.getByTestId("order-flow-setup")).toHaveTextContent("Paytience_OrderFlow.pine");
-  expect(screen.getByTestId("order-flow-setup")).toHaveTextContent("1-minute MNQ1! / MGC1!"); // D96
+  expect(screen.getByTestId("order-flow-setup")).toHaveTextContent("5-minute MNQ1! / MGC1!"); // D247
   expect(screen.getByTestId("order-flow-markets")).toHaveTextContent("Trades: MNQ + MGC · flat 16:00 ET · 1 micro");
   expect(screen.getByTestId("order-flow-markets")).toHaveTextContent("MGC (gold) is on for Order Flow only");
   expect(screen.getByTestId("order-flow-layers")).toHaveTextContent("ENVIRONMENT — no compression");  // D101
@@ -72,11 +70,6 @@ test("strategy buttons show tested win/pass rates and toggle via versioned setti
   expect(screen.getByTestId("duo-log")).toHaveTextContent("NO TRADE · AI_DISAGREE");
   expect(screen.getByTestId("duo-log")).toHaveTextContent("TRADE LONG · TAKEN");
   expect(screen.getByTestId("duo-log")).toHaveTextContent("same side as NOISE");
-  // D110: AMT+ button lists its layers and turns Order Flow on with it
-  expect(screen.getByTestId("zone-layers")).toHaveTextContent("EVENT (OFF) — footprint absorption zone");
-  expect(screen.getByTestId("amt-layers")).toHaveTextContent("CONTEXT (OFF) — acceptance vs prior RTH value");
-  await userEvent.click(screen.getByRole("button", { name: /OFF · AMT\+ Order Flow/ }));
-  await waitFor(() => expect(calls.some((c) => c.includes('"strategy.order_flow_cfg.amt.enabled":true,"strategy.order_flow":true'))).toBe(true));
   // D58: NOISE is the first card; the MAIN fade card now sits under Lesser strategies
   expect(screen.getAllByRole("radio")[0]).toHaveTextContent("NOISE + CANDACE"); // one MAIN radio card (NOISE + CANDACE), not two buttons
   expect(screen.getByTestId("pass-pm_fade")).toHaveTextContent("65.7%");
@@ -195,21 +188,6 @@ test.each([["conti_orb", "CONTI ORB"], ["conti_vwap", "CONTI VWAP"], ["okala_802
   expect(screen.getByTestId(`${key}-rules`)).toHaveTextContent("EXTRA (OFF) — an optional rule");
   await userEvent.click(screen.getByRole("button", { name: new RegExp(name) }));
   await waitFor(() => expect(calls.some((c) => c.startsWith("PUT /api/risk/settings") && c.includes(`"strategy.${key}":true`))).toBe(true));
-});
-
-test("ORDER FLOW · AUCTION (IMRE) card lists its rules, says delta is estimated and turns on via its own setting", async () => {
-  const g = { key: "order_flow_auction", name: "ORDER FLOW · AUCTION (IMRE)", source: "Imre", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "Not back-tested yet.", note: "n", enabled: false, setting: "strategy.order_flow_cfg.auction.enabled", also: ["strategy.order_flow"],
-    strategy_rules: [{ key: "DELTA", on: true, rule: "ESTIMATED from 1-minute bars; DOM / heatmap NOT available" }] };
-  const calls: string[] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    calls.push(`${init?.method ?? "GET"} ${String(url)} ${init?.body ? String(init.body) : ""}`);
-    return new Response(JSON.stringify(String(url) === "/api/strategies" ? { ...resp, strategies: [...resp.strategies, g] } : {}));
-  });
-  render(<QueryClientProvider client={new QueryClient()}><StrategyButtons /></QueryClientProvider>);
-  await screen.findByTestId("strategy-order_flow_auction");
-  expect(screen.getByTestId("order_flow_auction-rules")).toHaveTextContent("DELTA — ESTIMATED from 1-minute bars; DOM / heatmap NOT available");
-  await userEvent.click(screen.getByRole("button", { name: /ORDER FLOW · AUCTION/ }));
-  await waitFor(() => expect(calls.some((c) => c.startsWith("PUT /api/risk/settings") && c.includes('"strategy.order_flow_cfg.auction.enabled":true'))).toBe(true));
 });
 
 test("Order Flow card: AR beside NOISE toggle, pre-session bias runs, NO_CALL and the estimated-data label", async () => {

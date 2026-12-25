@@ -71,17 +71,7 @@ MY_SETTINGS_KEYS: frozenset[str] = frozenset(
         "strategy.ai_duo",  # D83
         "strategy.order_flow",  # D95 (paper only, UNVERIFIED)
         "strategy.order_flow_cfg.ta_advisor",  # D109: TradingAgents advisor toggle (Order Flow page)
-        "strategy.order_flow_cfg.amt.enabled",  # D110: AMT+ Order Flow button (Strategy page)
-        "strategy.order_flow_cfg.amt.balance_mode",  # D110: BALANCE context: skip | edges
-        "strategy.order_flow_cfg.zone_atr.enabled",
         "strategy.order_flow_cfg.ar_side_by_side",  # D160: AR Model beside NOISE on a different free account
-        "strategy.order_flow_cfg.auction.enabled",  # D150: Imre auction Order Flow option (toggle)
-        "strategy.order_flow_cfg.zone_atr.modes",  # D111: POSITION / REVERSION selector
-        "strategy.order_flow_cfg.zone_atr.a_plus_only",
-        "strategy.order_flow_cfg.zone_atr.dead_zone_filter",
-        "strategy.order_flow_cfg.zone_atr.last_minutes_filter",
-        "strategy.order_flow_cfg.zone_atr.price_change_confirm",
-        "strategy.order_flow_cfg.zone_atr.tick_filter",
         "strategy.ai_duo_cfg.markets",
         "strategy.ai_duo_cfg.windows",
         "strategy.ai_duo_cfg.accounts",
@@ -290,7 +280,15 @@ def latest_firm(s: Session) -> RuleProfile | None:
     return s.execute(select(RuleProfile).order_by(RuleProfile.version.desc()).limit(1)).scalar_one_or_none()
 
 
-REMOVED_SETTING_KEYS = frozenset({"strategy.noise_ai_split", "strategy.noise_ai_split_share"})  # D174
+REMOVED_SETTING_KEYS = frozenset(
+    {"strategy.noise_ai_split", "strategy.noise_ai_split_share"}  # D174
+    | {  # D247: AMT+, ATR-zone and IMRE auction order-flow strategies removed
+        f"strategy.order_flow_cfg.{k}"
+        for k in ("amt.enabled", "amt.balance_mode", "zone_atr.enabled", "zone_atr.modes", "zone_atr.a_plus_only",
+                  "zone_atr.dead_zone_filter", "zone_atr.last_minutes_filter", "zone_atr.price_change_confirm",
+                  "zone_atr.tick_filter", "auction.enabled")
+    }
+)  # fmt: skip
 
 
 def merged_raw(base: LoadedRules, firm: dict[str, Any], mine: dict[str, Any]) -> dict[str, Any]:
@@ -324,9 +322,6 @@ def effective(s: Session, base: LoadedRules, apply_firm: bool = True) -> Effecti
     use_firm = firm if apply_firm else None
     fo = use_firm.body_overrides() if use_firm else {}
     cfg, _ = build(merged_raw(base, fo, mine))
-    if cfg.strategy.order_flow_cfg.zone_atr.enabled:  # D175: Iceberg proxy is OFF for now, whatever is stored
-        mine = {**mine, ZONE_KEY: False}
-        cfg, _ = build(merged_raw(base, fo, mine))
     fixed = enforce_one_choice(mine, cfg)  # D167: pre-D167 saves with 2+ choices ON load with the extras OFF
     notice = None
     if fixed is not mine:
@@ -348,7 +343,7 @@ def effective(s: Session, base: LoadedRules, apply_firm: bool = True) -> Effecti
 
 
 # D167: Strategy buttons are ONE-ON-AT-A-TIME (tightening only: fewer things trade). choice -> strategy.* attributes;
-# sub-options (late-day, fast-pass sizes, pm_fade, order-flow AR/AUCTION/AMT/zone) are not choices of their own.
+# sub-options (late-day, fast-pass sizes, pm_fade, order-flow AR) are not choices of their own.
 STRATEGY_CHOICES: dict[str, tuple[str, ...]] = {
     "main_noise_candace": ("noise", "candace_ict"),
     "order_flow": ("order_flow",),
@@ -362,17 +357,8 @@ STRATEGY_CHOICES: dict[str, tuple[str, ...]] = {
 }
 
 
-ZONE_KEY = "strategy.order_flow_cfg.zone_atr.enabled"  # D175: Iceberg proxy, OFF for now
 COMBINED_CHOICE = "main_fast_pass_order_flow"  # D175: the ONLY legal way MAIN and Order Flow run together
 AR_SBS_KEY = "strategy.order_flow_cfg.ar_side_by_side"
-# turning one of these ON also turns Order Flow ON in the UI (catalog "also"), so it counts as turning Order Flow ON
-ORDER_FLOW_OPTION_KEYS = (
-    "strategy.order_flow_cfg.amt.enabled",
-    "strategy.order_flow_cfg.zone_atr.enabled",
-    "strategy.order_flow_cfg.auction.enabled",
-)
-
-
 def strategy_choices_on(strategy: Any) -> list[str]:
     """The strategy choices that are ON. MAIN (NOISE / CANDACE) + Order Flow + ar_side_by_side ON together is ONE legal
     choice (D175 COMBINED_CHOICE, listed first); MAIN + Order Flow without it are two choices (= illegal)."""
@@ -428,16 +414,12 @@ def save_my_settings(
     bad = sorted(set(changes) - MY_SETTINGS_KEYS)
     if bad:
         raise SettingsError([f"not editable in My Settings: {', '.join(bad)}"])
-    if changes.get(ZONE_KEY) is True:
-        raise SettingsError(["Iceberg proxy is OFF for now and cannot be turned on (D175)"])
     cur = latest(s, "standard")
     firm = latest_firm(s)
     merged = {**(cur.settings if cur else {}), **{k: _norm(v) for k, v in changes.items()}}
     cfg, v = build(merged_raw(base, firm.body_overrides() if firm else {}, merged))
     was = strategy_choices_on(effective(s, base).rules.strategy)
     touched = {a for c in STRATEGY_CHOICES.values() for a in c if changes.get(f"strategy.{a}") is True}
-    if any(changes.get(k) is True for k in ORDER_FLOW_OPTION_KEYS):
-        touched.add("order_flow")  # D175: an Order Flow option ON is Order Flow ON for the exclusivity rule
     on = strategy_choices_on(cfg.strategy)
     if COMBINED_CHOICE in on and changes.get(AR_SBS_KEY) is not True and COMBINED_CHOICE not in was:
         # D175: MAIN + Order Flow together only by choosing the combined button (it sets ar_side_by_side ON itself)

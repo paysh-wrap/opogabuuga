@@ -57,7 +57,7 @@ export default function AdvisorCard() {
   const noCall = !a.connected || Object.values(a.cards).every((c) => c.call_label == null);
   return (
     <section className="rounded-xl border border-border bg-card p-4" data-testid="advisor-card">
-      <h2 className="font-semibold text-gold">TradingAgents advisor (JJ, GALA, CONTI, OKALA, BRUNI, CANDACE, AUCTION)</h2>
+      <h2 className="font-semibold text-gold">TradingAgents advisor (JJ, GALA, CONTI, OKALA, BRUNI, CANDACE)</h2>
       <p className="text-xs text-blue">Runs before each of these strategies' signals using today's stored TradingAgents call. Advice only, never blocks trading: it cannot block, skip, shrink, delay or reverse any trade. No call today never blocks either.</p>
       <SaveAlert error={saved.error} />
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Advisor mode">

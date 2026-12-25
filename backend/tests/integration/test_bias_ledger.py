@@ -77,8 +77,6 @@ def test_strategies_endpoint(authed):
         "ai_bias",
         "ai_duo",
         "order_flow",
-        "order_flow_amt",
-        "order_flow_zone",
         "jj_fpt",
         "gala_pa",
         "conti_orb",
@@ -87,14 +85,9 @@ def test_strategies_endpoint(authed):
         "bruni_structure",
         "candace_ict",
         "mgc_noise_candace",
-        "order_flow_auction",
     ]
-    mgc = body["strategies"].pop(-2)  # D165 NOISE + CANDACE · MGC card: off by default, own gold badge
+    mgc = body["strategies"].pop(-1)  # D165 NOISE + CANDACE · MGC card: off by default, own gold badge
     assert mgc["setting"] == "strategy.mgc_noise_candace" and mgc["enabled"] is False and "badge" in mgc
-    ofa = body["strategies"][-1]
-    assert ofa["setting"] == "strategy.order_flow_cfg.auction.enabled" and ofa["enabled"] is False
-    assert [x["key"] for x in ofa["strategy_rules"]][:3] == ["REGIME", "VALUE", "DELTA"]
-    body["strategies"] = body["strategies"][:-1]
     assert [x["key"] for x in body["strategies"][-1]["strategy_rules"]][:2] == ["SESSIONS", "POOLS"]
     body["strategies"] = body["strategies"][:-1]
     assert [x["key"] for x in body["strategies"][-1]["strategy_rules"]][:2] == ["STRUCTURE", "POTENTIAL"]

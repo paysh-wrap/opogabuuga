@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { usePageTitle } from "../components/usePageTitle";
 import { CandleDeltaChart, EstimatedBadge, FootprintGrid, VolumeProfile } from "../components/OrderFlowChart";
-import { OrderFlowGuide, TaAdvisorPanel, ZoneTypePanel } from "../components/OrderFlowGuide";
+import { OrderFlowGuide, TaAdvisorPanel } from "../components/OrderFlowGuide";
 import { arSummary, casperSummary, signed, snapSignals, type OrderFlowData } from "../lib/orderflow";
 
 const ZONE: Record<string, string> = { premium: "PREMIUM (above prior VAH)", discount: "DISCOUNT (below prior VAL)", value: "inside prior value", unknown: "no prior session" };
@@ -44,7 +44,6 @@ export default function OrderFlow() {
         <p className="max-w-xl text-xs text-blue">Display only — nothing here places trades. From your recorded 1-minute bars (TradingView heartbeats). {d?.estimated ? `Method: ${d.method}.` : ""}</p>
       </section>
       {d?.ta_advisor && <TaAdvisorPanel a={d.ta_advisor} symbol={d.symbol} />}
-      {d?.ar?.zone && <ZoneTypePanel ar={d.ar} />}
       <OrderFlowGuide />
       {d?.ar && (
         <section className="rounded-xl border border-border bg-card p-4 text-sm" data-testid="of-ar">
@@ -71,21 +70,6 @@ export default function OrderFlow() {
                   <li key={c.key} className="rounded border border-border p-2">
                     <div className="text-xs text-blue">{c.key}</div>
                     <div className="font-semibold text-gold">{c.on ? "ON" : "OFF (plan file switch)"}</div>
-                    <div className="text-xs text-blue">{c.rule}</div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {(d.ar.amt ?? []).length > 0 && (
-            <div className="mt-3" data-testid="of-amt">
-              <h3 className="font-semibold text-gold">First layer · AMT+ context → location ({d.ar.amt_enabled ? "button ON" : "button OFF"})</h3>
-              <p className="text-xs text-blue">Prop-firm trader's top-down framing (D110): checked BEFORE the AR layers — the order-flow signal comes last. Skip codes OF_AMT_&lt;RULE&gt;. Strategy page button "AMT+ Order Flow".</p>
-              <ul className="mt-1 grid gap-2 sm:grid-cols-3">
-                {(d.ar.amt ?? []).map((c) => (
-                  <li key={c.key} className="rounded border border-border p-2">
-                    <div className="text-xs text-blue">{c.key}</div>
-                    <div className="font-semibold text-gold">{c.on ? "ON" : "OFF"}</div>
                     <div className="text-xs text-blue">{c.rule}</div>
                   </li>
                 ))}

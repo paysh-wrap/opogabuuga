@@ -8,7 +8,7 @@ import { runningNames } from "./NowRunning";
 const st = (key: string, enabled: boolean, extra: Partial<Strat> = {}): Strat => ({ key, name: `${key} name`, source: "", verified: false, status: "", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "", note: "n", enabled, setting: `strategy.${key}`, ...extra });
 const combined = (over = {}) => ({ key: "main_fast_pass_order_flow", title: "MAIN FAST PASS + ORDER FLOW (same account)", enabled: false, setting: "strategy.order_flow_cfg.ar_side_by_side", settings_on: ["strategy.noise", "strategy.candace_ict", "strategy.order_flow", "strategy.order_flow_cfg.ar_side_by_side"], guards: ["Same account, same direction only."], ...over });
 const base = (over: Partial<StrategiesResp> = {}): StrategiesResp => ({
-  strategies: [st("noise", true), st("candace_ict", true), st("order_flow", false), st("order_flow_zone", false, { setting: "strategy.order_flow_cfg.zone_atr.enabled", disabled: true, off_for_now: "OFF for now" })],
+  strategies: [st("noise", true), st("candace_ict", true), st("order_flow", false), st("order_flow_x", false, { disabled: true, off_for_now: "OFF for now" })],
   noise_warmup: { sessions: 10, needed: 10, ready: true }, ai_ledger: [], markets: { MNQ: true },
   combined: combined(), ...over,
 });
@@ -42,12 +42,12 @@ test("combined option needs no minimum of 2 accounts and says same account", asy
   expect(screen.getByTestId("combined-toggle")).not.toBeDisabled();
 });
 
-test("Iceberg proxy card is greyed out, disabled and says OFF for now", async () => {
+test("A card marked off-for-now is greyed out, disabled and says OFF for now", async () => {
   mount(base());
-  const t = await screen.findByTestId("disabled-toggle-order_flow_zone");
+  const t = await screen.findByTestId("disabled-toggle-order_flow_x");
   expect(t).toBeDisabled();
   expect(t).toHaveTextContent("OFF for now");
-  expect(screen.getByTestId("strategy-order_flow_zone")).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByTestId("strategy-order_flow_x")).toHaveAttribute("aria-disabled", "true");
 });
 
 test("plain Order Flow on turns MAIN off and sets the combined switch off", async () => {

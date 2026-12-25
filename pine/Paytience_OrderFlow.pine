@@ -10,58 +10,47 @@
 // If TradingView rejects request.footprint on your plan (compile error), replace the "footprint fp = ..." line with
 // "footprint fp = na": the script then runs on estimated delta only (docs/DECISIONS.md D101).
 //
-// Setup: MNQ1! or MGC1! chart (D96), 1-minute; one alert per chart. Paste the webhook secret, create an alert:
+// Setup: MNQ1! or MGC1! chart (D96), 5-MINUTE (D247); one alert per chart. Paste the webhook secret, create an alert:
 // Condition "Paytience Order Flow" -> "Any alert() function call", "Once per bar close", Webhook URL = your Paytience
 // URL (.../api/webhook/tradingview). The Paytience_Bridge heartbeat alert must stay on as well (feed + flat checks).
+// DELETE any older 1-minute "Paytience Order Flow" alert: the app refuses it (OF_OLD_INDICATOR).
 //
-// Flow (closed bars only, no lookahead):
+// Flow (closed bars only, no lookahead) — D247, refined from the teacher's videos:
 //  1 ENVIRONMENT  5m: ATR(12)/daily ATR(20), candle overlap, efficiency ratio -> EXPANSION | ROTATION | COMPRESSION
-//  2 LOCATION     15m swing range fib depth 0.5/0.62/0.705/0.788/0.886/1.1 (a close beyond 0.886 since the swing =
-//                 INVALID) + fixed-range volume profile of the swing (VAH/VAL) -> location_zone, fib, value_side
-//  3 PATH         Asia range (18:00-03:00 ET, locked at 03:00) + daily ATR(20) zones L1/AVR-/AVR/AVR+/MAX -> path_zone
-//  4 CONFIRMATION effort vs result at a local extreme: ABSORPTION (heavy opposite delta, close back in the bar's
-//                 favourable half), DELTA_DIVERGENCE (delta flip after failed initiative, or exhaustion = low effort at a
-//                 new extreme), STACKED_IMBALANCE (>= N stacked diagonal imbalances, 400% default) -> confirmation candle;
-//                 then the ENTRY candle that pulls back into the confirmation candle (within N bars) sends the alert.
-//  + D108 Casper 4h-course refinement fields (each gated by its own app switch): close_pos (entry close in its range),
-//    cvd_slope (sum of delta over the last N bars), open_vs_value (RTH open vs PRIOR RTH value area 09:30-16:00 ET),
-//    prior_va_width_atr (prior value-area width in daily ATR(20)) — docs/results/session18/order_flow/TEACHER_RULES_4H.md.
-//  + D110 AMT+ fields (used only with the app's AMT+ button): prev_rth_vah/val/poc, eth_vwap, context (acceptance vs the
-//    prior RTH value area at each session open: ACCEPT_ABOVE | ACCEPT_BELOW | BALANCE), ctx_session, key_level_type
-//    (ETH_VWAP / PRIOR_VAH / PRIOR_VAL / PRIOR_POC / PRIOR_HIGH / PRIOR_LOW / LVN / DELTA_OUTLIER), target_level.
-// The indicator SENDS every confirmed setup with its layer values; the app decides (skip codes are shown in the app).
-// Stop = beyond the absorption zone (+ buffer). The app rebuilds stop/target itself and never trusts these prices.
+//  2 LOCATION     ANY of: 15m swing fib 0.705-0.886 (a close beyond 0.886 = INVALID) | outside the swing's value area |
+//                 a key level (prior RTH VA/POC/high/low, overnight high/low, last week's high/low, LVN, VWAP)
+//  3 PATH         Asia range (18:00-03:00 ET, locked at 03:00) + daily ATR(20) zones L1/AVR-/AVR/AVR+/MAX
+//  4 CONFIRMATION 5m candle at a local extreme, effort without result then the other side takes over: ABSORPTION
+//                 (heavy opposite effort, POC in the wick, close back), DELTA_DIVERGENCE (delta flip after a failed
+//                 push), STACKED_IMBALANCE. Then the ENTRY candle (next 1-2) pulls back into the confirmation
+//                 candle's low-volume level and its delta agrees. Quiet volume is NOT a confirmation.
+// The app decides every gate and rebuilds stop/target itself; it never trusts these prices.
 indicator("Paytience Order Flow", overlay = true, max_labels_count = 200, max_bars_back = 1000)
 
 secret    = input.string("", "Webhook secret")
-useFp     = input.bool(false, "Use real footprint (request.footprint) — needs a plan with footprint + seconds timeframes (Premium/Ultimate); leave OFF otherwise")
-ltf       = input.timeframe("1", "Fallback: lower timeframe for estimated delta (use 1 = minutes; seconds like 5S need a TradingView Plus plan)")
+useFp     = input.bool(true, "Use real footprint (request.footprint) — TradingView Premium or Ultimate")
+ltf       = input.timeframe("1", "Fallback: lower timeframe for estimated delta")
 rowTicks  = input.int(4, "Footprint / profile row size (ticks)", minval = 1)
 imbPct    = input.int(400, "Imbalance % (diagonal)", minval = 100)
 stackN    = input.int(3, "Stacked imbalances needed", minval = 2)
-liqLen    = input.int(20, "Local extreme lookback (bars)", minval = 2)
+liqLen    = input.int(12, "Local extreme lookback (bars)", minval = 2)
 avgLen    = input.int(20, "Average length (volume / delta)", minval = 2)
 absK      = input.float(1.5, "Effort: |delta| >= k x average |delta|", minval = 0.1)
-exhK      = input.float(0.6, "Exhaustion: volume <= k x average volume", minval = 0.05)
 erExp     = input.float(0.4, "Expansion: 5m efficiency ratio >=", minval = 0.05, maxval = 1)
-waitBars  = input.int(3, "Entry candle within N bars of the confirmation", minval = 1, maxval = 15)
+waitBars  = input.int(2, "Entry candle within N 5m bars of the confirmation", minval = 1, maxval = 2)
 vaPct     = input.float(70.0, "Value area %", minval = 10, maxval = 100)
-maxBack   = input.int(600, "Swing profile: max 1m bars back", minval = 50, maxval = 990)
+maxBack   = input.int(400, "Swing profile: max 5m bars back", minval = 50, maxval = 990)
 bufTicks  = input.int(1, "Stop buffer beyond the absorption zone (ticks)", minval = 1)
 cvdBars   = input.int(3, "Casper: CVD slope over N bars", minval = 1, maxval = 30)
-accN      = input.int(30, "AMT+: acceptance read = first N 1m bars of a session", minval = 5, maxval = 120)
-accPct    = input.float(70.0, "AMT+: acceptance = >= % of those closes above / below prior RTH value", minval = 50, maxval = 100)
-lvlTicks  = input.int(8, "AMT+: key level within N ticks of the signal bar", minval = 1, maxval = 40)
-lvnPct    = input.float(30.0, "AMT+: LVN = prior RTH row volume <= % of the POC row", minval = 5, maxval = 60)
-outK      = input.float(3.0, "AMT+: delta outlier = |delta| >= k x average |delta|", minval = 1.5)
-zoneOn    = input.bool(true, "D111 ATR zones: send ZONE alerts (iceberg PROXY, no MBO data)")
-evVolK    = input.float(2.5, "Zone event: volume >= k x average volume (or heavy delta)", minval = 1.0)
-useTick   = input.bool(false, "Zone: send NYSE TICK (program-day filter)")
-tickSym   = input.symbol("USI:TICK", "Zone: TICK symbol")
+lvlTicks  = input.int(12, "Key level within N ticks of the confirmation candle", minval = 1, maxval = 40)
+lvnPct    = input.float(30.0, "LVN = prior RTH row volume <= % of the POC row", minval = 5, maxval = 60)
+outK      = input.float(3.0, "Delta outlier = |delta| >= k x average |delta|", minval = 1.5)
+onlyOpen  = input.bool(false, "Only alert 09:30-11:00 ET (the app cuts off at 11:00 anyway)")
+entry1m   = input.bool(false, "OPTION: time the entry on 1-minute candles (5m still confirms) — live alerts only, untested")
 showMarks = input.bool(true, "Show markers")
 
-if timeframe.period != "1"
-    runtime.error("Paytience Order Flow needs a 1-minute chart")
+if timeframe.period != "5"
+    runtime.error("Paytience Order Flow needs a 5-minute chart (D247)")
 if syminfo.root != "MNQ" and syminfo.root != "MGC"
     runtime.error("Paytience Order Flow trades MNQ1! or MGC1! only (D96)")
 
@@ -83,13 +72,18 @@ array<float> lo_v = request.security_lower_tf(syminfo.tickerid, ltf, volume)
 
 bool real = not na(fp)
 float delta = 0.0
+float lvnPx = na   // lowest-volume row of this candle (pullback target)
+float pocPx = na
 int stackBuy = 0
 int stackSell = 0
 float absTopL = na   // long: top of the row with the most aggressive selling in the lower half (absorbed sellers)
 float absBotS = na   // short: bottom of the row with the most aggressive buying in the upper half (absorbed buyers)
 if real
     delta := fp.delta()
+    volume_row poc = fp.poc()
+    pocPx := na(poc) ? na : (poc.up_price() + poc.down_price()) / 2
     array<volume_row> rows = fp.rows()
+    float minV = na
     int runB = 0
     int runS = 0
     float bestSell = -1.0
@@ -98,6 +92,10 @@ if real
     if nr > 0
         for i = 0 to nr - 1
             volume_row r = array.get(rows, i)
+            float rv = r.buy_volume() + r.sell_volume()
+            if nr >= 3 and i > 0 and i < nr - 1 and (na(minV) or rv < minV)
+                minV := rv
+                lvnPx := (r.up_price() + r.down_price()) / 2
             runB := r.has_buy_imbalance() ? runB + 1 : 0
             runS := r.has_sell_imbalance() ? runS + 1 : 0
             stackBuy := math.max(stackBuy, runB)
@@ -133,6 +131,8 @@ if na(absTopL)
 if na(absBotS)
     absBotS := math.max(open, close)   // estimated: the upper wick
 string dSrc = real ? "real" : "est"
+if na(lvnPx)
+    lvnPx := hl2
 
 // ---------- 1 ENVIRONMENT (5m, closed bars) ----------
 f_env() =>
@@ -174,6 +174,15 @@ if swingOk and barstate.isconfirmed
     extCl := e
 float depth = not swingOk ? na : bias == 1 ? (swH - close) / rng : (close - swL) / rng
 float extDepth = na(extCl) ? na : bias == 1 ? (swH - extCl) / rng : (extCl - swL) / rng
+// latched: a swing that closed beyond 0.886 stays dead for its direction even after the swing bias flips (same day)
+var int deadDir = 0
+if timeframe.change("D")
+    deadDir := 0
+if barstate.isconfirmed and not na(extDepth)
+    if extDepth > 0.886
+        deadDir := bias
+    else if bias == deadDir
+        deadDir := 0
 f_zone(float d, float ed) =>
     string z = ""
     if not na(d)
@@ -261,9 +270,14 @@ if not inRth and inRth[1] and map.size(rthProf) > 0
             rpv := kv
             pPoc := k + rowTicks * syminfo.mintick / 2
     array.clear(lvns)
-    for k in ks
-        if map.get(rthProf, k) <= rpv * lvnPct / 100 and array.size(lvns) < 40
-            array.push(lvns, k + rowTicks * syminfo.mintick / 2)
+    array.sort(ks, order.ascending)
+    int nk = array.size(ks)
+    if nk > 2
+        for i = 1 to nk - 2
+            float v0 = map.get(rthProf, array.get(ks, i))
+            bool dip = v0 < map.get(rthProf, array.get(ks, i - 1)) and v0 < map.get(rthProf, array.get(ks, i + 1))
+            if dip and v0 <= rpv * lvnPct / 100 and array.size(lvns) < 40
+                array.push(lvns, array.get(ks, i) + rowTicks * syminfo.mintick / 2)
     pHi := rHi
     pLo := rLo
     map.clear(rthProf)
@@ -274,29 +288,18 @@ float vaWidthAtr = na(pVah) or na(atrD) or atrD <= 0 ? na : (pVah - pVal) / atrD
 float cvdSlope = math.sum(delta, cvdBars)
 float closePos = high > low ? (close - low) / (high - low) : 0.5
 
-// ---------- D110 AMT+ (AMT_PLUS_RULES.md): CONTEXT -> LOCATION -> order flow LAST ----------
-// ETH VWAP anchored at the 18:00 ET Globex open; context = acceptance vs the PRIOR RTH value area during the first accN
-// bars of each session (Asia 18:00, London 03:00, RTH 09:30); it holds until the next session's read.
+// ---------- D247 key levels: RTH-reset-free ETH VWAP, overnight (18:00-09:30) and last week's high / low ----------
 float ethVwap = ta.vwap(hlc3, timeframe.change("D"))
-bool inLondon = not na(time(timeframe.period, "0300-0930", "America/New_York"))
-bool inAsiaS = not na(time(timeframe.period, "1800-0300", "America/New_York"))
-string sessNow = inRth ? "RTH" : inLondon ? "LONDON" : inAsiaS ? "ASIA" : ""
-var int accBars = 0
-var int accAbove = 0
-var int accBelow = 0
-var string ctx = ""
-var string ctxSess = ""
-if sessNow != "" and sessNow != sessNow[1]
-    accBars := 0
-    accAbove := 0
-    accBelow := 0
-if sessNow != "" and not na(pVah) and accBars < accN
-    accBars += 1
-    accAbove += close > pVah ? 1 : 0
-    accBelow += close < pVal ? 1 : 0
-    if accBars == accN
-        ctx := accAbove >= accN * accPct / 100 ? "ACCEPT_ABOVE" : accBelow >= accN * accPct / 100 ? "ACCEPT_BELOW" : "BALANCE"
-        ctxSess := sessNow
+bool inOvn = not na(time(timeframe.period, "1800-0930", "America/New_York"))
+var float ovH = na
+var float ovL = na
+if inOvn and not inOvn[1]
+    ovH := high
+    ovL := low
+else if inOvn
+    ovH := math.max(ovH, high)
+    ovL := math.min(ovL, low)
+[wkH, wkL] = request.security(syminfo.tickerid, "W", [high[1], low[1]], lookahead = barmerge.lookahead_on)
 
 // ---------- 3 PATH (Asia range + daily ATR(20) zones) ----------
 bool inAsia = not na(time(timeframe.period, "1800-0300", "America/New_York"))
@@ -334,15 +337,11 @@ float avgAbsD = ta.sma(math.abs(delta), avgLen)
 var array<float> outliers = array.new<float>()
 if timeframe.change("D")
     array.clear(outliers)
-if barstate.isconfirmed and not na(avgAbsD) and math.abs(delta) >= outK * avgAbsD and array.size(outliers) < 20
-    array.push(outliers, hlc3)
 float lvlTol = lvlTicks * syminfo.mintick
 f_near(float lvl) => not na(lvl) and low - lvlTol <= lvl and high + lvlTol >= lvl
 f_keyLevel() =>
     string t = ""
-    if f_near(ethVwap)
-        t := "ETH_VWAP"
-    else if f_near(pVah)
+    if f_near(pVah)
         t := "PRIOR_VAH"
     else if f_near(pVal)
         t := "PRIOR_VAL"
@@ -352,6 +351,14 @@ f_keyLevel() =>
         t := "PRIOR_HIGH"
     else if f_near(pLo)
         t := "PRIOR_LOW"
+    else if not inOvn and f_near(ovH)
+        t := "OVN_HIGH"
+    else if not inOvn and f_near(ovL)
+        t := "OVN_LOW"
+    else if f_near(wkH)
+        t := "WEEK_HIGH"
+    else if f_near(wkL)
+        t := "WEEK_LOW"
     if t == ""
         for x in lvns
             if f_near(x)
@@ -362,39 +369,34 @@ f_keyLevel() =>
             if f_near(x)
                 t := "DELTA_OUTLIER"
                 break
+    if t == "" and f_near(ethVwap)
+        t := "ETH_VWAP"
     t
-// nearest key level at least 1 tick beyond the entry on the trade side (the app checks it gives 1.5-3R)
-f_target(int d, float px) =>
-    float best = na
-    for lv in array.from(ethVwap, pVah, pVal, pPoc, pHi, pLo)
-        if not na(lv) and (lv - px) * d >= syminfo.mintick and (na(best) or math.abs(lv - px) < math.abs(best - px))
-            best := lv
-    best
+string keyNow = f_keyLevel()   // read before this bar's own delta outlier is stored
+if barstate.isconfirmed and not na(avgAbsD) and math.abs(delta) >= outK * avgAbsD and array.size(outliers) < 20
+    array.push(outliers, hlc3)
 float avgVol = ta.sma(volume, avgLen)
 bool heavyD = not na(avgAbsD) and math.abs(delta) >= absK * avgAbsD
-bool quiet = not na(avgVol) and volume <= exhK * avgVol
+bool heavyV = not na(avgVol) and volume >= absK * avgVol
 bool atLo = not na(liqLo) and low <= liqLo
 bool atHi = not na(liqHi) and high >= liqHi
+// absorption: the point of control sits in the wick (estimated data: unknown, the close position alone decides)
+bool pocLo = not real or na(pocPx) or pocPx <= math.min(open, close)
+bool pocHi = not real or na(pocPx) or pocPx >= math.max(open, close)
 
 string cKindNow = ""
 int cDirNow = 0
 if barstate.isconfirmed
-    if atLo and heavyD and delta < 0 and close >= hl2
+    if atLo and (heavyD or heavyV) and delta < 0 and close >= hl2 and pocLo
         cKindNow := "ABSORPTION"
         cDirNow := 1
-    else if atHi and heavyD and delta > 0 and close <= hl2
+    else if atHi and (heavyD or heavyV) and delta > 0 and close <= hl2 and pocHi
         cKindNow := "ABSORPTION"
         cDirNow := -1
-    else if atLo and delta[1] < 0 and delta > absK * nz(avgAbsD) and close > high[1]
+    else if (atLo or atLo[1]) and delta[1] < 0 and -delta[1] >= absK * nz(avgAbsD[1]) and delta > 0 and close > open
         cKindNow := "DELTA_DIVERGENCE"   // delta flip after failed selling initiative
         cDirNow := 1
-    else if atHi and delta[1] > 0 and -delta > absK * nz(avgAbsD) and close < low[1]
-        cKindNow := "DELTA_DIVERGENCE"
-        cDirNow := -1
-    else if atLo and quiet and close > open
-        cKindNow := "DELTA_DIVERGENCE"   // exhaustion: participation dried up at the new low
-        cDirNow := 1
-    else if atHi and quiet and close < open
+    else if (atHi or atHi[1]) and delta[1] > 0 and delta[1] >= absK * nz(avgAbsD[1]) and delta < 0 and close < open
         cKindNow := "DELTA_DIVERGENCE"
         cDirNow := -1
     else if atLo and stackBuy >= stackN and close > open
@@ -404,6 +406,9 @@ if barstate.isconfirmed
         cKindNow := "STACKED_IMBALANCE"
         cDirNow := -1
 
+// location is measured where the confirmation formed: fib depth of the defended extreme, and its side of value
+f_depthAt(int d, float px) => not swingOk or bias != d ? na : d == 1 ? (swH - px) / rng : (px - swL) / rng
+
 var int cDir = 0
 var int cBar = na
 var int cTime = na
@@ -411,6 +416,10 @@ var float cHi = na
 var float cLo = na
 var float aLo = na
 var float aHi = na
+var float cLvn = na
+var float cDepth = na
+var int cStack = 0
+var string cKey = ""
 var string cKind = ""
 
 string kind = ""
@@ -419,12 +428,59 @@ float defended = na
 int confirmT = na
 float absLow = na
 float absHigh = na
+varip int firedT = na   // confirmation already traded by a 1-minute entry (var state rolls back inside a bar)
+if cDir != 0 and not na(firedT) and cTime == firedT
+    cDir := 0
+
+// OPTION 1-minute timing: each finished minute inside the developing 5m candle (realtime only)
+varip int mT = na
+varip float mL = na
+varip float mH = na
+varip float mO = na
+varip float mC = na
+varip float mD0 = 0.0
+varip float mD1 = 0.0
+float m1Pos = na
+if entry1m and barstate.isrealtime
+    int nowM = int(math.floor(timenow / 60000))
+    bool rolled = not na(mT) and nowM != mT
+    if not rolled and not na(mT)
+        mL := math.min(mL, close)
+        mH := math.max(mH, close)
+        mC := close
+        mD1 := delta
+    if (rolled or barstate.isconfirmed) and not na(mT) and cDir != 0
+        int age1 = bar_index - cBar
+        float md = mD1 - mD0
+        bool back = cDir == 1 ? mL <= cLvn and mC > mO and md > 0 and close > cLo : mH >= cLvn and mC < mO and md < 0 and close < cHi
+        if age1 >= 1 and age1 <= waitBars and back
+            sig := cDir
+            kind := cKind
+            confirmT := cTime
+            absLow := aLo
+            absHigh := aHi
+            defended := cDir == 1 ? aLo : aHi
+            m1Pos := mH > mL ? (mC - mL) / (mH - mL) : 0.5
+            firedT := cTime
+            cDir := 0
+    if barstate.isconfirmed
+        mT := na
+    else if rolled or na(mT)
+        mD0 := barstate.isnew ? 0.0 : mD1
+        mD1 := delta
+        mT := nowM
+        mO := close
+        mL := close
+        mH := close
+        mC := close
+
 if barstate.isconfirmed and cDir != 0
     int age = bar_index - cBar
-    bool broken = cDir == 1 ? close < aLo : close > aHi
+    // the far side of the whole confirmation candle must hold
+    bool broken = cDir == 1 ? close < cLo : close > cHi
     if age > waitBars or broken
         cDir := 0
-    else if age >= 1 and (cDir == 1 ? low <= cHi : high >= cLo)   // entry candle pulled back into the confirmation candle
+    else if not entry1m and age >= 1 and (cDir == 1 ? low <= cLvn and delta > 0 : high >= cLvn and delta < 0)   // pullback, then re-flip
         sig := cDir
         kind := cKind
         confirmT := cTime
@@ -432,14 +488,21 @@ if barstate.isconfirmed and cDir != 0
         absHigh := aHi
         defended := cDir == 1 ? aLo : aHi
         cDir := 0
-if cDirNow != 0 and sig == 0
+if cDirNow != 0 and sig == 0 and barstate.isconfirmed
     cDir := cDirNow
     cBar := bar_index
     cTime := time_close
     cHi := high
     cLo := low
-    aLo := cDirNow == 1 ? low : absBotS
-    aHi := cDirNow == 1 ? absTopL : high
+    aLo := cDirNow == 1 ? math.min(low, low[1]) : absBotS
+    aHi := cDirNow == 1 ? absTopL : math.max(high, high[1])
+    if cKindNow != "DELTA_DIVERGENCE"
+        aLo := cDirNow == 1 ? low : absBotS
+        aHi := cDirNow == 1 ? absTopL : high
+    cLvn := lvnPx
+    cDepth := f_depthAt(cDirNow, cDirNow == 1 ? aLo : aHi)
+    cStack := cDirNow == 1 ? stackBuy : stackSell
+    cKey := keyNow
     cKind := cKindNow
 
 // ---------- plan + webhook alert ----------
@@ -447,8 +510,11 @@ f_px(float x) => na(x) ? "null" : str.tostring(x, format.mintick)
 f_q(string s) => s == "" ? "null" : '"' + s + '"'
 
 float entry = close
+int barT = entry1m ? timenow : time_close
 float stop = na
 float target = na
+if sig != 0 and onlyOpen and na(time(timeframe.period, "0930-1100", "America/New_York"))
+    sig := 0
 if sig != 0
     float raw = defended - sig * bufTicks * syminfo.mintick
     stop := sig == 1 ? math.floor(raw / syminfo.mintick) * syminfo.mintick : math.ceil(raw / syminfo.mintick) * syminfo.mintick
@@ -461,108 +527,33 @@ if sig != 0
 
 if sig != 0
     string dir = sig == 1 ? "LONG" : "SHORT"
-    // location is measured on the side of the trade; a trade against the swing's impulse has no fib location
+    // cDepth / cKey are those of the confirmation candle this entry belongs to (not reset by a new setup: sig == 0 there)
     bool sameSide = bias == sig
-    float fib = sameSide ? depth : na
-    string locZone = sameSide ? f_zone(depth, extDepth) : ""
-    if locZone == "INVALID"
+    float fib = sameSide ? cDepth : na
+    if not na(fib) and fib > 0.886 and extDepth <= 0.886
+        fib := 0.886   // wick swept past 0.886, closes held inside
+    string locZone = sameSide ? f_zone(fib, extDepth) : ""
+    if locZone == "INVALID" or (deadDir == sig and bias != sig)
+        locZone := "INVALID"
         fib := 2.0   // reversal idea invalidated (a close beyond 0.886): outside every allowed zone
     [vah, val] = f_va(math.min(swHt, swLt))
-    string vSide = na(vah) ? "" : close > vah ? "ABOVE_VAH" : close < val ? "BELOW_VAL" : "IN_VALUE"
-    string keyLvl = f_keyLevel()
-    alert('{"v":1,"secret":"' + secret + '","id":"' + syminfo.ticker + "-TIGHT-" + str.tostring(time_close) +
-          "-ORDER_FLOW-" + dir + '","symbol":"' + syminfo.ticker + '","profile":"TIGHT","tf":"' + timeframe.period +
-          '","bar_time_ms":' + str.tostring(time_close) + ',"event":"ORDER_FLOW","direction":"' + dir +
+    string vSide = na(vah) ? "" : defended > vah ? "ABOVE_VAH" : defended < val ? "BELOW_VAL" : "IN_VALUE"
+    alert('{"v":1,"secret":"' + secret + '","id":"' + syminfo.ticker + "-STD-" + str.tostring(barT) +
+          "-ORDER_FLOW-" + dir + '","symbol":"' + syminfo.ticker + '","profile":"STD","tf":"' + timeframe.period +
+          '","bar_time_ms":' + str.tostring(barT) + ',"event":"ORDER_FLOW","direction":"' + dir +
           '","order_flow":{"kind":"' + kind + '","entry":' + f_px(entry) + ',"defended":' + f_px(defended) +
           ',"stop":' + f_px(stop) + ',"target":' + f_px(target) + ',"delta":' + str.tostring(delta, "#.##") +
           ',"env":' + f_q(env) + ',"location_zone":' + f_q(locZone) + ',"fib":' + (na(fib) ? "null" : str.tostring(fib, "#.###")) +
           ',"value_side":' + f_q(vSide) + ',"path_zone":' + f_q(pathZone) + ',"path_side":' + f_q(pathSide) +
           ',"delta_source":"' + dSrc + '","confirm_time":' + str.tostring(confirmT) +
           ',"absorption_low":' + f_px(absLow) + ',"absorption_high":' + f_px(absHigh) +
-          ',"stacked":' + str.tostring(sig == 1 ? stackBuy : stackSell) +
-          ',"close_pos":' + str.tostring(closePos, "#.###") + ',"cvd_slope":' + str.tostring(cvdSlope, "#.##") +
+          ',"stacked":' + str.tostring(cStack) +
+          ',"close_pos":' + str.tostring(na(m1Pos) ? closePos : m1Pos, "#.###") + ',"cvd_slope":' + str.tostring(cvdSlope, "#.##") +
           ',"open_vs_value":' + f_q(openVsValue) +
           ',"prior_va_width_atr":' + (na(vaWidthAtr) ? "null" : str.tostring(vaWidthAtr, "#.###")) +
           ',"prev_rth_vah":' + f_px(pVah) + ',"prev_rth_val":' + f_px(pVal) + ',"prev_rth_poc":' + f_px(pPoc) +
-          ',"eth_vwap":' + f_px(ethVwap) + ',"context":' + f_q(ctx) + ',"ctx_session":' + f_q(ctxSess) +
-          ',"key_level_type":' + f_q(keyLvl) + ',"target_level":' + f_px(f_target(sig, entry)) + "}}",
-          alert.freq_once_per_bar_close)
-
-// ---------- D111 ATR-zone type: event zone (iceberg PROXY = footprint absorption / large volume, NO MBO data) ----------
-// ATR = Wilder ATR(14) of the last CLOSED 5-minute bar. POSITION alert once per zone at 115% ATR outside it; REVERSION
-// alert at 1/2/3 ATR away (the app checks every rule; k=1 rarely passes its 1.5R floor). EVENT alerts move the trail.
-float zAtr5 = request.security(syminfo.tickerid, "5", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
-float sum5 = math.sum(volume, 5)
-float sum5Avg = ta.sma(sum5, 1950)
-float rvol = sum5Avg > 0 ? sum5 / sum5Avg : na   // proxy: vs ~5 sessions of 5-bar volume
-float range5 = ta.highest(high, 5) - ta.lowest(low, 5)
-float tickV = useTick ? request.security(tickSym, "1", close) : na
-float rowV = rowTicks * syminfo.mintick
-float evSize = real ? volume / math.max(1, math.round((high - low) / rowV)) * 2 : volume / math.max(1, math.round((high - low) / rowV))
-bool zEvent = barstate.isconfirmed and not na(avgVol) and (volume >= evVolK * avgVol or heavyD)
-var float zHi = na
-var float zLo = na
-var int zT = na
-var float zSize = na
-var string zKind = ""
-var float pzHi = na
-var float pzLo = na
-var bool zPosDone = false
-var int zRevUp = 0
-var int zRevDn = 0
-string zSig = ""
-int zDir = 0
-int zK = na
-if zoneOn and zEvent
-    pzHi := zHi
-    pzLo := zLo
-    zHi := high
-    zLo := low
-    zT := time_close
-    zSize := evSize
-    zKind := heavyD ? "ABSORPTION" : "LARGE_VOLUME"
-    zPosDone := false
-    zRevUp := 0
-    zRevDn := 0
-    zSig := "EVENT"
-    zDir := close >= hl2 ? 1 : -1
-else if zoneOn and barstate.isconfirmed and not na(zHi) and not na(zAtr5) and zAtr5 > 0
-    if not zPosDone and close >= zHi + 1.15 * zAtr5
-        zSig := "POSITION"
-        zDir := 1
-        zPosDone := true
-    else if not zPosDone and close <= zLo - 1.15 * zAtr5
-        zSig := "POSITION"
-        zDir := -1
-        zPosDone := true
-    else
-        int kDn = int(math.floor((zLo - close) / zAtr5))
-        int kUp = int(math.floor((close - zHi) / zAtr5))
-        if kDn >= 1 and kDn <= 3 and kDn > zRevDn
-            zSig := "REVERSION"
-            zDir := 1
-            zK := kDn
-            zRevDn := kDn
-        else if kUp >= 1 and kUp <= 3 and kUp > zRevUp
-            zSig := "REVERSION"
-            zDir := -1
-            zK := kUp
-            zRevUp := kUp
-if zSig != ""
-    string zd = zDir == 1 ? "LONG" : "SHORT"
-    alert('{"v":1,"secret":"' + secret + '","id":"' + syminfo.ticker + "-TIGHT-" + str.tostring(time_close) +
-          "-ZONE_" + zSig + "-" + zd + '","symbol":"' + syminfo.ticker + '","profile":"TIGHT","tf":"' + timeframe.period +
-          '","bar_time_ms":' + str.tostring(time_close) + ',"event":"ORDER_FLOW","direction":"' + zd +
-          '","order_flow":{"kind":"ZONE","entry":' + f_px(close) + ',"defended":' + f_px(zDir == 1 ? zLo : zHi) +
-          ',"delta_source":"' + dSrc + '","zone_signal":"' + zSig + '","event_zone_hi":' + f_px(zHi) +
-          ',"event_zone_lo":' + f_px(zLo) + ',"event_kind":' + f_q(zKind) + ',"event_time":' + str.tostring(zT) +
-          ',"event_size":' + str.tostring(zSize, "#") + ',"atr5":' + f_px(zAtr5) +
-          ',"rev_level":' + (na(zK) ? "null" : str.tostring(zK)) + ',"prior_event_hi":' + f_px(pzHi) +
-          ',"prior_event_lo":' + f_px(pzLo) + ',"rvol":' + (na(rvol) ? "null" : str.tostring(rvol, "#.##")) +
-          ',"range5_atr":' + (na(zAtr5) or zAtr5 <= 0 ? "null" : str.tostring(range5 / zAtr5, "#.##")) +
-          ',"tick":' + (na(tickV) ? "null" : str.tostring(math.round(tickV))) +
-          ',"context":' + f_q(ctx) + ',"key_level_type":' + f_q(f_keyLevel()) + ',"target_level":' + f_px(f_target(zDir, close)) + "}}",
-          alert.freq_once_per_bar_close)
+          ',"eth_vwap":' + f_px(ethVwap) + ',"key_level_type":' + f_q(cKey) + "}}",
+          entry1m ? alert.freq_once_per_bar : alert.freq_once_per_bar_close)
 
 plotshape(showMarks and sig == 1, "Order flow LONG", shape.triangleup, location.belowbar, color.new(#3B82F6, 0), size = size.tiny)
 plotshape(showMarks and sig == -1, "Order flow SHORT", shape.triangledown, location.abovebar, color.new(#D4AF37, 0), size = size.tiny)

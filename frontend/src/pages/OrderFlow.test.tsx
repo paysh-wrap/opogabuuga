@@ -29,9 +29,7 @@ const DATA: OrderFlowData = {
   ar: { enabled: false, paper_only: false, verified: false, layers: [
     { key: "ENVIRONMENT", on: true, rule: "trade only in EXPANSION / ROTATION" }, { key: "LOCATION", on: true, rule: "fib" },
     { key: "PATH", on: false, rule: "Asia" }, { key: "CONFIRMATION", on: true, rule: "absorption" }],
-    casper: [{ key: "PRICE_CONFIRMS", on: true, rule: "close away from the trapped side" }, { key: "CVD", on: false, rule: "CVD moves with the trade" }],
-    amt: [{ key: "CONTEXT", on: true, rule: "acceptance vs prior RTH value" }, { key: "LOCATION", on: true, rule: "key level" }, { key: "TARGET", on: false, rule: "next level" }], amt_enabled: true,
-    zone: [{ key: "EVENT", on: true, rule: "iceberg PROXY (no MBO data)" }, { key: "REVERSION", on: false, rule: "1/2/3 ATR" }], zone_enabled: true, zone_setting: "strategy.order_flow_cfg.zone_atr.enabled", zone_modes: ["POSITION"] },
+    casper: [{ key: "PRICE_CONFIRMS", on: true, rule: "close away from the trapped side" }, { key: "CVD", on: false, rule: "CVD moves with the trade" }] },
   skips: [{ time_ms: 125_000, direction: "SHORT", code: "OF_COMPRESSION", layer: "ENVIRONMENT", label: "Environment: compression", detail: null,
     ar: { env: "COMPRESSION", location_zone: null, fib: null, value_side: null, path_zone: null, path_side: null, delta_source: "est", confirm_time: null } }],
 };
@@ -62,11 +60,6 @@ test("Order Flow page labels every panel ESTIMATED, shows summary, profile and a
   expect(screen.getByTestId("of-casper")).toHaveTextContent("PRICE_CONFIRMS");
   expect(screen.getByTestId("of-casper")).toHaveTextContent("OFF (plan file switch)");
   expect(casperSummary(undefined)).toBe("none configured");
-  expect(screen.getByTestId("of-amt")).toHaveTextContent("AMT+ context → location (button ON)");
-  expect(screen.getByTestId("of-amt")).toHaveTextContent("CONTEXT");
-  expect(screen.getByTestId("of-zone-type")).toHaveTextContent("iceberg PROXY (no MBO data)");
-  expect(screen.getByTestId("of-zone-type")).toHaveTextContent("✓ POSITION");
-  expect(screen.getByTestId("of-zone-toggle")).toHaveTextContent("ON — turn off");
   expect(screen.getByTestId("of-footprint")).toBeInTheDocument();
   expect(document.title).toBe("Sabali's P.F · Order Flow");
 });
@@ -110,7 +103,7 @@ test("D109: TradingAgents advisor panel + TradingView indicator guide (webhook U
   expect(screen.getByTestId("of-ta-advisor")).toHaveTextContent("02:00 ET");
   expect(await screen.findByText("https://me.ngrok.app/api/webhook/tradingview")).toBeInTheDocument();
   const g = screen.getByTestId("of-guide");
-  for (const t of ["Pine Editor", "Add to chart", "MNQ1!", "Volume footprint", "Plus", "delta_source=est", "CME real-time data", "Any alert() function call", "{{alert message}}", "Open-ended", "per symbol"]) expect(g).toHaveTextContent(t);
+  for (const t of ["Pine Editor", "Add to chart", "MNQ1!", "Volume footprint", "Premium", "delta_source=est", "CME real-time data", "Any alert() function call", "{{alert message}}", "Open-ended", "per symbol"]) expect(g).toHaveTextContent(t);
   expect(g).toHaveTextContent("shown only on the Connections page");
   expect(screen.getByTestId("of-download")).toHaveAttribute("href", "/api/pine/orderflow");
   fireEvent.click(screen.getByTestId("of-ta-toggle"));

@@ -68,7 +68,7 @@ class OrderFlowFields(_M):
     """D95: one order-flow signal from pine/Paytience_OrderFlow.pine. stop/target are informational — the engine
     rebuilds them (engine/order_flow.py)."""
 
-    kind: Literal["ABSORPTION", "DELTA_DIVERGENCE", "STACKED_IMBALANCE", "SWEEP", "POC_MAGNET", "ZONE"]
+    kind: Literal["ABSORPTION", "DELTA_DIVERGENCE", "STACKED_IMBALANCE", "SWEEP", "POC_MAGNET"]
     entry: Decimal = Field(gt=0)
     defended: Decimal = Field(gt=0)
     stop: Decimal | None = None
@@ -93,32 +93,16 @@ class OrderFlowFields(_M):
     cvd_slope: Decimal | None = None
     open_vs_value: Literal["BELOW_VAL", "IN_VALUE", "ABOVE_VAH"] | None = None
     prior_va_width_atr: Decimal | None = Field(default=None, ge=0, le=100)
-    # D110 AMT+ (optional; with the AMT+ button on, a missing context / level skips OF_AMT_NO_CONTEXT / OF_AMT_NO_LEVEL)
+    # D247 key levels (the level the confirmation candle formed at) + reference levels
     prev_rth_vah: Decimal | None = Field(default=None, gt=0)
     prev_rth_val: Decimal | None = Field(default=None, gt=0)
     prev_rth_poc: Decimal | None = Field(default=None, gt=0)
     eth_vwap: Decimal | None = Field(default=None, gt=0)
-    context: Literal["ACCEPT_ABOVE", "ACCEPT_BELOW", "BALANCE"] | None = None
-    ctx_session: Literal["ASIA", "LONDON", "RTH"] | None = None
     key_level_type: (
-        Literal["ETH_VWAP", "PRIOR_VAH", "PRIOR_VAL", "PRIOR_POC", "LVN", "DELTA_OUTLIER", "PRIOR_HIGH", "PRIOR_LOW"]
+        Literal["ETH_VWAP", "PRIOR_VAH", "PRIOR_VAL", "PRIOR_POC", "PRIOR_HIGH", "PRIOR_LOW", "OVN_HIGH", "OVN_LOW",
+                "WEEK_HIGH", "WEEK_LOW", "LVN", "DELTA_OUTLIER"]
         | None
-    ) = None
-    target_level: Decimal | None = Field(default=None, gt=0)
-    # D111 ATR-zone type (kind ZONE): the event zone is an iceberg PROXY (footprint absorption / large volume)
-    zone_signal: Literal["EVENT", "POSITION", "REVERSION"] | None = None
-    event_zone_hi: Decimal | None = Field(default=None, gt=0)
-    event_zone_lo: Decimal | None = Field(default=None, gt=0)
-    event_kind: Literal["ABSORPTION", "LARGE_VOLUME"] | None = None
-    event_time: int | None = Field(default=None, gt=1_500_000_000_000, lt=4_000_000_000_000)
-    event_size: Decimal | None = Field(default=None, ge=0)
-    atr5: Decimal | None = Field(default=None, gt=0)
-    rev_level: int | None = Field(default=None, ge=1, le=3)
-    prior_event_hi: Decimal | None = Field(default=None, gt=0)
-    prior_event_lo: Decimal | None = Field(default=None, gt=0)
-    rvol: Decimal | None = Field(default=None, ge=0)
-    range5_atr: Decimal | None = Field(default=None, ge=0)
-    tick: int | None = Field(default=None, ge=-5000, le=5000)
+    ) = None  # fmt: skip
 
 
 class WebhookPayload(_M):

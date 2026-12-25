@@ -4,6 +4,8 @@ git checkout phase-5 && make install. Futures data: futures/*.csv → data/futur
 lint + typecheck clean. Read CLAUDE.md, docs/DECISIONS.md (D1–D36), docs/LUCID_RULES.md, docs/GOLD.md.
 
 
+## 2026-12-25 — D247 AR Model v2 on branch feature/ar-model-v2 (not merged, not released; UNVERIFIED): docs/results/ar_model_v2/REFINEMENTS.md
+
 ## 2026-12-08 evening — RELEASED + marketing (latest; GitHub branch ccr-b8332166-7u3hki is the source of truth)
 - Update button (desktop-latest) = e41af0d, desktop.yml run 48169511214, built 16:50 ET after the close, WITHOUT Part B.
   Contains D217–D227 (reconcile acts on confirmed mismatch, failed-second-leg booking, HyperFrames UI, security fixes:
