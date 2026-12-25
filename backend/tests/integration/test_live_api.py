@@ -56,7 +56,7 @@ def test_paper_sessions_count_clean_completed_sessions_of_active_strategies(auth
 
     st = authed.app.state
     h = st.rules
-    h.rules = h.rules.model_copy(update={"strategy": h.rules.strategy.model_copy(update={"noise": True})})
+    h.rules = h.rules.model_copy(update={"strategy": h.rules.strategy.model_copy(update={"noise": True, "order_flow": False})})
     now = clock.now()
     for d in range(1, 6):
         _paper_trade(st, now - timedelta(days=d))

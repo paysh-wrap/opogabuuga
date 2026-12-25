@@ -43,7 +43,7 @@ async def test_llm_key(
         headers = {"Authorization": f"Bearer {key}"}
     url = spec["models_url"]
     base = ""
-    if provider == "qwen":  # D116: the same endpoint TradingAgents + Vibe-Trading use (sk-ws- keys: own endpoint)
+    if provider == "qwen":  # D116: the same endpoint TradingAgents uses (sk-ws- keys: own endpoint)
         try:
             base = qwen_base_url(base_url)
         except ValueError as e:
@@ -150,22 +150,6 @@ async def _crosstrade(v: dict[str, str], http: httpx.AsyncClient) -> TestResult:
     return TestResult(False, f"HTTP {r.status_code} {err}".strip())
 
 
-async def _vibetrading(v: dict[str, str], http: httpx.AsyncClient) -> TestResult:
-    """D53: Vibe-Trading must be installed (.venv-vt) and its LLM key must work."""
-    from app.bias.vibe_trading import executable
-    from app.settings import get_settings
-
-    if not executable(get_settings().vt_root).exists():
-        return TestResult(False, "Vibe-Trading not installed — run start.py (or make vibetrading) once")
-    p = v.get("llm_provider", "anthropic")
-    if p in ("anthropic", "qwen"):
-        mine = (qwen_model("quick", v.get("model", "")),)
-        return await test_llm_key(p, v["api_key"], http, v.get("qwen_base_url", ""), mine)
-    url = {"openrouter": "https://openrouter.ai/api/v1/key", "openai": "https://api.openai.com/v1/models"}[p]
-    r = await http.get(url, headers={"Authorization": f"Bearer {v['api_key']}"})
-    return _status_msg(r, f"{p} key accepted")
-
-
 async def _github_updates(v: dict[str, str], http: httpx.AsyncClient) -> TestResult:
     """D88: read-only check that the token can see the repo (never returns the token)."""
     from app.updater import REPO
@@ -179,7 +163,6 @@ async def _github_updates(v: dict[str, str], http: httpx.AsyncClient) -> TestRes
 
 TESTERS: dict[str, Tester] = {
     "github_updates": _github_updates,
-    "vibetrading": _vibetrading,
     "crosstrade": _crosstrade,
     "alpha_vantage": _alpha_vantage,
     "fred": _fred,

@@ -38,7 +38,7 @@ LOOKBACK_DAYS = 400  # paper sessions older than this are not counted
 
 def active_strategies(r: RulesConfig) -> set[str]:
     st = r.strategy
-    on = {"NOISE": st.noise, "PM_FADE": st.pm_fade, "AI_BIAS": st.ai_bias, "AI_DUO": st.ai_duo}
+    on = {"NOISE": st.noise, "PM_FADE": st.noise and st.pm_fade, "AI_DUO": st.ai_duo}
     on["ORDER_FLOW"] = st.order_flow
     on["JJ_FPT"] = st.jj_fpt
     on["GALA_PA"] = st.gala_pa

@@ -12,7 +12,7 @@
  *   clock sync     – pre-flight clock drift < 2 s (§13)
  *   pre-flight     – the server refuses SEMI/FULL automation unless the last pre-flight passed
  * Optional (normal colour, NEVER block starting/arming — D99): Discord/notifications, AI keys (TradingAgents daily
- * bias, Vibe-Trading, Alpha Vantage, FRED), Trading-R1, Databento/OpenBB/Fincept data, Lucid dashboard link, GitHub
+ * bias, Alpha Vantage, FRED), Trading-R1, Databento/OpenBB/Fincept data, Lucid dashboard link, GitHub
  * updates. Missing daily bias only makes bias-dependent strategies skip with a notice (server: pre-flight "bias" is a
  * warning, not a failure).
  */

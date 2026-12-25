@@ -66,10 +66,9 @@ def _struct(r: Any) -> list[dict[str, Any]]:
 def describe(r: Any) -> list[dict[str, Any]]:
     """PURE: every kept strategy with its own gates (evaluation order) + exit rules, from the live config `r`."""
     st = r.strategy
-    nc, pf, ab, du, of = (
+    nc, pf, du, of = (
         st.noise_cfg,
         st.pm_fade_cfg,
-        st.ai_bias_cfg,
         st.ai_duo_cfg,
         st.order_flow_cfg,
     )
@@ -94,7 +93,7 @@ def describe(r: Any) -> list[dict[str, Any]]:
         _g(
             "AI_PROVEN",
             "AI block (advisory until proven)",
-            f"Blocks only when both AIs agree strongly against the side AND the record proves "
+            f"Blocks only when TradingAgents is strongly against the side AND the record proves "
             f"≥ {float(st.ai_gate_min_accuracy):.0%}.",
             ("BIAS_PROVEN_AGAINST",),
         ),
@@ -118,31 +117,17 @@ def describe(r: Any) -> list[dict[str, Any]]:
         _g("STOP", "Stop", f"Fixed ${pf.stop_usd} stop; target VWAP.", (), "exit"),
         _g("FLAT", "Flat", f"Closed on the {pf.flat_at} ET bar.", (), "exit"),
     ]
-    ai = [
-        _g("ENTRY_TIME", "Decision bar", f"Bar closing {ab.entry_time} ET, one per day."),
-        _g("AI_CALL", "AI call today", "A TradingAgents + Vibe-Trading call is stored for today."),
-        _g("AI_AGREE", "Both AIs agree strongly", "No trade when they disagree or are not strong."),
-        _win(r, ab.symbol),
-        _lucid_step(),
-        _g("STOP", "Stop", f"{ab.stop_pct:%} stop.", (), "exit"),
-        _g("FLAT", "Flat", f"Closed on the {ab.flat_at} ET bar.", (), "exit"),
-    ]
     wins = ", ".join(f"{m} {a}–{b}" for m, (a, b) in sorted(du.windows.items()) if m in du.markets)
     excl = ", ".join(f"{a}–{b}" for a, b in du.excluded)
     duo = [
         _g("DUO_TIME", "Entry window", f"{wins} ET; bars touching {excl or 'nothing'} never trigger; once a day."),
         _g(
-            "AI_AGREE",
-            "Both AIs agree",
-            f"Same side, TradingAgents strong, Vibe-Trading confidence ≥ {du.vt_min_conf}.",
-            ("AI_MISSING", "AI_TA_MISSING", "AI_VT_MISSING", "AI_NEUTRAL", "AI_DISAGREE", "AI_NOT_STRONG"),
-        ),
-        _g(
             "RESEARCH",
-            "MGC research setup",
-            f"MGC: TradingAgents setup valid (confidence ≥ {st.ta_mgc_cfg.min_confidence}), not expired, "
-            "price inside the entry zone.",
+            "TradingAgents setup",
+            f"Today's TradingAgents setup valid (confidence ≥ {st.ta_mgc_cfg.min_confidence}), levels in the futures "
+            "price, not expired, price inside the entry zone. No setup = no trade.",
             (
+                "RESEARCH_MISSING",
                 "RESEARCH_FAILED",
                 "RESEARCH_NO_TRADE",
                 "SETUP_MALFORMED",
@@ -150,24 +135,20 @@ def describe(r: Any) -> list[dict[str, Any]]:
                 "SETUP_LEVELS_INVALID",
                 "SETUP_CONF_LOW",
                 "SETUP_EXPIRED",
+                "SETUP_PRICE_MISMATCH",
                 "SETUP_INVALIDATED",
                 "TARGET_REACHED",
                 "NO_ENTRY_IN_ZONE",
+                "FEED_GAP",
             ),
-        ),
-        _g(
-            "PULLBACK",
-            "VWAP pullback",
-            f"A {du.bar_minutes}-min bar tags VWAP and closes back on the AI side.",
-            ("NO_PULLBACK", "FEED_GAP"),
         ),
         _g(
             "PLAN",
             "Stop + R:R",
-            f"Structure stop (capped at the NOISE stop), target {du.rr_target}R, ≥ {du.rr_min}R.",
+            f"Stop beyond the invalidation (capped at the NOISE stop), TradingAgents' target, ≥ {du.rr_min}R.",
             ("STOP_INVALID", "STOP_TOO_TIGHT", "STOP_TOO_WIDE", "RR_BELOW_MIN"),
         ),
-        _g("WINDOW", "Market enabled", f"Market in AI Duo markets ({', '.join(du.markets)}).", WINDOW_CODES),
+        _g("WINDOW", "Market enabled", f"Market in TradingAgents markets ({', '.join(du.markets)}).", WINDOW_CODES),
         _lucid_step(),
         _g("MANAGE", "Management", f"BE at {du.be_r}R, trail from {du.trail_start_r}R.", (), "exit"),
         _g("FLAT", "Flat", f"Closed on the {du.flat_at} ET bar.", (), "exit"),
@@ -227,9 +208,8 @@ def describe(r: Any) -> list[dict[str, Any]]:
     ]
     return [
         {"key": "noise", "name": "NOISE", "on": st.noise, "symbols": [nc.symbol], "gates": noise},
-        {"key": "pm_fade", "name": "Afternoon fade", "on": st.pm_fade, "symbols": [pf.symbol], "gates": fade},
-        {"key": "ai_bias", "name": "AI only", "on": st.ai_bias, "symbols": [ab.symbol], "gates": ai},
-        {"key": "ai_duo", "name": "AI Duo", "on": st.ai_duo, "symbols": list(du.markets), "gates": duo},
+        {"key": "pm_fade", "name": "Afternoon fade", "on": st.noise and st.pm_fade, "symbols": [pf.symbol], "gates": fade},
+        {"key": "ai_duo", "name": "TradingAgents", "on": st.ai_duo, "symbols": list(du.markets), "gates": duo},
         {
             "key": "order_flow",
             "name": "Order Flow",

@@ -109,7 +109,7 @@ class TradingAgentsAdapter:
         quick = quick or best.get("quick") or (opts.get("quick") or [""])[0]
         deep = deep or best.get("deep") or (opts.get("deep") or [""])[0]
         env = {spec["env"]: creds["api_key"], "TRADINGAGENTS_LLM_PROVIDER": provider}
-        if provider == "qwen":  # D116: same base URL + model ids as Vibe-Trading and the connection test
+        if provider == "qwen":  # D116: same base URL + model ids as the connection test
             base = qwen_base_url(creds.get("qwen_base_url") or "")
             env["DASHSCOPE_BASE_URL"] = base
             # TradingAgents' qwen provider ignores DASHSCOPE_BASE_URL (no base_url_env in its provider registry): the
@@ -145,8 +145,8 @@ class TradingAgentsAdapter:
 
 
 def used_models(*envs: dict[str, str] | None) -> list[str]:
-    """D116: the model ids a run was started with (TradingAgents quick/deep, Vibe-Trading) — named in LLM errors."""
-    keys = ("TRADINGAGENTS_QUICK_THINK_LLM", "TRADINGAGENTS_DEEP_THINK_LLM", "LANGCHAIN_MODEL_NAME")
+    """D116: the model ids a run was started with (TradingAgents quick/deep) — named in LLM errors."""
+    keys = ("TRADINGAGENTS_QUICK_THINK_LLM", "TRADINGAGENTS_DEEP_THINK_LLM")
     return [e[k] for e in envs if e for k in keys if e.get(k)]
 
 

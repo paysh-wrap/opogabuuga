@@ -19,16 +19,29 @@ _SETUP = re.compile(r"TA_SETUP\s*(\{.*\})", re.S)
 REPORT_KEYS = ("market_report", "sentiment_report", "news_report", "fundamentals_report", "investment_plan")
 
 
+MARKETS = {
+    "MNQ": ("Micro Nasdaq-100", "0.25", "mega-cap tech earnings and guidance, rates and the Fed, CPI / jobs, "
+            "risk sentiment, and trend / key levels"),
+    "MGC": ("Micro Gold", "0.10", "US dollar / DXY, real yields, Fed and CPI (macro calendar below), risk sentiment, "
+            "and trend / key levels"),
+}  # fmt: skip
+
+
 def research_prompt(req: dict[str, Any], decision: str, reports: dict[str, Any]) -> str:
-    """D84: gold-focused structured-setup request (the app validates every number; the model only proposes)."""
-    ctx = json.dumps(req.get("context") or {}, default=str)[:3000]
+    """D84 / D252: structured-setup request (the app validates every number; the model only proposes)."""
+    context = req.get("context") or {}
+    ctx = json.dumps(context, default=str)[:3000]
     rep = json.dumps(reports, default=str)[:6000]
+    market = str(req.get("market") or "MGC")
+    name, tick, drivers = MARKETS.get(market, MARKETS["MGC"])
     return (
-        f"You are a gold futures research desk. Market: {req.get('market', 'MGC')} (Micro Gold, tick 0.10) via proxy "
-        f"{req.get('ticker')}; session date {req.get('date')} (US/Eastern). Weigh the gold drivers: US dollar / DXY, "
-        "real yields, Fed and CPI (macro calendar below), risk sentiment, and trend / key levels. "
+        f"You are a futures research desk. Market: {market} ({name} futures, tick {tick}); research proxy "
+        f"{req.get('ticker')}; session date {req.get('date')} (US/Eastern). The CURRENT {market} FUTURES price is "
+        f"{context.get('futures_price', 'unknown')}. Every price you give (entry, invalidation, target, lock) MUST be "
+        f"a {market} futures price on that scale, never the {req.get('ticker')} ETF price. "
+        f"Weigh the drivers: {drivers}. "
         f"Context (prices, calendar): {ctx}. TradingAgents' own analysis: decision={decision[:2500]!r} reports={rep}. "
-        "Propose ONE intraday setup for the London open to 11:30 ET, or none. Reward-to-risk is measured from the "
+        "Propose ONE intraday setup for 09:36 to 11:30 ET, or none. Reward-to-risk is measured from the "
         "entry zone to the invalidation price: set the target at about 2R (1:2 preferred, never below 1.5R). "
         "Finish with exactly one line, nothing after it:\n"
         'TA_SETUP {"side": "LONG" or "SHORT" or "NONE", "confidence": integer 0-100, "entry_low": number, '

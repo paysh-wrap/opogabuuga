@@ -54,44 +54,23 @@ CATALOG: list[dict[str, object]] = [
         "1-minute bars.",
     },
     {
-        "key": "ai_bias",
-        "name": "AI only — TradingAgents + Vibe-Trading (MNQ)",
-        "source": "D56: both tools must agree strongly on the day's side; enter 09:31, 0.5% stop, flat 16:00",
-        "verified": False,
-        "status": "UNVERIFIED",
-        "win_pct": None,
-        "profit_factor": None,
-        "usd_per_trade": None,
-        "trades_per_week": 1.35,
-        "held_out_trades": 0,
-        "pro25k_pass_pct": None,
-        "pro25k_bust_pct": None,
-        "period": "NOT back-testable (LLMs can't be run on past dates). Hindsight 1y MNQ, 1 micro, per trade: "
-        "perfect call +$267 (PF 5.3) · 70% +$111 · 60% +$59 · 55% +$33 · 50% +$8. Real LLM accuracy ≈ 50–55%.",
-        "note": "Only trades on days both tools agree (~27% of days). Real results build in the AI ledger; "
-        "the AI bias stays advisory until the ledger proves ≥ 70% accuracy.",
-    },
-    {
         "key": "ai_duo",
-        "name": "AI Duo — both AIs agree, VWAP pullback entry (MNQ + MGC)",
-        "source": "D83: TradingAgents + Vibe-Trading must pick the same side (Vibe only gives an opinion); first "
-        "5-min VWAP pullback close 03:00–11:30 ET (09:30–09:35 excluded); structure stop capped at the NOISE $ "
-        "stop; 2.0R target (floor 1.5R); 1 micro; MNQ and MGC",
+        "name": "TradingAgents — second main strategy (MNQ + MGC) — UNVERIFIED",
+        "source": "D252: side, entry zone, stop and target come only from the TradingAgents research setup (MNQ via "
+        "QQQ, MGC via GLD, levels in the futures price); 1 micro, one trade per market a day",
         "verified": False,
         "status": "UNVERIFIED",
         "win_pct": None,
         "profit_factor": None,
         "usd_per_trade": None,
-        "trades_per_week": 1.35,
+        "trades_per_week": None,
         "held_out_trades": 0,
         "pro25k_pass_pct": None,
         "pro25k_bust_pct": None,
-        "period": "NOT back-testable (LLM calls can't be run on past dates). Needs ~27% of days where both agree; "
-        "break-even win rate at 2R is about 38%.",
-        "note": "Window 03:00 (London open) → 11:30 ET and markets MNQ / MGC are editable in My Settings (MGC: AI "
-        "Duo only, NOISE stays MNQ). Never trades when the AIs disagree, either fails or says NEUTRAL; never "
-        "opposite a NOISE position (hedge lock: NOISE open → Duo skips, Duo open first → NOISE blocked, same-bar "
-        "tie → NOISE wins). Every day logs a decision with a reason code. Unverified (not back-testable).",
+        "period": "NOT back-testable (LLM calls can't be run on past dates).",
+        "note": "No setup = no trade. A setup far from the live futures price is refused. News blackout, hedge lock, "
+        "daily loss limit, loss-limit room, stop cap and the 1.5R floor all apply. Every day logs a decision with a "
+        "reason code.",
     },
     {
         "key": "order_flow",

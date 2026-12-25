@@ -15,7 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.bias import vibe_trading as vt
 from app.bias.tradingagents_adapter import TradingAgentsAdapter, llm_error, map_rating
 from app.models import ApiCredential, BiasDecision
 
@@ -39,9 +38,6 @@ def _done(s: Session, sess: date, proxy: str) -> bool:
     return row is not None and row.mapped in OK
 
 
-MARKET_OF = {"GLD": "Micro Gold futures (MGC)", "QQQ": "Micro Nasdaq-100 futures (MNQ)"}
-
-
 async def run_bias(
     s: Session,
     ta: TradingAgentsAdapter,
@@ -50,12 +46,10 @@ async def run_bias(
     clock: Any,
     sess: date,
     notify: Any,
-    vt_root: Any = None,
-    context: dict[str, Any] | None = None,
     only: list[str] | None = None,
     refresh: bool = False,
 ) -> dict[str, str]:
-    """TradingAgents (backbone) per proxy, then the D53 blend with Vibe-Trading (optional, can only unblock).
+    """TradingAgents per proxy (the only AI source, D252).
     `only` limits the run to these proxies (D109: the Order Flow advisor reuses this job for its own markets).
     `refresh` (D160, AR pre-session runs) re-runs a proxy that already has a call today; a failed re-run keeps the old
     call."""
@@ -64,7 +58,6 @@ async def run_bias(
     # logins, trading and every other write failed with "internal error".
     s.commit()
     cred = s.execute(select(ApiCredential).where(ApiCredential.provider == "tradingagents")).scalar_one_or_none()
-    vcred = s.execute(select(ApiCredential).where(ApiCredential.provider == "vibetrading")).scalar_one_or_none()
     out: dict[str, str] = {}
     for proxy in proxies(rules) if only is None else only:
         if _done(s, sess, proxy) and not refresh:
@@ -87,56 +80,17 @@ async def run_bias(
         if refresh and alert and _done(s, sess, proxy):  # D160: a failed re-run never replaces a good call of the day
             out[proxy] = mapped
             continue
-        note, label = "", raw
-        if vcred is not None and vt_root is not None and not alert:  # D53: second opinion, can only unblock
-            from pathlib import Path
-
-            venv: dict[str, str] | None = None
-            try:
-                venv = vt.env_for(vault.open(vcred.ciphertext))
-            except (ValueError, KeyError) as e:
-                outlook, status = None, f"credentials: {type(e).__name__}"
-            else:
-                sym = next(
-                    (
-                        k
-                        for k, i in rules.instruments.items()
-                        if (i.enabled or (rules.strategy.ai_duo and k in rules.strategy.ai_duo_cfg.markets))
-                        and i.bias_proxy == proxy
-                    ),
-                    proxy,
-                )
-                outlook, status = await vt.run(
-                    vt.executable(Path(vt_root)),
-                    venv,
-                    vt.prompt(proxy, MARKET_OF.get(proxy, sym), sess.isoformat(), (context or {}).get(sym)),
-                    Path(vt_root) / "data" / "vibe-trading",
-                )
-            mapped, note = vt.blend(mapped, outlook)  # type: ignore[assignment]
-            if outlook is not None:
-                label = f"{raw}·VT {outlook.direction} {outlook.confidence}"
-                note += f" — VT: {outlook.reason}"
-            else:
-                status = llm_error(str(status), "vibe-trading", venv)
-                note += f" ({status})"
-                notify(
-                    "warn",
-                    f"Vibe-Trading gave no call for {proxy}",
-                    f"{status} — today's ledger call is TradingAgents only",
-                )
         s.add(
             BiasDecision(
                 session_date=sess,
                 proxy=proxy,
-                raw_rating=label[:32],
+                raw_rating=raw[:32],
                 mapped=mapped,
-                reasoning=(reasoning + ("\n\n[Blend] " + note if note else ""))[:20000],
+                reasoning=reasoning[:20000],
                 version=version,
             )
         )
-        audit.record(
-            s, clock, "bias", "bias.decided", proxy, {"raw": label[:32], "mapped": mapped, "blend": note[:200]}
-        )
+        audit.record(s, clock, "bias", "bias.decided", proxy, {"raw": raw[:32], "mapped": mapped})
         if alert:
             notify("error", f"Bias {proxy}: NO TRADE today", f"{raw}: {reasoning[:200]}")
         out[proxy] = mapped
@@ -146,7 +100,7 @@ async def run_bias(
 
 
 def openbb_context(state: Any) -> dict[str, Any]:
-    """D53: OpenBB daily data (already fetched for the Markets panel) → per-market context for Vibe-Trading:
+    """D53: OpenBB daily data (already fetched for the Markets panel) → per-market context for the research run:
     last close, day change %, 20-day average and which side of it price is. Empty when OpenBB isn't running."""
     feed = getattr(state, "openbb", None)
     out: dict[str, Any] = {}

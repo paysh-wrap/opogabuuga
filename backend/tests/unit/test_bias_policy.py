@@ -4,16 +4,11 @@ MGC, MNQ = Policy(bias_matters=True), Policy(bias_matters=False)
 GOOD = LedgerStats(40, 0.75, 0.20, 0.62)
 
 
-def test_combine_agreement_strong():
-    c = combine("BUY", "LONG", 80, MGC)
+def test_combine_tradingagents_only():
+    c = combine("BUY", MGC)
     assert c.direction == 1 and c.agree_strong and 0.5 < c.prob_up < 0.7
-
-
-def test_combine_disagreement_not_strong():
-    assert not combine("BUY", "SHORT", 90, MGC).agree_strong
-    assert not combine("OVERWEIGHT", "LONG", 90, MGC).agree_strong
-    assert not combine("BUY", "LONG", 59, MGC).agree_strong
-    assert combine(None, None, None, MGC) == Call(0, 0.5, False)
+    assert not combine("OVERWEIGHT", MGC).agree_strong
+    assert combine(None, MGC) == Call(0, 0.5, False)
 
 
 def test_gate_mnq_never_blocks():

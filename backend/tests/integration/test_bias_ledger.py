@@ -34,9 +34,9 @@ def _call(s, d: date, label: str):
 
 
 def test_parse_label():
-    assert L.parse_label("BUY·VT SHORT 85") == ("BUY", "SHORT", 85)
-    assert L.parse_label("HOLD") == ("HOLD", None, None)
-    assert L.parse_label("") == ("", None, None)
+    assert L.parse_label("BUY·VT SHORT 85") == "BUY"  # D252: an old Vibe suffix is ignored
+    assert L.parse_label("HOLD") == "HOLD"
+    assert L.parse_label("") == ""
 
 
 def test_ledger_scores_and_proves(client):
@@ -74,7 +74,6 @@ def test_strategies_endpoint(authed):
     assert keys == [
         "pm_fade",
         "noise",
-        "ai_bias",
         "ai_duo",
         "order_flow",
         "jj_fpt",
@@ -108,13 +107,9 @@ def test_strategies_endpoint(authed):
     assert noise["setting"] == "strategy.noise"
     assert body["noise_warmup"]["ready"] is False and body["noise_warmup"]["needed"] == 10
     # the button saves through versioned My Settings
-    r = authed.put("/api/risk/settings", json={"changes": {"strategy.noise": True}, "note": "test"})
+    r = authed.put("/api/risk/settings", json={"changes": {"strategy.noise": True, "strategy.order_flow": False}, "note": "test"})
     assert r.status_code == 200, r.text
     assert authed.get("/api/strategies").json()["strategies"][1]["enabled"] is True
-    r = authed.put("/api/risk/settings", json={"changes": {"strategy.ai_bias": True}, "note": "test"})
-    assert r.status_code == 200, r.text
-    ai = authed.get("/api/strategies").json()["strategies"][2]
-    assert ai["enabled"] is True and ai["win_pct"] is None and ai["status"] == "UNVERIFIED"
 
 
 def test_ai_threshold_from_config_and_no_generic_gate_chain(authed):

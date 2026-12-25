@@ -177,14 +177,15 @@ strategy:   # D63: per-account auto size (size_table). Previous: D58 (user 2026-
     - {account_size: 100000, max_contracts: 2}   # 100K x2 pass/bust 83/15 vs x3 69/31, x4 58/42 (7.5 yr, Mondays off)
     - {account_size: 150000, max_contracts: 3}   # 150K x3 83/15 vs x4 75/24
   ai_bias_cfg: {contracts: 2, max_risk_usd: 600}   # floor(MLL ratio); budget 30% of MLL at the 0.5% stop (25K: none = unchanged); UNVERIFIED
-  ai_duo_cfg: {contracts: 2}         # floor(MLL ratio); D85 max_risk_usd $250 per trade (user, all sizes) and 150K max_qty 4 unchanged; UNVERIFIED
-  noise: true
+  ai_duo_cfg: {contracts: 1, max_qty: 1, max_open_positions: 1, paper_only: false}   # D252 TradingAgents: 1 micro, live-capable behind every live gate; D85 $250 per trade cap unchanged; UNVERIFIED
+  noise: false
   pm_fade: true
-  order_flow: false   # D95: Order Flow button (UNVERIFIED, paper accounts only, default OFF)
+  order_flow: true   # D252: MAIN strategy, default ON (UNVERIFIED)
   order_flow_cfg:   # D96 (user 2026-11-11): MGC on for ORDER FLOW only; instruments.MGC.enabled stays false (every other strategy keeps MGC off). Data: Databento MGC.v.0 (volume roll), never MGC.c.0
     contracts: 2                # D247: micros at a ~50 pt MNQ stop ($100 each) ≈ 10% of the MLL per trade; UNVERIFIED
+    paper_only: false           # D252 (user 2026-12-25): live-capable; every live gate still applies; UNVERIFIED
     max_risk_usd: 600          # D247: per-trade cap; 1 contract over it = skip
-    max_loss_usd: 250         # D248: most one trade may lose; 2 losses stay well under the daily loss limit
+    max_loss_usd: 187         # D248, -25 % D252 (user): most one trade may lose
     brake_below: 0.5          # D115 1 micro while (equity - MLL) < 50% of the MLL (the size-table brake)
     instruments: [MNQ, MGC]
     max_risk_ticks: 240       # D247: ~60 pt MNQ stop beyond a 5-minute absorption

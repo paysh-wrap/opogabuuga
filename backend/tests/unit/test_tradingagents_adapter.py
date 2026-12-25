@@ -74,7 +74,6 @@ async def test_parent_api_keys_not_leaked_to_runner(tmp_path, monkeypatch):
 
 def test_qwen_shared_models_url_and_denied_error(monkeypatch):
     """D116: TradingAgents + Vibe-Trading resolve the SAME Qwen model ids and base URL; a 403 names the model."""
-    from app.bias import vibe_trading as vt
     from app.bias.tradingagents_adapter import llm_error, used_models
     from app.connections.registry import QWEN_DEFAULT_BASE_URL, explain_llm_error, qwen_base_url, qwen_model
 
@@ -82,16 +81,14 @@ def test_qwen_shared_models_url_and_denied_error(monkeypatch):
     monkeypatch.delenv("PAYTIENCE_QWEN_QUICK_MODEL", raising=False)
     assert qwen_base_url() == QWEN_DEFAULT_BASE_URL
     ta = TradingAgentsAdapter.env_for({"llm_provider": "qwen", "api_key": "sk-ws-1"}, None)
-    v = vt.env_for({"llm_provider": "qwen", "api_key": "sk-ws-1"})
-    assert v["LANGCHAIN_MODEL_NAME"] == ta["TRADINGAGENTS_QUICK_THINK_LLM"] == qwen_model("quick")
-    assert v["DASHSCOPE_BASE_URL"] == ta["DASHSCOPE_BASE_URL"] == QWEN_DEFAULT_BASE_URL
+    assert ta["TRADINGAGENTS_QUICK_THINK_LLM"] == qwen_model("quick")
+    assert ta["DASHSCOPE_BASE_URL"] == QWEN_DEFAULT_BASE_URL
     monkeypatch.setenv("PAYTIENCE_QWEN_BASE_URL", "https://ws.example/compatible-mode/v1/")
     monkeypatch.setenv("PAYTIENCE_QWEN_QUICK_MODEL", "qwen-plus")
     ta = TradingAgentsAdapter.env_for({"llm_provider": "qwen", "api_key": "k"}, None)
-    v = vt.env_for({"llm_provider": "qwen", "api_key": "k"})
-    assert ta["DASHSCOPE_BASE_URL"] == v["DASHSCOPE_BASE_URL"] == "https://ws.example/compatible-mode/v1"
-    assert ta["TRADINGAGENTS_QUICK_THINK_LLM"] == v["LANGCHAIN_MODEL_NAME"] == "qwen-plus"
-    msg = llm_error("Error code: 403 - Access to model denied", "qwen", ta, v)
+    assert ta["DASHSCOPE_BASE_URL"] == "https://ws.example/compatible-mode/v1"
+    assert ta["TRADINGAGENTS_QUICK_THINK_LLM"] == "qwen-plus"
+    msg = llm_error("Error code: 403 - Access to model denied", "qwen", ta)
     assert "qwen-plus" in msg and "qwen3.8-max" in msg and "denied" in msg
     assert used_models(None) == []
     assert explain_llm_error("timeout", "qwen", ["m"]) == "timeout"
@@ -103,14 +100,12 @@ def test_qwen_workspace_base_url_field_is_used_and_limited(monkeypatch):
     https aliyuncs.com / alibabacloud.com addresses are accepted so the key cannot be sent elsewhere."""
     import pytest
 
-    from app.bias import vibe_trading as vt
     from app.connections.registry import qwen_base_url
 
     monkeypatch.delenv("PAYTIENCE_QWEN_BASE_URL", raising=False)
     ws = "https://ws-abc.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/"
     creds = {"llm_provider": "qwen", "api_key": "sk-ws-1", "qwen_base_url": ws}
     assert TradingAgentsAdapter.env_for(creds, None)["DASHSCOPE_BASE_URL"] == ws.rstrip("/")
-    assert vt.env_for(creds)["DASHSCOPE_BASE_URL"] == ws.rstrip("/")
     for bad in (
         "http://dashscope-intl.aliyuncs.com/x",
         "https://evil.example/v1",
@@ -182,23 +177,6 @@ async def test_child_env_is_an_allowlist_not_a_denylist(tmp_path, monkeypatch):
     assert child["DASHSCOPE_API_KEY"] == "run-key" and child["TRADINGAGENTS_LLM_PROVIDER"] == "qwen"
     assert child["TRADINGAGENTS_RESULTS_DIR"] == "/r" and child["PATH"] == "/usr/bin:/bin"
     assert json.dumps(child).count("master-secret") == 0
-
-
-async def test_vibe_trading_child_env_is_scrubbed(tmp_path, monkeypatch):
-    import stat
-
-    from app.bias import vibe_trading as vt
-
-    monkeypatch.setenv("PAYTIENCE_MASTER_KEY", "master-secret")
-    monkeypatch.setenv("PATH", "/usr/bin:/bin")
-    out = tmp_path / "env.txt"
-    exe = tmp_path / "vibe-trading"
-    exe.write_text(f"#!/bin/sh\nenv > {out}\n")
-    exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
-    await vt.run(exe, {"ANTHROPIC_API_KEY": "run-key"}, "hi", tmp_path / "home", timeout_s=20)
-    text = out.read_text()
-    assert "PAYTIENCE_MASTER_KEY" not in text and "master-secret" not in text
-    assert "ANTHROPIC_API_KEY=run-key" in text and "PATH=/usr/bin:/bin" in text
 
 
 def test_qwen_base_url_reaches_tradingagents_through_its_own_setting():

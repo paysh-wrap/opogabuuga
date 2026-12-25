@@ -1,31 +1,43 @@
-"""D84 TradingAgents MGC research job: gold-driver research → structured setup, then Vibe-Trading's opinion on MGC.
+"""D84 / D252 TradingAgents research job: per enabled market (MNQ via QQQ, MGC via GLD) → one structured setup whose
+levels are in the FUTURES price (the live price is put in the research context).
 
-Reuses the EXISTING TradingAgents and Vibe-Trading connections (API Keys page store, ta_runner / .venv-ta and .venv-vt
-subprocesses) — no new key. No key = "AI key not connected" and nothing runs (no crash, no row). Each report + decision
-is stored in the bias ledger as a BiasDecision with proxy `GLD.RS` (like backfill `QQQ.BF`: never counted toward the
-live accuracy proof). `reasoning` holds JSON {"setup", "vt", "report", "error"}.
+Reuses the existing TradingAgents connection (ta_runner / .venv-ta subprocess). No key = "AI key not connected" and
+nothing runs. Each report + setup is stored in the bias ledger as a BiasDecision with proxy `<proxy>.RS` (like
+backfill `QQQ.BF`: never counted toward the live accuracy proof). `reasoning` holds JSON {"setup", "report", "error"}.
 """
 
 from __future__ import annotations
 
 import json
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.bias import vibe_trading as vt
 from app.bias.tradingagents_adapter import TradingAgentsAdapter
-from app.models import ApiCredential, BiasDecision
+from app.models import ApiCredential, Bar, BiasDecision
 
 RETRY_EVERY_MIN = 30
 NOT_CONNECTED = "AI key not connected"
+PRICE_MAX_AGE = timedelta(hours=24)
 
 
 def research_proxy(cfg_proxy: str) -> str:
     return f"{cfg_proxy}.RS"  # BiasDecision.proxy is 8 chars: GLD.RS
+
+
+def futures_price(s: Session, symbol: str, now: datetime) -> Decimal | None:
+    """Close of the newest stored 1-minute bar (at most 24 h old) of the futures market itself; None = no price."""
+    row = s.execute(
+        select(Bar)
+        .where(Bar.symbol == symbol, Bar.tf == "1", Bar.close_time <= now, Bar.close_time > now - PRICE_MAX_AGE)
+        .order_by(Bar.close_time.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    return None if row is None else row.c
 
 
 def connected(s: Session) -> bool:
@@ -75,20 +87,23 @@ async def run_research(
     clock: Any,
     sess: date,
     notify: Any,
-    vt_root: Any = None,
+    market: str,
+    price: Decimal,
     context: dict[str, Any] | None = None,
     calendar: list[str] | None = None,
 ) -> str:
-    """One research run: 'NOT_CONNECTED' | 'ERROR' | 'STORED'. A missing key or a runner failure never raises."""
-    cfg = rules.strategy.ta_mgc_cfg
+    """One research run for one market: 'NOT_CONNECTED' | 'ERROR' | 'STORED'. A missing key or a runner failure never
+    raises."""
+    proxy = rules.instrument(market).bias_proxy
     cred = s.execute(select(ApiCredential).where(ApiCredential.provider == "tradingagents")).scalar_one_or_none()
     if cred is None:
         return "NOT_CONNECTED"
-    vcred = s.execute(select(ApiCredential).where(ApiCredential.provider == "vibetrading")).scalar_one_or_none()
+    s.commit()  # SQLite has ONE writer: never hold a write transaction across a TradingAgents run
     err, setup, report, version = "", None, "", ""
+    ctx = {**(context or {}), "futures_symbol": market, "futures_price": str(price), "calendar": calendar or []}
     try:
         env = TradingAgentsAdapter.env_for(vault.open(cred.ciphertext), None)
-        res = await ta.research(cfg.proxy, sess, env, "MGC", {**(context or {}), "calendar": calendar or []})
+        res = await ta.research(proxy, sess, env, market, ctx)
     except (ValueError, KeyError) as e:
         res, err = None, f"credentials: {type(e).__name__}"
     if res is not None:
@@ -100,49 +115,21 @@ async def run_research(
             )
         else:
             err = str(res.data.get("error", "research failed"))[:300]
-    outlook: dict[str, Any] | None = None
-    vt_note = ""
-    if (
-        err == "" and vcred is not None and vt_root is not None
-    ):  # Vibe-Trading's own opinion on MGC (same rule as AI Duo)
-        try:
-            venv = vt.env_for(vault.open(vcred.ciphertext))
-        except (ValueError, KeyError) as e:
-            vt_note = f"credentials: {type(e).__name__}"
-        else:
-            from pathlib import Path
-
-            o, status = await vt.run(
-                vt.executable(Path(vt_root)),
-                venv,
-                vt.prompt(cfg.proxy, "Micro Gold futures (MGC)", sess.isoformat(), (context or {}).get("openbb")),
-                Path(vt_root) / "data" / "vibe-trading",
-            )
-            if o is not None:
-                outlook = {"direction": o.direction, "confidence": o.confidence, "reason": o.reason}
-            else:
-                vt_note = str(status)[:200]
-    elif err == "" and vcred is None:
-        vt_note = "Vibe-Trading not connected"
     side = str((setup or {}).get("side", "")).upper() if isinstance(setup, dict) else ""
     conf = (setup or {}).get("confidence") if isinstance(setup, dict) else None
     label = f"{side or 'ERR'} {conf if isinstance(conf, int) else '-'}"
-    if outlook is not None:
-        label += f"·VT {outlook['direction']} {outlook['confidence']}"
     s.add(
         BiasDecision(
             session_date=sess,
-            proxy=research_proxy(cfg.proxy),
+            proxy=research_proxy(proxy),
             raw_rating=label[:32],
             mapped="NEUTRAL" if not err else "NO_TRADE",
-            reasoning=json.dumps(
-                {"setup": setup, "vt": outlook, "vt_note": vt_note, "error": err, "report": report[:15000]}
-            )[:20000],
+            reasoning=json.dumps({"setup": setup, "error": err, "report": report[:15000]})[:20000],
             version=version,
         )
     )
-    audit.record(s, clock, "bias", "ta_mgc.research", research_proxy(cfg.proxy), {"label": label, "error": err[:200]})
+    audit.record(s, clock, "bias", "ta_mgc.research", research_proxy(proxy), {"label": label, "error": err[:200]})
     if err:
-        notify("warn", "TradingAgents MGC research failed", err[:200])
+        notify("warn", f"TradingAgents {market} research failed", err[:200])
     s.commit()
     return "ERROR" if err else "STORED"

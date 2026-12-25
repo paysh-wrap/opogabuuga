@@ -1,9 +1,9 @@
-"""D55 calibration ledger: every daily AI call (TradingAgents + Vibe-Trading) scored against the real session.
+"""D55 calibration ledger: every daily AI call (TradingAgents) scored against the real session.
 
-No new table: a call is the stored BiasDecision (raw_rating "BUY" or "BUY·VT SHORT 85"); the outcome is the market's
+No new table: a call is the stored BiasDecision (raw_rating "BUY"); the outcome is the market's
 own RTH move from the 1-minute TradingView bars the app already stores (09:30 open → 16:00 close). Pure scoring lives
 in app/bias/policy.py. The AI may BLOCK a side only once its record is proven (≥ min_calls scored calls, Wilson lower
-bound ≥ the strategy's required accuracy, Brier < 0.25) AND both tools agree strongly today; until then it is ADVISORY.
+bound ≥ the strategy's required accuracy, Brier < 0.25) AND today's call is strong; until then it is ADVISORY.
 Required accuracy: 70% for NOISE (89% of its trades already go with the day; break-even ≈ 70% — session 9 research)."""
 
 from __future__ import annotations
@@ -20,15 +20,14 @@ from app.bias.policy import LedgerStats, Policy, combine, ledger_stats, score, w
 from app.clock import ET
 from app.models import Bar, BiasDecision
 
-LABEL = re.compile(r"^\s*([A-Z_]+)(?:·VT\s+(LONG|SHORT|NEUTRAL)\s+(\d+))?")
+LABEL = re.compile(r"^\s*([A-Z_]+)")  # older rows may carry a "·VT …" suffix (removed D252): ignored
 NOISE_MIN_ACC = 0.70
 
 
-def parse_label(label: str) -> tuple[str, str | None, int | None]:
+def parse_label(label: str) -> str:
+    """The TradingAgents rating of a stored label ('' when unreadable)."""
     m = LABEL.match(label or "")
-    if not m:
-        return "", None, None
-    return m.group(1), m.group(2), int(m.group(3)) if m.group(3) else None
+    return m.group(1) if m else ""
 
 
 def session_outcome(s: Session, symbol: str, day: date) -> bool | None:
@@ -68,8 +67,7 @@ def ledger(
     """`through` = last session to score (default: yesterday; D78: today once the 16:00 bar is stored)."""
     rows, scored = [], []
     for d in _calls(s, proxy, today - timedelta(days=days), through or today - timedelta(days=1)):
-        ta, vd, vc = parse_label(d.raw_rating)
-        call = combine(ta, vd, vc, pol)
+        call = combine(parse_label(d.raw_rating), pol)
         up = session_outcome(s, symbol, d.session_date)
         hit = brier = None
         if up is not None:
@@ -125,7 +123,7 @@ def status(
 
 
 def coverage(s: Session, proxy: str, symbol: str, today: date, days: int = 30) -> list[dict[str, Any]]:
-    """D78: one row per recent weekday — did the daily job produce a call from BOTH tools, and was it scored?
+    """D78: one row per recent weekday — did the daily job produce a call, and was it scored?
     Gaps (missing / TradingAgents-only / unscored) are what the user must see; weekends are not listed."""
     by_day = {d.session_date: d for d in _calls(s, proxy, today - timedelta(days=days + 10), today)}
     out: list[dict[str, Any]] = []
@@ -133,13 +131,12 @@ def coverage(s: Session, proxy: str, symbol: str, today: date, days: int = 30) -
     while len(out) < days:
         if d.weekday() < 5:
             row = by_day.get(d)
-            ta, vd, _ = parse_label(row.raw_rating) if row else ("", None, None)
+            ta = parse_label(row.raw_rating) if row else ""
             ta_ok = ta not in ("", "ERROR", "NOT_CONFIGURED")
             out.append(
                 {
                     "day": d.isoformat(),
                     "ta": ta_ok,
-                    "vt": vd is not None,
                     "scored": d < today and ta_ok and session_outcome(s, symbol, d) is not None,
                 }
             )

@@ -451,9 +451,7 @@ class OrderFlowCfg(_M):
 
 
 class AiBiasCfg(_M):
-    """D56 (user button, 2026-11-09): trade ONLY the daily TradingAgents + Vibe-Trading call on MNQ — NOT verified.
-    The LLM tools cannot be back-tested (spec §15); the hindsight ceiling is in docs/results/session10. Enters at the
-    09:30 bar close only when BOTH tools agree strongly on a side; holds to 16:00 with a broker stop. Paper only."""
+    """RETIRED (D252): the D56 "AI only" button can never be on; the fields stay for old stored settings."""
 
     symbol: str = "MNQ"
     entry_time: str = "09:31"  # decided on the close of the first RTH minute bar (≈ the 09:30 open)
@@ -468,38 +466,29 @@ class AiBiasCfg(_M):
 
 
 class AiDuoCfg(_M):
-    """D83 (user button 2026-11-10, beside ai_bias): trade only when TradingAgents AND Vibe-Trading pick the same side
-    (Vibe-Trading is an opinion only, never trades); enter on the first 5-minute VWAP pullback close in that direction
-    inside the entry window (09:36–11:30 ET per market, D86); structure stop capped at the NOISE
-    dollar stop; target rr_target R (floor 1.5R); 1 micro. Markets: MNQ and/or MGC (AI Duo only; NOISE stays MNQ).
-    NOT back-testable. D102 (user 2026-11-11): no longer forced paper-only; every live gate still applies.
-    Design: docs/results/session16/ai_combined_strategy_design.md."""
+    """D252: the SECOND MAIN strategy "TradingAgents" (key strategy.ai_duo kept from D83). Side, entry zone,
+    invalidation (stop) and target come ONLY from the TradingAgents research setup, for MNQ and MGC; no setup = no
+    trade. 1 micro, one trade per market per day, default OFF, UNVERIFIED (not back-testable)."""
 
     markets: list[Literal["MNQ", "MGC"]] = ["MNQ", "MGC"]  # each market decides once a day (own AI proxy: QQQ / GLD)
-    # entry window per market, ET (D86, user 2026-11-10: back to the best-tested hours; 03:00 starts lost,
-    # see docs/results/session16/ai_duo_window). The window start
-    # is also the session-VWAP anchor; the last bar close in the window that may trigger ends it (NO_PULLBACK skip).
+    # entry window per market, ET (D86). The last 1-minute close in the window ends the day (NO_ENTRY_IN_ZONE).
     windows: dict[Literal["MNQ", "MGC"], tuple[str, str]] = {"MGC": ("09:36", "11:30"), "MNQ": ("09:36", "11:30")}
     # per-market account (Account.id; max 1 position per account stays): MGC and MNQ may run on different accounts.
     # A market without an entry uses any selected/armed account not assigned to the other market.
     accounts: dict[Literal["MNQ", "MGC"], int | None] = {}
     excluded: list[tuple[str, str]] = [("09:30", "09:35")]  # no bar touching these minutes may trigger (D11)
-    bar_minutes: int = 5
-    vt_min_conf: int = 60  # Vibe-Trading confidence needed for "strong"
-    stop_buffer_ticks: int = 2
-    rr_target: D = D("2.0")
     rr_min: D = D("1.5")  # firm floor (CLAUDE.md D49): config refuses lower
     flat_at: str = "16:00"
     contracts: int = 1  # micros per trade on every account except the big (150K) ones below
-    paper_only: bool = False  # D102 (user 2026-11-11): no strategy is forced paper-only; live gates unchanged
+    paper_only: bool = False  # D252 (user 2026-12-25): live-capable; every live gate still applies
     # D85 (user 2026-11-10): total risk per trade (stop distance × qty + fees + slippage), all account sizes
     max_risk_usd: D = D("250")
     # D85 (user-approved override of "max 1 open position per account", AI Duo on accounts ≥ big_account_size ONLY):
     # up to max_open_positions positions at once and max_qty micros per trade (a CAP: sizing still comes from the risk
     # engine + max_risk_usd + the aggregate DLL/MLL check). Every other account stays at 1 position / `contracts`.
     big_account_size: D = D("150000")
-    max_open_positions: int = 4
-    max_qty: int = 4
+    max_open_positions: int = 1  # D252: one position
+    max_qty: int = 1  # D252: 1 micro
     brake_below: D = D("0.5")  # cushion brake: 1 micro while (equity − MLL) < brake_below × the account's loss limit
     # D85 trade management (reuses the guard's BE price, the lock rule and the runner trail; ratchet only):
     be_r: D = D("1.0")  # break-even (+ fee cover) once +1R
@@ -527,10 +516,10 @@ class AiDuoCfg(_M):
             raise ValueError("ai_duo: step_trail needs 0 < raise_ticks ≤ step_ticks")
         if self.trail_start_r <= 0 or self.trail_r <= 0:
             raise ValueError("ai_duo: trail_start_r and trail_r > 0")
-        if self.rr_min < D("1.5") or self.rr_target < self.rr_min:
-            raise ValueError("ai_duo: rr_min ≥ 1.5 and rr_target ≥ rr_min")
-        if self.bar_minutes < 1 or self.contracts < 1 or self.vt_min_conf < 1 or self.stop_buffer_ticks < 0:
-            raise ValueError("ai_duo: bar_minutes, contracts, vt_min_conf ≥ 1 and stop_buffer_ticks ≥ 0")
+        if self.rr_min < D("1.5"):
+            raise ValueError("ai_duo: rr_min ≥ 1.5")
+        if self.contracts < 1:
+            raise ValueError("ai_duo: contracts ≥ 1")
         if not self.markets or len(set(self.markets)) != len(self.markets):
             raise ValueError("ai_duo: markets needs MNQ and/or MGC, no duplicates")
         times = [self.flat_at, *(x for w in self.excluded for x in w), *(x for w in self.windows.values() for x in w)]
@@ -549,14 +538,14 @@ class AiDuoCfg(_M):
 
 
 class TaMgcCfg(_M):
-    """D84 (user 2026-11-10; part of the single AI Duo button, MGC): TradingAgents MGC research → one structured gold
-    setup per day (side, confidence, entry zone, invalidation, target, valid-until, reasons), taken only when
-    Vibe-Trading agrees on the side (the shared AI Duo agreement rule). Entry window / exclusions / paper-only /
-    1 micro come from ai_duo_cfg. §7 plan builder: rr floor from trade_plan.rr_min (≥ 1.5R), cap trade_plan.rr_max,
-    preferred rr_preferred (setups between the floor and 2R are allowed and tagged). MGC only, while AI Duo is on."""
+    """D84 / D252: TradingAgents research → one structured setup per market per day (side, confidence, entry zone,
+    invalidation, target, valid-until, reasons). The proxy ETF is the instrument's bias_proxy; levels must be in the
+    FUTURES price. §7 plan builder: rr floor from trade_plan.rr_min (≥ 1.5R), cap trade_plan.rr_max."""
 
-    proxy: str = "GLD"
-    research_at: str = "02:45"  # ET, weekdays, once a day (retried every 30 min until the Duo window ends)
+    research_at: str = "02:45"  # ET, weekdays, once a day per market (retried every 30 min until the window ends)
+    # D252: a setup level further than this fraction from the live futures price is refused (SETUP_PRICE_MISMATCH):
+    # ETF prices (QQQ / GLD) can never be traded
+    max_price_gap_pct: D = Field(default=D("0.03"), gt=D(0), le=D("0.10"))
     min_confidence: int = 55  # setup confidence needed (TradingAgents' own number)
     stop_buffer_ticks: int = 4
     rr_preferred: D = D("2.0")
@@ -1200,6 +1189,8 @@ class AdvisorCfg(_M):
         if isinstance(v, dict) and isinstance(v.get("mode"), str):
             m = v["mode"].strip().upper()
             v = {**v, "mode": "ADVISORY" if m == "GATE" else m}  # D176: GATE no longer exists
+        if isinstance(v, dict) and isinstance(v.get("skip_strategies"), list):  # D247: a stored removed name is dropped
+            v = {**v, "skip_strategies": [x for x in v["skip_strategies"] if x != "ORDER_FLOW_AUCTION"]}
         return v
 
     @model_validator(mode="after")
@@ -1221,9 +1212,9 @@ class StrategyCfg(_M):
     # size tables before validation. None = "custom" (the plan file's own values).
     preset: str | None = None
     noise: bool = False
-    ai_bias: bool = False
+    ai_bias: Literal[False] = False  # D252: retired "AI only" button; can never be on
     pm_fade: bool = False
-    ai_duo: bool = False  # D83: AI Duo button (paper only, default OFF)
+    ai_duo: bool = False  # D252: "TradingAgents" second main strategy (key kept; default OFF)
     order_flow: bool = False  # D95: Order Flow button (UNVERIFIED, default OFF; D102: not forced paper-only)
     jj_fpt: bool = False  # JJ F.P.T STRAT button (user 2026-11-14; docs/JJ_FPT_RULES.md), default OFF
     mgc_noise_candace: bool = False  # D165 "NOISE + CANDACE · MGC" button (30-day yfinance test only), default OFF

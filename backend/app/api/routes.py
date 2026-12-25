@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api")
 # D198/D199: developer mode only — broker bridges, owner research/data feeds, server tunnel setup
 DEV_ONLY = frozenset({
     "ankhreflect", "crosstrade", "tradovate",  # D209: direct Tradovate API card hidden (AnkhReflect is the route)
-    "databento", "alpha_vantage", "fred", "openbb", "fincept", "tradingagents", "vibetrading", "tradingr1",
+    "databento", "alpha_vantage", "fred", "openbb", "fincept", "tradingagents", "tradingr1",
     "ngrok", "tunnel",
 })  # fmt: skip
 

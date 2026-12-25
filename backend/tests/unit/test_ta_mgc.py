@@ -1,4 +1,4 @@
-"""D84 TradingAgents MGC research: pure setup validation/plan, runner prompt/parse, shared agreement rule."""
+"""D84 TradingAgents MGC research: pure setup validation/plan, runner prompt/parse, price plausibility."""
 
 from datetime import UTC, datetime
 from decimal import Decimal as D
@@ -8,7 +8,6 @@ import pytest
 from app.bias import ta_mgc_research as TR
 from app.bias import ta_runner as RUN
 from app.config import TaMgcCfg
-from app.engine import ai_duo as DU
 from app.engine import ta_mgc as TM
 from app.engine.trade_plan import Direction
 
@@ -81,19 +80,6 @@ def test_plan_two_r_and_floor_and_tag():
     assert sp.below_preferred is True and sp.plan.rr < D("2.0")
     assert TM.build_plan(s, D(2701), **{**KW, "cap_pts": D(5)}) == "STOP_TOO_WIDE"
     assert TM.build_plan(s, D(2701), **{**KW, "min_stop_ticks": 500}) == "STOP_TOO_TIGHT"
-
-
-def test_vibe_agreement_is_the_shared_duo_rule():
-    s = TM.parse_setup(LONG, 55)
-    assert TM.vibe_agrees(s, "LONG", 80, 60) == "AI_AGREE"
-    assert TM.vibe_agrees(s, "SHORT", 80, 60) == "AI_DISAGREE"
-    assert TM.vibe_agrees(s, "NEUTRAL", 80, 60) == "AI_NEUTRAL"
-    assert TM.vibe_agrees(s, None, None, 60) == "AI_VT_MISSING"
-    assert TM.vibe_agrees(s, "LONG", 40, 60) == "AI_NOT_STRONG"
-    assert DU.agree(1, True, "LONG", 80, 60) == (Direction.LONG, "AI_AGREE")  # same function, same answers
-    assert DU.agree(None, True, "LONG", 80, 60) == (None, "AI_TA_MISSING")
-    assert DU.agree(0, False, "LONG", 80, 60) == (None, "AI_NEUTRAL")
-    assert DU.ai_side("BUY", "LONG", 80, 60) == (Direction.LONG, "AI_AGREE")
 
 
 def test_config_validation():

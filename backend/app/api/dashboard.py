@@ -221,8 +221,6 @@ async def bias_run(request: Request, _: Principal = Depends(current_user), db: S
     st = request.app.state
     sess = session_date(st.clock.now())
     vault = Vault(st.settings.master_key.get_secret_value())
-    from app.bias.service import openbb_context
-
     ran = await run_bias(
         db,
         st.ta,
@@ -231,8 +229,6 @@ async def bias_run(request: Request, _: Principal = Depends(current_user), db: S
         st.clock,
         sess,
         st.controller.notify,
-        vt_root=st.settings.vt_root,
-        context=openbb_context(st),
     )
     return {"ran": ran}
 
@@ -305,49 +301,53 @@ async def strategy(request: Request, _: Principal = Depends(current_user), db: S
 
 
 def _ta_mgc(db: Session, r: Any, sess: Any) -> dict[str, Any]:
-    """D84: latest TradingAgents MGC research (part of AI Duo) + today's MGC Duo decision, for the Strategy page."""
+    """D84 / D252: latest TradingAgents research setup + today's decision per market, for the Strategy page."""
     from app.bias import ta_mgc_research as tr
 
-    cfg = r.strategy.ta_mgc_cfg
-    on = bool(r.strategy.ai_duo and "MGC" in r.strategy.ai_duo_cfg.markets)
     key = tr.connected(db)
-    row = tr.latest(db, cfg.proxy, sess)
-    if row is None:  # show the newest earlier report when today's has not run yet
-        row = db.execute(
-            select(BiasDecision)
-            .where(BiasDecision.proxy == tr.research_proxy(cfg.proxy))
-            .order_by(BiasDecision.id.desc())
-            .limit(1)
+    markets = []
+    for sym in r.strategy.ai_duo_cfg.markets:
+        proxy = r.instrument(sym).bias_proxy
+        row = tr.latest(db, proxy, sess)
+        if row is None:  # show the newest earlier report when today's has not run yet
+            row = db.execute(
+                select(BiasDecision)
+                .where(BiasDecision.proxy == tr.research_proxy(proxy))
+                .order_by(BiasDecision.id.desc())
+                .limit(1)
+            ).scalar_one_or_none()
+        data = tr.payload(row) or {}
+        sig = db.execute(
+            select(Signal).where(Signal.model_key.like(f"{sym}-DUO-%")).order_by(Signal.id.desc()).limit(1)
         ).scalar_one_or_none()
-    data = tr.payload(row) or {}
-    sig = db.execute(
-        select(Signal).where(Signal.model_key.like("MGC-DUO-%")).order_by(Signal.id.desc()).limit(1)
-    ).scalar_one_or_none()
+        markets.append(
+            {
+                "symbol": sym,
+                "research": None
+                if row is None
+                else {
+                    "day": row.session_date.isoformat(),
+                    "label": row.raw_rating,
+                    "setup": data.get("setup"),
+                    "error": data.get("error", ""),
+                    "report": str(data.get("report", ""))[:1200],
+                },
+                "decision": None
+                if sig is None
+                else {
+                    "day": sig.model_key.rsplit("-DUO-", 1)[-1],
+                    "status": sig.status,
+                    "code": sig.skip_reason or "TAKEN",
+                    "direction": sig.direction,
+                    "below_preferred_2r": bool((sig.features or {}).get("below_preferred_2r")),
+                },
+            }
+        )
     return {
-        "enabled": on,
+        "enabled": bool(r.strategy.ai_duo),
         "connected": key,
         "message": None if key else tr.NOT_CONNECTED,
-        "research": None
-        if row is None
-        else {
-            "day": row.session_date.isoformat(),
-            "label": row.raw_rating,
-            "setup": data.get("setup"),
-            "vt": data.get("vt"),
-            "vt_note": data.get("vt_note", ""),
-            "error": data.get("error", ""),
-            "report": str(data.get("report", ""))[:1200],
-        },
-        "decision": None
-        if sig is None
-        else {
-            "day": sig.model_key.rsplit("-DUO-", 1)[-1],
-            "status": sig.status,
-            "code": sig.skip_reason or "TAKEN",
-            "direction": sig.direction,
-            "mode": (sig.features or {}).get("mode", "PULLBACK"),
-            "below_preferred_2r": bool((sig.features or {}).get("below_preferred_2r")),
-        },
+        "markets": markets,
     }
 
 
@@ -964,7 +964,6 @@ def strategies(request: Request, _: Principal = Depends(current_user), db: Sessi
     }
     on = {
         "noise": r.strategy.noise,
-        "ai_bias": r.strategy.ai_bias,
         "ai_duo": r.strategy.ai_duo,
         "order_flow": r.strategy.order_flow,
         "pm_fade": r.strategy.noise and r.strategy.pm_fade,  # D58 MAIN card = NOISE + fade both on
@@ -1069,7 +1068,7 @@ def advisor_view(db: Session, r: Any, sess: Any) -> dict[str, Any]:
             ).scalars()
         )
         label = rows[-1].raw_rating if rows else None
-        call = combine(*L.parse_label(label), Policy(bias_matters=True)) if label else None
+        call = combine(L.parse_label(label), Policy(bias_matters=True)) if label else None
         last = db.execute(
             select(Signal.features)
             .join(TradePlanRow, TradePlanRow.signal_id == Signal.id)

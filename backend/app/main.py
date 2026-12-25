@@ -204,8 +204,6 @@ async def _daily_bias(app: FastAPI, s: Session, now: datetime) -> None:
         st.clock,
         sess,
         st.controller.notify,
-        vt_root=st.settings.vt_root,
-        context=bias.openbb_context(st),
     )
     stt.set_setting(s, "job.bias.session", sess.isoformat(), now)
     s.commit()
@@ -236,8 +234,6 @@ async def _of_ta_advisor(app: FastAPI, s: Session, now: datetime) -> None:
             st.clock,
             sess,
             st.controller.notify,
-            vt_root=st.settings.vt_root,
-            context=bias.openbb_context(st),
             only=ofa.proxies(r),
         )
     except Exception as e:  # advisory only: a failure means no advice, never a trading block (§1.8: logged + notified)
@@ -276,8 +272,6 @@ async def _ar_pre_session(app: FastAPI, s: Session, now: datetime) -> None:
                     st.clock,
                     sess,
                     st.controller.notify,
-                    vt_root=st.settings.vt_root,
-                    context=bias.openbb_context(st),
                     only=sorted({r.instrument(x).bias_proxy for x in arp.markets(r)}),
                     refresh=True,
                 ),
@@ -292,8 +286,8 @@ async def _ar_pre_session(app: FastAPI, s: Session, now: datetime) -> None:
 
 
 async def _ta_mgc_research(app: FastAPI, s: Session, now: datetime) -> None:
-    """D84: the MGC research part of AI Duo. Off unless AI Duo is on with MGC. Reuses the existing TradingAgents /
-    Vibe-Trading connections; no key = nothing runs (the Strategy page shows "AI key not connected")."""
+    """D84 / D252: the research setups of the "TradingAgents" strategy, one per enabled market (MNQ and MGC). Off
+    unless the button is on; no key or no live futures price = nothing runs (retried on the next tick)."""
     from app.automation import state as stt
     from app.bias import service as bias
     from app.bias import ta_mgc_research as tr
@@ -302,30 +296,37 @@ async def _ta_mgc_research(app: FastAPI, s: Session, now: datetime) -> None:
 
     st = app.state
     r = st.rules.rules
-    if not (r.strategy.ai_duo and "MGC" in r.strategy.ai_duo_cfg.markets):
+    if not r.strategy.ai_duo:
         return
     cfg, sess = r.strategy.ta_mgc_cfg, session_date(now)
-    row = tr.latest(s, cfg.proxy, sess)
-    done = row is not None and not (tr.payload(row) or {}).get("error")
-    last = str(stt.get_setting(s, "job.ta_mgc.try") or "") or None
-    if not tr.research_due(to_et(now), cfg.research_at, last, done, r.strategy.ai_duo_cfg.window_for("MGC")[1]):
-        return
-    if not tr.connected(s):
-        return
-    stt.set_setting(s, "job.ta_mgc.try", to_et(now).isoformat(), now)
-    cal = [f"{e.at.isoformat()} {e.title}" for e in (st.calendar(sess) or [])]
-    await tr.run_research(
-        s,
-        st.ta,
-        Vault(st.settings.master_key.get_secret_value()),
-        r,
-        st.clock,
-        sess,
-        st.controller.notify,
-        vt_root=st.settings.vt_root,
-        context={"openbb": bias.openbb_context(st).get("MGC")},
-        calendar=cal,
-    )
+    for market in r.strategy.ai_duo_cfg.markets:
+        proxy = r.instrument(market).bias_proxy
+        row = tr.latest(s, proxy, sess)
+        done = row is not None and not (tr.payload(row) or {}).get("error")
+        key = f"job.ta_research.try.{market}"
+        last = str(stt.get_setting(s, key) or "") or None
+        if not tr.research_due(to_et(now), cfg.research_at, last, done, r.strategy.ai_duo_cfg.window_for(market)[1]):
+            continue
+        if not tr.connected(s):
+            return
+        price = tr.futures_price(s, market, now)
+        if price is None:
+            continue
+        stt.set_setting(s, key, to_et(now).isoformat(), now)
+        cal = [f"{e.at.isoformat()} {e.title}" for e in (st.calendar(sess) or [])]
+        await tr.run_research(
+            s,
+            st.ta,
+            Vault(st.settings.master_key.get_secret_value()),
+            r,
+            st.clock,
+            sess,
+            st.controller.notify,
+            market,
+            price,
+            context={"openbb": bias.openbb_context(st).get(market)},
+            calendar=cal,
+        )
 
 
 async def _refresh_calendar(app: FastAPI, s: Session, now: datetime) -> None:
@@ -746,7 +747,14 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
         from app.engine.market_state import rebuild
         from app.models import Event
+        from app.risk.settings_store import make_order_flow_main
 
+        try:  # D252: once per install, before the rules are loaded
+            with app.state.sessionmaker() as s:
+                if make_order_flow_main(s, app.state.rules.base, app.state.clock):
+                    log.info("migration.d252", order_flow="main")
+        except Exception as e:  # never silent (§1.8); not marked done, so the next start tries again
+            log.error("migration.d252_failed", error=type(e).__name__, detail=str(e)[:200])
         with app.state.sessionmaker() as s:
             app.state.rules.refresh(s)
         if app.state.rules.error:

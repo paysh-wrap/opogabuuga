@@ -66,7 +66,6 @@ MY_SETTINGS_KEYS: frozenset[str] = frozenset(
         "filters.trend.utbot_5m",
         "filters.trend.squeeze_5m_15m",
         "strategy.noise",
-        "strategy.ai_bias",
         "strategy.ta_mgc_cfg.min_confidence",  # D84 (MGC research part of AI Duo)
         "strategy.ai_duo",  # D83
         "strategy.order_flow",  # D95 (paper only, UNVERIFIED)
@@ -282,6 +281,7 @@ def latest_firm(s: Session) -> RuleProfile | None:
 
 REMOVED_SETTING_KEYS = frozenset(
     {"strategy.noise_ai_split", "strategy.noise_ai_split_share"}  # D174
+    | {"strategy.ai_bias", "strategy.ai_duo_cfg.vt_min_conf"}  # D252: "AI only" retired, Vibe-Trading removed
     | {  # D247: AMT+, ATR-zone and IMRE auction order-flow strategies removed
         f"strategy.order_flow_cfg.{k}"
         for k in ("amt.enabled", "amt.balance_mode", "zone_atr.enabled", "zone_atr.modes", "zone_atr.a_plus_only",
@@ -297,6 +297,10 @@ def merged_raw(base: LoadedRules, firm: dict[str, Any], mine: dict[str, Any]) ->
         if k in REMOVED_SETTING_KEYS:
             continue  # D174: saved toggles of removed strategies are ignored, never a crash
         _set(raw, k, _denorm(v))
+    user_max = mine.get("internal.max_trades_per_day")
+    if user_max is not None:  # D252: Order Flow's own daily cap may never raise a limit the user set
+        own = _get(raw, "strategy.order_flow_cfg.max_per_day")
+        _set(raw, "strategy.order_flow_cfg.max_per_day", min(int(own if own is not None else 4), int(str(user_max))))
     return raw
 
 
@@ -696,3 +700,29 @@ def fast_eval_preview(cfg: RulesConfig, plan: str) -> dict[str, Any]:
         },
         "mechanism_notes": study.get("mechanism_notes") or {},
     }
+
+
+D252_MARKER = "migration.d252_order_flow"
+
+
+def make_order_flow_main(s: Session, base: LoadedRules, clock: Clock) -> bool:
+    """D252 one-time migration for existing installs: save a new My Settings version with Order Flow ON and every other
+    main strategy choice (NOISE, CANDACE, ...) OFF. Marked done, so the user's later choices are never overridden. An
+    install without saved My Settings needs nothing: the plan yaml already says so. True = a version was saved."""
+    from app.automation.state import get_setting, set_setting
+
+    if get_setting(s, D252_MARKER):
+        return False
+    cur = latest(s, "standard")
+    if cur is not None:
+        changes: dict[str, Any] = {f"strategy.{a}": False for attrs in STRATEGY_CHOICES.values() for a in attrs}
+        changes["strategy.order_flow"] = True
+        if cur.settings.get("strategy.preset"):
+            changes["strategy.preset"] = None  # a NOISE preset would switch NOISE back on over this choice
+        changes[AR_SBS_KEY] = False
+        save_my_settings(
+            s, base, clock, "system", changes, "D252: Order Flow is now the main strategy", confirm_over_11=True
+        )
+    set_setting(s, D252_MARKER, "done", clock.now())
+    s.commit()
+    return cur is not None

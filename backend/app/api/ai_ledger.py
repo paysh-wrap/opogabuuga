@@ -61,7 +61,7 @@ def ai_ledger(request: Request, _: Principal = Depends(current_user), db: Sessio
         "coverage": L.coverage(db, proxy, "MNQ", sess),
         "schedule": r.schedule.bias,
         "job": _job(request).view(),
-        "preview": bf.preview(db, vault, r, sess, 60, st.settings.vt_root),
+        "preview": bf.preview(db, vault, r, sess, 60),
     }
 
 
@@ -72,7 +72,7 @@ def preview(
     st = request.app.state
     vault = Vault(st.settings.master_key.get_secret_value())
     n = max(1, min(days, bf.MAX_DAYS))
-    return bf.preview(db, vault, st.rules.rules, session_date(st.clock.now()), n, st.settings.vt_root)
+    return bf.preview(db, vault, st.rules.rules, session_date(st.clock.now()), n)
 
 
 @router.post("/backfill")
@@ -84,7 +84,7 @@ async def start(
     if job.status == "running":
         raise HTTPException(409, "a backfill is already running")
     vault = Vault(st.settings.master_key.get_secret_value())
-    pv = bf.preview(db, vault, st.rules.rules, session_date(st.clock.now()), body.days, st.settings.vt_root)
+    pv = bf.preview(db, vault, st.rules.rules, session_date(st.clock.now()), body.days)
     if not pv["configured"]:
         raise HTTPException(400, "TradingAgents LLM key not set (Connections page)")
     new = bf.Job(status="running", days_requested=body.days, started=st.clock.now().isoformat(timespec="seconds"))
@@ -100,7 +100,6 @@ async def start(
             st.controller.notify,
             session_date(st.clock.now()),
             body.days,
-            st.settings.vt_root,
         )
     )
     return {"started": True, "preview": pv}

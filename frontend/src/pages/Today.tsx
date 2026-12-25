@@ -211,7 +211,7 @@ export default function Today() {
 
       <section className="rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold text-gold">Bias today (TradingAgents + Vibe-Trading + OpenBB)</h2>
+          <h2 className="font-semibold text-gold">Bias today (TradingAgents + OpenBB)</h2>
           <button className="rounded-md border border-blue px-3 py-1 text-sm font-semibold text-blue disabled:opacity-50" disabled={runBias.isPending}
             onClick={() => runBias.mutate()}>{runBias.isPending ? "Running… (can take up to 20 min)" : "Run now"}</button>
         </div>

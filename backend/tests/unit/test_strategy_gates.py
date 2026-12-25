@@ -17,11 +17,11 @@ def _by_key(r):
 
 def test_each_strategy_has_its_own_gates_and_no_lunqfx(loaded_rules):
     rows = _by_key(loaded_rules.rules)
-    assert set(rows) == {"noise", "pm_fade", "ai_bias", "ai_duo", "order_flow"}  # D107: no OD
+    assert set(rows) == {"noise", "pm_fade", "ai_duo", "order_flow"}  # D107: no OD
     ids = {k: [g["id"] for g in v["gates"]] for k, v in rows.items()}
     assert "BREAKOUT" in ids["noise"] and "VWAP_TRAIL" in ids["noise"] and "FLAT" in ids["noise"]
     assert ids["order_flow"][:1] == ["ENVIRONMENT"] and "CONFIRMATION" in ids["order_flow"]
-    assert "PLAN" in ids["order_flow"] and "PULLBACK" in ids["ai_duo"] and "TARGET" in ids["pm_fade"]
+    assert "PLAN" in ids["order_flow"] and "RESEARCH" in ids["ai_duo"] and "TARGET" in ids["pm_fade"]
     assert ids["noise"] != ids["order_flow"]
     for v in rows.values():  # every strategy hands over to the shared Lucid rules exactly once
         assert ids[v["key"]].count(LUCID) == 1

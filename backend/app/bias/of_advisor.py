@@ -73,8 +73,7 @@ def record(s: Session, rules: Any, clock: Any, sess: date) -> dict[str, dict[str
         side = SIDE.get(row.mapped) if row is not None else None
         conf = None
         if row is not None and side is not None:
-            ta, vd, vc = L.parse_label(row.raw_rating)
-            p = combine(ta, vd, vc, Policy(bias_matters=True)).prob_up
+            p = combine(L.parse_label(row.raw_rating), Policy(bias_matters=True)).prob_up
             conf = round(max(p, 1 - p) * 100)
         adv = {
             "code": CODE,

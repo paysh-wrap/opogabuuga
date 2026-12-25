@@ -1081,6 +1081,8 @@ class Controller:
             if skip is not None:
                 return AccountResult(a.id, False, skip)
             fixed, cush_k = sized, cushion_k_minus(level, lv)
+        if duo is not None and fixed is not None:  # D252: TradingAgents never above its plan-file size
+            fixed = min(fixed, duo.max_qty if big else duo.contracts)
         lim = TradeLimits(
             inst.tick,
             inst.tick_value,

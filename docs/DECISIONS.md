@@ -1611,3 +1611,8 @@ which raises the account day limit from 3 for ORDER_FLOW only; 2 losses in a row
 
 ## D251 (user 2026-12-25; code comments say D248): Order Flow per-trade loss caps 150/250/375/500 (25K-150K); Pine option to time the entry on 1-minute candles (off, UNVERIFIED).
 
+## D252 (user 2026-12-25): Order Flow is the MAIN strategy, TradingAgents the second; Vibe-Trading removed
+Vibe-Trading is gone (code, connection, installers, UI); TradingAgents is the only AI source. Old saved settings, credentials and ledger labels that name it are ignored.
+The strategy.ai_duo button is now "TradingAgents": side, entry zone, stop and target come only from its research setup (MNQ via QQQ with the futures price in the prompt, MGC via GLD); levels more than 3 % from the live price are refused (SETUP_PRICE_MISMATCH). No VWAP fallback, no second opinion, 1 micro, one trade per market per day, default OFF, UNVERIFIED. The "AI only" button is retired.
+Order Flow is ON by default and NOISE/CANDACE OFF, with a one-time startup migration for existing installs (a saved NOISE preset is cleared). The afternoon fade opens trades only while NOISE is on. The user explicitly accepted real-money risk: paper_only is false for order_flow_cfg and ai_duo_cfg; every live gate (live switch, typed phrase, readiness, DLL/MLL, loss caps, news, hedge lock) is unchanged.
+Order Flow per-trade loss caps cut 25 %: 112/187/281/375 (25K-150K). A lower daily trade limit set by the user is never raised. A stored advisor skip of the removed ORDER_FLOW_AUCTION is dropped on load. Pine: LVN profile spreads each bar's volume over its range; the 1-minute timing uses the same 0.886 invalidation. No backtest; no claim of an edge.

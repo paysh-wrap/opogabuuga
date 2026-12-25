@@ -117,7 +117,7 @@ QWEN_HOST_SUFFIXES = (".aliyuncs.com", ".alibabacloud.com")
 
 
 def qwen_base_url(configured: str = "") -> str:
-    """D116/D233: ONE Qwen endpoint for the connection test, TradingAgents and Vibe-Trading. A workspace key (`sk-ws-…`)
+    """D116/D233: ONE Qwen endpoint for the connection test and TradingAgents. A workspace key (`sk-ws-…`)
     only works on its own workspace address: the Connections "Qwen base URL" field (the "OpenAI Compatible Endpoint"
     shown in Model Studio) wins, then PAYTIENCE_QWEN_BASE_URL, then the general international address. The field is
     limited to https addresses on aliyuncs.com / alibabacloud.com so the key can never be sent to another host."""
@@ -136,7 +136,7 @@ def qwen_base_url(configured: str = "") -> str:
 
 def qwen_model(kind: str, configured: str = "") -> str:
     """D116: ONE Qwen model id per role (quick | deep): the user's Connections field, else PAYTIENCE_QWEN_<KIND>_MODEL,
-    else BEST_MODELS. TradingAgents and Vibe-Trading both resolve through here, so a model the key may not use is the
+    else BEST_MODELS. The connection test and TradingAgents resolve through here, so a model the key may not use is the
     same one everywhere and the error names it."""
     import os
 
@@ -359,41 +359,6 @@ PROVIDERS: tuple[Provider, ...] = (
         ),
         fields=(FieldSpec("api_key", "Fincept Data API key", required=False),),
         note="Panel wiring waits until the API endpoints are verified (no guessing on data sources).",
-    ),
-    Provider(
-        id="vibetrading",
-        name="Vibe-Trading — HKUDS/Vibe-Trading (AI second opinion)",
-        category="ai_bias",
-        required=False,
-        purpose="Second AI opinion on the daily bias (D53). Each morning after TradingAgents it reads OpenBB market "
-        "data and gives LONG / SHORT / NEUTRAL with a confidence. It can only UNBLOCK: if TradingAgents allows one "
-        "side and Vibe-Trading strongly disagrees, both sides are allowed and the intraday rules decide. "
-        "It never places, sizes or blocks trades by itself. Installed in its own environment (.venv-vt).",
-        links=(
-            Link("GitHub repository", "https://github.com/HKUDS/Vibe-Trading"),
-            Link("Claude (Anthropic) key", "https://console.anthropic.com/settings/keys"),
-            Link("Qwen (Alibaba DashScope) key", "https://www.alibabacloud.com/help/en/model-studio/get-api-key"),
-            Link("OpenRouter key", "https://openrouter.ai/keys"),
-        ),
-        fields=(
-            FieldSpec("llm_provider", "LLM provider", "select", options=("anthropic", "qwen", "openrouter", "openai")),
-            FieldSpec("api_key", "LLM API key", "secret", placeholder="paste key"),
-            FieldSpec(
-                "model",
-                "Model (optional)",
-                "text",
-                required=False,
-                placeholder="default: claude-sonnet-5-5 / qwen-plus-latest",
-            ),
-            FieldSpec(
-                "qwen_base_url",
-                "Qwen base URL (optional)",
-                "text",
-                required=False,
-                help="Only for a workspace key (starts sk-ws-): paste the OpenAI Compatible Endpoint from "
-                "Model Studio → API Key (ends /compatible-mode/v1). Blank = the general international address.",
-            ),
-        ),
     ),
     Provider(
         id="tradingr1",

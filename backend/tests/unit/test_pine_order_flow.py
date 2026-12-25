@@ -69,3 +69,11 @@ def test_d108_casper_fields_in_alert():
         assert f'"{f}":' in SRC, f
         assert f in OrderFlowFields.model_fields, f
     assert '"0930-1600", "America/New_York"' in SRC and "f_vaMap(rthProf)" in SRC and "math.sum(delta, cvdBars)" in SRC
+
+
+def test_lvn_profile_spread_and_0886_invalidation_on_both_timings():
+    """Bar volume covers every row low..high; the 1-minute path gets the same close-beyond-0.886 rule."""
+    assert "for r = r0 to r1" in SRC and "volume / (r1 - r0 + 1)" in SRC
+    assert "if falling and prevV <= rpv * lvnPct / 100" in SRC
+    assert "if swingOk and (barstate.isconfirmed or entry1m)" in SRC and "mClose" not in SRC
+    assert "deadDir == sig and not held" in SRC

@@ -216,37 +216,8 @@ def test_load_days_groups_rth_sessions(db):
         assert [x.day for x in days] == [date(2026, 10, 12).isoformat()] and len(days[0].bars) == 390
 
 
-def test_ai_bias_trades_only_when_both_tools_agree(db, loaded_rules):
-    from datetime import date
-
-    from app.models import BiasDecision
-
-    rules = _rules(loaded_rules, ai_bias=True)
-    today = _sessions(2)[-1]
-    sess = date(today.year, today.month, today.day)
-    with db() as s:
-        _add_day(s, today, {k: D(20000) for k in range(5)})  # bar k=0 closes at 09:30 + 1 min
-        s.commit()
-        at = today + timedelta(minutes=1)
-
-        def go(label=None, when=at):
-            if label:
-                s.add(BiasDecision(session_date=sess, proxy="QQQ", raw_rating=label, mapped="NEUTRAL", version="t"))
-                s.commit()
-            return SS.run(s, rules=rules, clock=FixedClock(when), calendar=lambda _d: [], symbol="MNQ", tf="1", at=when)
-
-        out = go()
-        assert out.updates == []  # no AI call → no trade
-        assert go("BUY·VT SHORT 85").updates == []  # tools disagree → no trade
-        out = go("SELL·VT SHORT 85")  # both strongly SHORT
-        assert len(out.updates) == 1
-        sig = s.get(Signal, out.updates[0].signal_id)
-        plan = s.query(TradePlanRow).filter_by(signal_id=sig.id).one()
-        assert sig.direction == "SHORT" and plan.mode == "AI_BIAS" and plan.stop > plan.entry
-
-
 def test_pm_fade_fades_a_stretch_only_on_noise_free_days(db, loaded_rules):
-    rules = _rules(loaded_rules, pm_fade=True)
+    rules = _rules(loaded_rules, noise=True, order_flow=False, pm_fade=True)
     today = _sessions(2)[-1]
     k_sig = 211  # bar closing 13:02
     with db() as s:
@@ -272,6 +243,17 @@ def test_pm_fade_fades_a_stretch_only_on_noise_free_days(db, loaded_rules):
         assert out.exits == [(sig.id, "FADE_FLAT_1555")]
 
 
+def test_pm_fade_never_opens_beside_order_flow_when_noise_is_off(db, loaded_rules):  # D252
+    rules = _rules(loaded_rules, noise=False, order_flow=True, pm_fade=True)
+    today = _sessions(2)[-1]
+    with db() as s:
+        _add_day(s, today, {k: (D(20100) if k >= 210 else D(20000)) for k in range(212)})
+        s.commit()
+        at = today + timedelta(minutes=212)
+        SS.run(s, rules=rules, clock=FixedClock(at), calendar=lambda _d: [], symbol="MNQ", tf="1", at=at)
+        assert s.query(Signal).filter(Signal.model_key.like("MNQ-FADE-%")).count() == 0
+
+
 def test_pm_fade_respects_the_noise_weekday_skip(db, loaded_rules):  # D132 (B2): Mondays off for the fade too
     monday = DAY0
     assert monday.weekday() == 0
@@ -280,7 +262,7 @@ def test_pm_fade_respects_the_noise_weekday_skip(db, loaded_rules):  # D132 (B2)
         s.commit()
         at = monday + timedelta(minutes=212)
         for skip, n in (([0], 0), ([], 1)):
-            r = _rules(loaded_rules, pm_fade=True)
+            r = _rules(loaded_rules, noise=True, order_flow=False, pm_fade=True)
             nc = r.strategy.noise_cfg.model_copy(update={"skip_weekdays": skip})
             r = r.model_copy(update={"strategy": r.strategy.model_copy(update={"noise_cfg": nc})})
             out = SS.run(s, rules=r, clock=FixedClock(at), calendar=lambda _d: [], symbol="MNQ", tf="1", at=at)
@@ -288,7 +270,7 @@ def test_pm_fade_respects_the_noise_weekday_skip(db, loaded_rules):  # D132 (B2)
 
 
 def test_pm_fade_skips_when_noise_traded_or_target_too_close(db, loaded_rules):
-    rules = _rules(loaded_rules, pm_fade=True)
+    rules = _rules(loaded_rules, noise=True, order_flow=False, pm_fade=True)
     d1, d2 = _sessions(3)[-2:]
     with db() as s:
         _add_day(s, d1, {k: (D(20100) if k >= 210 else D(20000)) for k in range(212)})

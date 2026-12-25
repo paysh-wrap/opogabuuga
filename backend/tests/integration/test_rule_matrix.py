@@ -128,7 +128,10 @@ def realistic_stop_pts(r: RulesConfig, spec: Spec) -> D:
         return stop_pts_for_usd(r.strategy.noise_cfg.emergency_stop_usd, i.tick, i.tick_value, i.fee_rt, slip)
     if spec.mode == "ORDER_FLOW":
         c = r.strategy.order_flow_cfg
-        return (c.max_risk_ticks_mgc if spec.symbol == "MGC" else c.max_risk_ticks) * i.tick
+        widest = (c.max_risk_ticks_mgc if spec.symbol == "MGC" else c.max_risk_ticks) * i.tick
+        if c.max_loss_usd is None:
+            return widest
+        return min(widest, stop_pts_for_usd(c.max_loss_usd, i.tick, i.tick_value, i.fee_rt, slip))  # D252: -25 % cap
     return 2 * (i.min_stop_ticks or r.trade_plan.min_stop_ticks) * i.tick
 
 
@@ -152,7 +155,7 @@ class Ctx:
 
     def set_rules(self, spec_flags: dict[str, Any]) -> RulesConfig:
         base = rules_of(self.stem)
-        off = {k: False for k in ("noise", "ai_bias", "pm_fade", "ai_duo", "order_flow")}
+        off = {k: False for k in ("noise", "ai_bias", "pm_fade", "ai_duo", "order_flow", "candace_ict")}
         strat = base.strategy.model_copy(update={**off, **spec_flags})
         r = base.model_copy(update={"strategy": strat})
         self.st.rules.rules = r
@@ -348,7 +351,8 @@ def test_no_strategy_ships_paper_only_in_config(stem):
         assert sizes == [1] * len(sizes), f"{stem}: 25K plan must stay at 1 micro per strategy"
     assert st.max_trade_risk_usd is not None and st.max_trade_risk_usd < r0.eval.max_loss_limit
     # every unverified button defaults OFF
-    assert not (st.ai_bias or st.ai_duo or st.order_flow), f"{stem}: unverified button ON by default"
+    assert st.order_flow and not (st.noise or st.candace_ict), f"{stem}: D252 main strategy default"
+    assert not (st.ai_bias or st.ai_duo), f"{stem}: unverified button ON by default"
     # MGC only through Order Flow's own switch (D96); the global instrument switch stays as the plan says
     r = rules_of(stem)
     for sym in st.order_flow_cfg.instruments:

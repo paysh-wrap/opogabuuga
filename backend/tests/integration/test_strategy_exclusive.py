@@ -1,11 +1,21 @@
 """D167: one strategy button ON at a time (API rejects two-on with 422); fast-pass plans stay independent; the
 dashboard shows all four fast-pass cards."""
 
+import pytest
+
 from app.risk.settings_store import strategy_choices_on
 
 
 def _put(authed, changes):
     return authed.put("/api/risk/settings", json={"changes": changes, "note": "t"})
+
+
+@pytest.fixture(autouse=True)
+def _nothing_on(request):
+    """D252: Order Flow ships ON; these tests start with every strategy button OFF."""
+    if "authed" in request.fixturenames:
+        a = request.getfixturevalue("authed")
+        assert _put(a, {"strategy.order_flow": False}).status_code == 200
 
 
 def test_two_strategy_buttons_on_is_rejected(authed):

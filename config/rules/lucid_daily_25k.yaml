@@ -301,11 +301,15 @@ strategy:   # D101: Order Flow AR-Model defaults (legacy Daily plan: everything 
     - {account_size: 100000, max_contracts: 2}   # 100K x2 pass/bust 83/15 vs x3 69/31, x4 58/42 (7.5 yr, Mondays off)
     - {account_size: 150000, max_contracts: 3}   # 150K x3 83/15 vs x4 75/24
   ai_bias_cfg: {contracts: 1, max_risk_usd: null}   # floor(MLL ratio); budget 30% of MLL at the 0.5% stop (25K: none = unchanged); UNVERIFIED
-  ai_duo_cfg: {contracts: 1}         # floor(MLL ratio); D85 max_risk_usd $250 per trade (user, all sizes) and 150K max_qty 4 unchanged; UNVERIFIED
+  ai_duo_cfg: {contracts: 1, max_qty: 1, max_open_positions: 1, paper_only: false}   # D252 TradingAgents: 1 micro, live-capable behind every live gate; D85 $250 per trade cap unchanged; UNVERIFIED
+  noise: false   # D252: Order Flow is the main strategy
+  candace_ict: false   # D252: Order Flow is the main strategy
+  order_flow: true   # D252: MAIN strategy (UNVERIFIED)
   order_flow_cfg:
     contracts: 1                # D247: micros at a ~50 pt MNQ stop ($100 each) ≈ 10% of the MLL per trade; UNVERIFIED
+    paper_only: false           # D252 (user 2026-12-25): live-capable; every live gate still applies; UNVERIFIED
     max_risk_usd: 250          # D247: per-trade cap; 1 contract over it = skip
-    max_loss_usd: 150         # D248: most one trade may lose; 2 losses stay well under the daily loss limit
+    max_loss_usd: 112         # D248, -25 % D252 (user): most one trade may lose
     brake_below: 0.5          # D115 1 micro while (equity - MLL) < 50% of the MLL (the size-table brake)
     ar:   # D101 AR Model gates (UNVERIFIED; only remove trades). Env + confirmation always on; location/path = switches
       required: true            # alert without AR fields → OF_NO_CONFIRM

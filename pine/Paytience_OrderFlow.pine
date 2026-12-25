@@ -2,7 +2,7 @@
 // Paytience Order Flow — ORIGINAL code for the Paytience app (D95, rebuilt D101 around the AR Model framework of the
 // user's main teacher: ENVIRONMENT -> LOCATION -> PATH -> CONFIRMATION; docs/results/session18/order_flow/AR_MODEL_RULES.md).
 // Not derived from any third-party script. Shared for PERSONAL USE ONLY. UNVERIFIED: no real order-flow backtest exists;
-// the app trades it on PAPER accounts only and applies every gate itself (backend/app/engine/order_flow.py).
+// the app applies every gate itself (backend/app/engine/order_flow.py).
 //
 // Delta source: REAL TradingView footprint data (request.footprint, needs a TradingView plan with footprint access and
 // CME real-time data) when "Use real footprint" is on and data exists for the bar; otherwise ESTIMATED from
@@ -164,10 +164,11 @@ int bias = not swingOk ? 0 : swLt < swHt ? 1 : -1   // impulse up -> long retrac
 
 // extreme close since the swing's last pivot (for the "close beyond 0.886 = invalid" rule)
 float extCl = na
-if swingOk and barstate.isconfirmed
+// 1-minute option: closed 5m bars plus the price at the entry (a dip inside the developing 5m bar is only a wick)
+if swingOk and (barstate.isconfirmed or entry1m)
     float pivT = bias == 1 ? swHt : swLt
     float e = close
-    for i = 0 to maxBack
+    for i = 1 to maxBack
         if time[i] < pivT
             break
         e := bias == 1 ? math.min(e, close[i]) : math.max(e, close[i])
@@ -243,8 +244,13 @@ var float rthOpen = na
 if inRth and not inRth[1]
     rthOpen := open
 if inRth
-    float rb = math.floor(hlc3 / (rowTicks * syminfo.mintick)) * (rowTicks * syminfo.mintick)
-    map.put(rthProf, rb, (map.contains(rthProf, rb) ? map.get(rthProf, rb) : 0.0) + volume)
+    // the bar's volume is spread evenly over every row from its low to its high (one contiguous profile)
+    float rw = rowTicks * syminfo.mintick
+    int r0 = int(math.floor(low / rw))
+    int r1 = int(math.floor(high / rw))
+    for r = r0 to r1
+        float rb = r * rw
+        map.put(rthProf, rb, (map.contains(rthProf, rb) ? map.get(rthProf, rb) : 0.0) + volume / (r1 - r0 + 1))
 var float pPoc = na
 var float pHi = na
 var float pLo = na
@@ -271,13 +277,21 @@ if not inRth and inRth[1] and map.size(rthProf) > 0
             pPoc := k + rowTicks * syminfo.mintick / 2
     array.clear(lvns)
     array.sort(ks, order.ascending)
+    // LVN = interior local minimum of the contiguous profile (a flat bottom counts once)
+    float rw = rowTicks * syminfo.mintick
     int nk = array.size(ks)
     if nk > 2
-        for i = 1 to nk - 2
+        float prevV = map.get(rthProf, array.get(ks, 0))
+        bool falling = false
+        for i = 1 to nk - 1
             float v0 = map.get(rthProf, array.get(ks, i))
-            bool dip = v0 < map.get(rthProf, array.get(ks, i - 1)) and v0 < map.get(rthProf, array.get(ks, i + 1))
-            if dip and v0 <= rpv * lvnPct / 100 and array.size(lvns) < 40
-                array.push(lvns, array.get(ks, i) + rowTicks * syminfo.mintick / 2)
+            if v0 > prevV
+                if falling and prevV <= rpv * lvnPct / 100 and array.size(lvns) < 40
+                    array.push(lvns, array.get(ks, i - 1) + rw / 2)
+                falling := false
+            else if v0 < prevV
+                falling := true
+            prevV := v0
     pHi := rHi
     pLo := rLo
     map.clear(rthProf)
@@ -533,7 +547,9 @@ if sig != 0
     if not na(fib) and fib > 0.886 and extDepth <= 0.886
         fib := 0.886   // wick swept past 0.886, closes held inside
     string locZone = sameSide ? f_zone(fib, extDepth) : ""
-    if locZone == "INVALID" or (deadDir == sig and bias != sig)
+    // the same 0.886 invalidation for both timings, whatever the swing bias is now (a wick beyond it is allowed)
+    bool held = sameSide and not na(extDepth) and extDepth <= 0.886
+    if locZone == "INVALID" or (deadDir == sig and not held)
         locZone := "INVALID"
         fib := 2.0   // reversal idea invalidated (a close beyond 0.886): outside every allowed zone
     [vah, val] = f_va(math.min(swHt, swLt))

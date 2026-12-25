@@ -1,3 +1,6 @@
+## 2026-12-25 — D252 (release/ar-model-v2): Order Flow main (live-capable, UNVERIFIED, caps -25 %), TradingAgents second main (default OFF), Vibe-Trading removed.
+No installer built yet; re-paste pine/Paytience_OrderFlow.pine into TradingView after updating.
+
 # Paytience — restart summary (updated 2026-11-05 night, branch phase-5 @ b08d049)
 Restore: base64 -d paytience.bundle.b64.txt > p.bundle && git clone p.bundle paytience && cd paytience &&
 git checkout phase-5 && make install. Futures data: futures/*.csv → data/futures/. Tests: 441 passed, 100% cov,

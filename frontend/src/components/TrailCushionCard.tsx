@@ -8,7 +8,7 @@ import { SaveAlert, useSaveAlert } from "./useSaveAlert";
 interface SettingsResp { version: number; settings: Record<string, unknown> }
 
 export const TRAIL_STRATEGIES: [string, string][] = [
-  ["noise", "NOISE"], ["pm_fade", "Afternoon fade"], ["ai_bias", "AI only"], ["ai_duo", "AI Duo"], ["order_flow", "Order Flow"],
+  ["noise", "NOISE"], ["pm_fade", "Afternoon fade"], ["ai_duo", "TradingAgents"], ["order_flow", "Order Flow"],
 ];
 const card = "rounded-xl border border-border bg-card p-4";
 const field = "w-20 rounded border border-border bg-transparent px-1 text-gold";

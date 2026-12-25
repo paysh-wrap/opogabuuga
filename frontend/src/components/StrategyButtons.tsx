@@ -65,8 +65,8 @@ export interface WeeklyTarget { target: string; median_days: string; needed_week
 export interface DuoRow { symbol?: string; day: string; status: string; code: string; direction: string; label: string | null; agrees_with_noise: boolean | null; mode?: string; below_preferred_2r?: boolean }
 export interface TaMgcResp {
   enabled: boolean; connected: boolean; message: string | null;
-  research: { day: string; label: string; setup: { side?: string; confidence?: number; entry_low?: number; entry_high?: number; invalidation?: number; target?: number; valid_until?: string; reasons?: string[] } | null; vt: { direction: string; confidence: number; reason: string } | null; vt_note: string; error: string; report: string } | null;
-  decision: { day: string; status: string; code: string; direction: string; mode: string; below_preferred_2r: boolean } | null;
+  markets: { symbol: string; research: { day: string; label: string; setup: { side?: string; confidence?: number; entry_low?: number; entry_high?: number; invalidation?: number; target?: number; valid_until?: string; reasons?: string[] } | null; error: string; report: string } | null;
+  decision: { day: string; status: string; code: string; direction: string; below_preferred_2r: boolean } | null }[];
 }
 export interface PresetRow {
   key: string; label: string; summary: string; account: string; study: string; pass_pct: number | null; bust_pct: number | null; odds_text: string;
@@ -151,7 +151,7 @@ export const MGC_KEY = "mgc_noise_candace";
 export const choiceOf = (key: string): string | null =>
   ["noise", "candace_ict", "pm_fade"].includes(key) ? "main"
     : key.startsWith("order_flow") ? "order_flow"
-    : key === "ai_bias" || key === MGC_KEY ? null : key; // D184: the MGC add-on is no choice: it runs beside the main strategy
+    : key === MGC_KEY ? null : key; // D184: the MGC add-on is no choice: it runs beside the main strategy
 const CHOICE_SETTINGS: Record<string, string[]> = {
   main: ["strategy.noise", "strategy.candace_ict"], order_flow: ["strategy.order_flow"],
 };
@@ -159,7 +159,7 @@ const AR_SBS = "strategy.order_flow_cfg.ar_side_by_side"; // D175: the combined 
 const MAIN_PAIR = ["noise", "candace_ict"];
 const MAIN_SETTINGS = ["strategy.noise", "strategy.candace_ict"];
 const settingsOfChoice = (c: string) => CHOICE_SETTINGS[c] ?? [`strategy.${c}`];
-export const choiceTitle = (c: string) => (c === "main" ? "MAIN NOISE + CANDACE" : c === "order_flow" ? "Order Flow" : c === "ai_duo" ? "AI Duo" : c.replace(/_/g, " ").toUpperCase());
+export const choiceTitle = (c: string) => (c === "main" ? "MAIN NOISE + CANDACE" : c === "order_flow" ? "Order Flow" : c === "ai_duo" ? "TradingAgents" : c.replace(/_/g, " ").toUpperCase());
 
 const usd = (v: string | number) => `$${Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 const stepsText = (steps: FpStep[], inclusive: boolean) => (steps.length ? steps.map((x) => `${inclusive ? "≤" : "<"} ${usd(x.cushion_usd)}: ${x.contracts}`).join(", ") : "no brake");
@@ -285,7 +285,8 @@ export default function StrategyButtons() {
     if (noise) toggle.mutate(mainOn && !mainPartial ? { ...noise, enabled: true } : { ...noise, enabled: false });
   };
   const mgcS = d.strategies.find((s) => s.key === MGC_KEY);
-  const lesserS = d.strategies.filter((s) => !MAIN.includes(s.key) && !isFlow(s.key) && s.key !== MGC_KEY);
+  const duoS = d.strategies.filter((s) => s.key === "ai_duo");
+  const lesserS = d.strategies.filter((s) => !MAIN.includes(s.key) && !isFlow(s.key) && s.key !== MGC_KEY && s.key !== "ai_duo");
   const lesserOn = lesserS.filter((x) => x.enabled).map((x) => x.name.split(" — ")[0] ?? x.name);
   const allToggles = d.toggles ?? [];
   const fastPass = allToggles.filter((t) => t.key.startsWith("fast_pass_"));
@@ -440,8 +441,16 @@ export default function StrategyButtons() {
       <p className="mt-2 text-xs text-blue" data-testid="exclusive-hint">Only one strategy button can be ON at a time — turning one on turns the others off. The exceptions are the separate option MAIN FAST PASS + ORDER FLOW (same account) and the MGC add-on (a different market, below). The fast-pass plans below are independent of each other.</p>
       <div className="mt-2"><AiAdviceCard advice={d.ai_advice} /></div>
       <div className="mt-3 space-y-4">
+        <div data-testid="strategy-order-flow-group">
+          <h3 className="text-lg font-bold text-gold">MAIN strategy — ORDER FLOW (AR Model + options, UNVERIFIED)</h3>
+          <div className="mt-2 grid gap-3 lg:grid-cols-3">{flowS.map((s) => stratCard(s))}</div>
+        </div>
+        <div data-testid="strategy-tradingagents-group">
+          <h3 className="text-lg font-bold text-gold">SECOND MAIN strategy — TradingAgents (UNVERIFIED)</h3>
+          <div className="mt-2 grid gap-3 lg:grid-cols-3">{duoS.map((s) => stratCard(s))}</div>
+        </div>
         <div data-testid="strategy-main-group">
-          <h3 className="text-lg font-bold text-gold">MAIN strategy — NOISE + CANDACE</h3>
+          <h3 className="text-lg font-bold text-gold">NOISE + CANDACE (selectable)</h3>
           <div role="radiogroup" aria-label="Main strategy choice" className="mt-2" data-testid="strategy-main-choice">
             <button
               type="button"
@@ -499,10 +508,6 @@ export default function StrategyButtons() {
             <ul className="mt-1 list-disc pl-4 text-xs text-blue" data-testid="combined-guards">{d.combined.guards.map((g) => <li key={g}>{g}</li>)}</ul>
           </div>
         )}
-        <div data-testid="strategy-order-flow-group">
-          <h3 className="text-lg font-bold text-gold">SECONDARY strategy — ORDER FLOW (AR Model + options, UNVERIFIED)</h3>
-          <div className="mt-2 grid gap-3 lg:grid-cols-3">{flowS.map((s) => stratCard(s))}</div>
-        </div>
         {!developer && lesserOn.length > 0 && (
           <p className="rounded border border-gold p-2 text-sm text-gold" data-testid="lesser-on-locked">{lesserOn.join(", ")} ON (change it in developer mode)</p>
         )}
@@ -580,7 +585,7 @@ export default function StrategyButtons() {
       )}
       {d.ai_duo_log && d.ai_duo_log.length > 0 && (
         <div className="mt-3 text-sm" data-testid="duo-log">
-          <b className="text-gold">AI Duo decisions — one per day, with the reason code:</b>
+          <b className="text-gold">TradingAgents decisions — one per day, with the reason code:</b>
           <ul className="text-blue">
             {d.ai_duo_log.map((r) => (
               <li key={`${r.symbol}${r.day}`}>{r.day}{r.symbol ? ` ${r.symbol}` : ""}: <b className="text-gold">{r.status === "PASS" ? `TRADE ${r.direction}` : "NO TRADE"}</b> · {r.code} · {r.mode === "RESEARCH" ? "TradingAgents research setup" : `AI call ${r.label || "none"}`}{r.below_preferred_2r ? " · below preferred 2R" : ""}{r.agrees_with_noise != null && (r.agrees_with_noise ? " · same side as NOISE" : "")}</li>
@@ -589,7 +594,7 @@ export default function StrategyButtons() {
         </div>
       )}
       <div className="mt-3 text-sm" data-testid="ai-ledger">
-        <b className="text-gold">AI daily call (TradingAgents + Vibe-Trading) — scored every session:</b>
+        <b className="text-gold">AI daily call (TradingAgents) — scored every session:</b>
         {d.ai_ledger.map((l) => (
           <p key={l.proxy} className="text-blue">
             {l.symbol} ← {l.proxy}: <b className="text-gold">{l.badge}</b> · {l.stats.n} scored calls

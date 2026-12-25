@@ -16,10 +16,10 @@ He takes 0-2 (some days none). Cap is 4 across MNQ + MGC; it is never forced, so
 ## Size per trade (micros; a trade whose 1-contract risk exceeds the cap is skipped)
 | Plan | Micros | Most one trade loses $ | 2 losses $ | Daily loss limit (Pro) $ |
 |---|---|---|---|---|
-| 25K | 1 | 150 | 300 | 600 |
-| 50K | 2 | 250 | 500 | 1200 |
-| 100K | 3 | 375 | 750 | 1800 |
-| 150K | 4 | 500 | 1000 | 2700 |
+| 25K | 1 | 112 | 224 | 600 |
+| 50K | 2 | 187 | 374 | 1200 |
+| 100K | 3 | 281 | 562 | 1800 |
+| 150K | 4 | 375 | 750 | 2700 |
 
 D248: Flex has no daily loss limit; same caps. Pine option `entry1m` (off): 5m confirms, a finished 1-minute candle times the entry; live alerts only, untested.
 
@@ -31,3 +31,5 @@ EOD-trailing accounts (ours): normal management. Intraday-trailing until buffer:
 
 ## To use it
 Paste the new pine/Paytience_OrderFlow.pine on a 5-MINUTE MNQ1!/MGC1! chart (TradingView Premium+ for real footprint), recreate the alerts, delete the old 1-minute ones. The Pine script has NOT been compiled in TradingView.
+
+D252 (user 2026-12-25): the per-trade caps above are the D248 values minus 25 %, rounded down.

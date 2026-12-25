@@ -223,13 +223,13 @@ test("D167: main strategy first, one strategy ON at a time, four independent fas
   await screen.findByTestId("strategy-main-group");
   const main = screen.getByTestId("strategy-main-group");
   const flow = screen.getByTestId("strategy-order-flow-group");
-  expect(main.compareDocumentPosition(flow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(flow.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(main.compareDocumentPosition(screen.getByTestId("size-profiles")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const lesser = screen.getByTestId("lesser-strategies") as HTMLDetailsElement;
-  expect(flow.compareDocumentPosition(lesser) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // main → secondary → lesser
+  expect(flow.compareDocumentPosition(lesser) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // Order Flow → TradingAgents → NOISE → lesser
   expect(lesser.open).toBe(false); // closed by default
-  expect(screen.getByTestId("strategy-order-flow-group")).toHaveTextContent("SECONDARY strategy — ORDER FLOW");
-  expect(lesser).toContainElement(screen.getByTestId("strategy-ai_duo"));
+  expect(screen.getByTestId("strategy-order-flow-group")).toHaveTextContent("MAIN strategy — ORDER FLOW");
+  expect(screen.getByTestId("strategy-tradingagents-group")).toContainElement(screen.getByTestId("strategy-ai_duo"));
   expect(flow).not.toContainElement(screen.getByTestId("strategy-ai_duo"));
   for (const n of ["25k", "50k", "100k", "150k"]) expect(screen.getByTestId(`weekly-fast_pass_${n}`)).toHaveTextContent("Weekly target");
   // two fast-pass plans ON together is fine (independent)

@@ -1,13 +1,11 @@
-"""D84 TradingAgents MGC research setup (part of the AI Duo button on MGC, PAPER only). PURE: Decimal, no I/O.
+"""D84 / D252 TradingAgents research setup (the "TradingAgents" strategy, MNQ and MGC). PURE: Decimal, no I/O.
 
-TradingAgents (in its own venv, bias/ta_runner.py `research`) returns a structured gold setup:
+TradingAgents (in its own venv, bias/ta_runner.py `research`) returns a structured setup in the FUTURES price:
   {"side": "LONG|SHORT|NONE", "confidence": 0-100, "entry_low": p, "entry_high": p, "invalidation": p, "target": p,
    "valid_until": "HH:MM" (ET) or ISO time, "reasons": ["…"]}.
 This module validates it and turns it into a TradePlan with the same §7 builder every strategy uses (stop beyond the
-invalidation price, tick-rounded away from entry, rr floor 1.5R and cap from config, preferred 2R). A setup is
-taken only when Vibe-Trading agrees on the side (the SAME shared agreement function as AI Duo: ai_duo.agree).
-Every refusal is a reason code. No safety check is weakened: the normal G1–G8 / risk / hedge-lock / news /
-flatten path follows.
+invalidation price, tick-rounded away from entry, rr floor 1.5R and cap from config, preferred 2R). No setup = no
+trade. Every refusal is a reason code; the normal G1–G8 / risk / hedge-lock / news / flatten path follows.
 """
 
 from __future__ import annotations
@@ -18,7 +16,6 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.clock import ET
-from app.engine.ai_duo import agree
 from app.engine.trade_plan import Direction, Skip, TradePlan, build_trade_plan
 
 
@@ -134,7 +131,7 @@ def build_plan(
     return SetupPlan(p, p.rr < rr_preferred)
 
 
-def vibe_agrees(setup: Setup, vt_dir: str | None, vt_conf: int | None, vt_min_conf: int) -> str:
-    """'AI_AGREE' or the skip code - the SAME rule AI Duo uses (ai_duo.agree) with TradingAgents' setup side."""
-    code: str = agree(setup.direction.sign, True, vt_dir, vt_conf, vt_min_conf)[1]
-    return code
+def price_plausible(setup: Setup, price: Decimal, max_gap_pct: Decimal) -> bool:
+    """Every level within max_gap_pct of the live futures price. False = e.g. ETF-scale levels (never traded)."""
+    levels = (setup.entry_low, setup.entry_high, setup.invalidation, setup.target)
+    return price > 0 and all(abs(x - price) <= price * max_gap_pct for x in levels)

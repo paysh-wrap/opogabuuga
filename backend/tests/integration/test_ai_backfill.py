@@ -42,8 +42,7 @@ def test_helpers_and_calls_needed():
     assert (
         days == sorted(days) and all(d.weekday() < 5 for d in days) and len(days) == 5 and max(days) < date(2026, 11, 9)
     )
-    e = bf.estimate(60, True, "qwen")
-    assert e["tool_runs"] == 120 and bf.estimate(10, False, "x")["tool_runs"] == 10
+    assert bf.estimate(60, "qwen")["tool_runs"] == 60 and bf.estimate(10, "x")["tool_runs"] == 10
     n = L.calls_needed(LedgerStats(40, 0.9, 0.1, 0.8), 30, 0.7)
     assert n == {"at_current_rate": 0, "best_case": 0}
     n = L.calls_needed(LedgerStats(10, 0.6, 0.25, 0.4), 30, 0.7)
@@ -60,8 +59,8 @@ def test_tolerant_scoring_and_coverage(client):
         s.commit()
         assert L.session_outcome(s, "MNQ", d1) is True and L.session_outcome(s, "MNQ", d2) is None
         cov = {c["day"]: c for c in L.coverage(s, "QQQ", "MNQ", today, days=4)}
-        assert cov["2026-11-05"] == {"day": "2026-11-05", "ta": True, "vt": True, "scored": True}
-        assert cov["2026-11-06"]["vt"] is False and cov["2026-11-06"]["scored"] is False
+        assert cov["2026-11-05"] == {"day": "2026-11-05", "ta": True, "scored": True}
+        assert cov["2026-11-06"]["scored"] is False
         assert cov["2026-11-09"]["ta"] is False
 
 
@@ -111,7 +110,7 @@ def test_job_stores_backfill_apart_and_stops_on_errors(client, monkeypatch):
     job = bf.Job(status="running")
     asyncio.run(
         bf.run_job(
-            job, sm, ta, _Vault(), r, client.app.state.clock, lambda *a, **k: notes.append(a), today, 2, None, pause_s=0
+            job, sm, ta, _Vault(), r, client.app.state.clock, lambda *a, **k: notes.append(a), today, 2, pause_s=0
         )
     )
     assert job.status == "done" and job.done == 2 and len(ta.dates) == 2 and max(ta.dates) < today  # as-of past dates
@@ -124,7 +123,7 @@ def test_job_stores_backfill_apart_and_stops_on_errors(client, monkeypatch):
     ta2 = _TA([])
     job2 = bf.Job(status="running")
     asyncio.run(
-        bf.run_job(job2, sm, ta2, _Vault(), r, client.app.state.clock, lambda *a, **k: None, today, 2, None, pause_s=0)
+        bf.run_job(job2, sm, ta2, _Vault(), r, client.app.state.clock, lambda *a, **k: None, today, 2, pause_s=0)
     )
     assert job2.status == "done" and job2.skipped == 2 and ta2.dates == []
     # three errors in a row → stop + banner
@@ -141,7 +140,6 @@ def test_job_stores_backfill_apart_and_stops_on_errors(client, monkeypatch):
             lambda *a, **k: notes.append(a),
             today,
             10,
-            None,
             pause_s=0,
         )
     )
@@ -159,7 +157,7 @@ def test_job_cancel_and_missing_key(client):
     job = bf.Job(status="running", cancel=True)
     asyncio.run(
         bf.run_job(
-            job, sm, _TA([]), _Vault(), r, client.app.state.clock, lambda *a, **k: None, today, 3, None, pause_s=0
+            job, sm, _TA([]), _Vault(), r, client.app.state.clock, lambda *a, **k: None, today, 3, pause_s=0
         )
     )
     assert job.status == "cancelled"
@@ -179,7 +177,6 @@ def test_job_cancel_and_missing_key(client):
             lambda *a, **k: notes.append(a),
             today,
             3,
-            None,
             pause_s=0,
         )
     )

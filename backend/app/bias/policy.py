@@ -1,9 +1,9 @@
 """Bias gating policy (proposal, aibias). PURE — no I/O, no clock.
 
-Two noisy daily forecasters (TradingAgents rating, Vibe-Trading outlook) are combined into ONE call per market,
+The daily TradingAgents rating (the only AI source, D252) is ONE call per market,
 scored afterwards against the session's real open→close direction (calibration ledger), and allowed to BLOCK a
-side only when (a) the market's policy says the bias matters (MGC yes, MNQ no — D53 hindsight split), (b) both
-tools agree strongly, and (c) the ledger proves the combined call is accurate (Wilson lower bound ≥ gate_min_acc
+side only when (a) the market's policy says the bias matters (MGC yes, MNQ no — D53 hindsight split), (b) the
+call is strong (BUY / SELL), and (c) the ledger proves the call is accurate (Wilson lower bound ≥ gate_min_acc
 over ≥ min_calls scored calls). Otherwise the call is ADVISORY: both sides stay open (score-only use at most).
 """
 
@@ -15,7 +15,6 @@ from dataclasses import dataclass
 
 TA_SIDE = {"BUY": 1, "OVERWEIGHT": 1, "HOLD": 0, "UNDERWEIGHT": -1, "SELL": -1}
 TA_STRONG = {"BUY", "SELL"}
-VT_SIDE = {"LONG": 1, "NEUTRAL": 0, "SHORT": -1}
 
 
 @dataclass(frozen=True)
@@ -30,20 +29,15 @@ class Policy:
     bias_matters: bool  # per market: MGC True, MNQ False
     min_calls: int = 30
     gate_min_acc: float = 0.60  # Wilson lower bound required to let the bias block
-    vt_min_conf: int = 60
     shrink: float = 0.5  # weight kept from the raw tool probability (rest → 0.5 prior)
 
 
-def combine(ta_raw: str | None, vt_dir: str | None, vt_conf: int | None, pol: Policy) -> Call:
-    t = TA_SIDE.get((ta_raw or "").strip().upper(), 0)
-    v = VT_SIDE.get((vt_dir or "").upper(), 0)
-    conf = vt_conf or 0
-    p_ta = 0.5 + 0.1 * t * (2 if (ta_raw or "").strip().upper() in TA_STRONG else 1)
-    p_vt = 0.5 + v * (conf / 100 - 0.5) if v and conf > 50 else 0.5
-    p = 0.5 + pol.shrink * ((p_ta + p_vt) / 2 - 0.5)
-    strong = t != 0 and t == v and (ta_raw or "").strip().upper() in TA_STRONG and conf >= pol.vt_min_conf
+def combine(ta_raw: str | None, pol: Policy) -> Call:
+    raw = (ta_raw or "").strip().upper()
+    t = TA_SIDE.get(raw, 0)
+    p = 0.5 + pol.shrink * (0.1 * t * (2 if raw in TA_STRONG else 1))
     d = 1 if p > 0.5 else -1 if p < 0.5 else 0
-    return Call(d, round(p, 4), strong)
+    return Call(d, round(p, 4), t != 0 and raw in TA_STRONG)
 
 
 def score(prob_up: float, direction: int, outcome_up: bool) -> tuple[int | None, float]:

@@ -27,7 +27,6 @@ from app.bias.policy import LedgerStats, Policy, combine
 from app.clock import ET, Clock, session_date
 from app.config import ADVISED_MODES, CandaceIctCfg, NoiseCfg, RulesConfig
 from app.early_close import table as early_table
-from app.engine import ai_duo as DU
 from app.engine import bruni_structure as BR
 from app.engine import candace_ict as CI
 from app.engine import conti_orb as CO
@@ -151,7 +150,7 @@ def advise(
     call, label, st = None, None, None
     if rows:
         label = rows[-1].raw_rating
-        call = combine(*ledger.parse_label(label), pol)
+        call = combine(ledger.parse_label(label), pol)
         st = LedgerStats(**ledger.ledger(s, proxy, symbol, today, pol)["stats"])
     params = ADV.AdvisorParams(cfg.mode, float(rules.strategy.ai_gate_min_accuracy), pol.min_calls)
     v = ADV.advisor_verdict(call, direction.sign, st, params)
@@ -715,56 +714,6 @@ def run_pm_fade(
     return out
 
 
-def run_ai_bias(
-    s: Session, rules: RulesConfig, clock: Clock, calendar: CalendarProvider, at: datetime, exits_only: bool = False
-) -> StrategyOutput:
-    """D56: the day's TradingAgents + Vibe-Trading call is the ONLY input. Trades when both tools agree strongly."""
-    cfg = rules.strategy.ai_bias_cfg
-    out = StrategyOutput()
-    k = N.minute_index(at)
-    day = at.astimezone(ET).date().isoformat()
-    if k == N.hhmm_to_k(cfg.flat_at):
-        for x in _today_signals(s, cfg.symbol, "AI", day):
-            if x.features.get("state") == "OPEN":
-                _close(s, x, "AI_FLAT_1600", at, clock)
-                out.exits.append((x.id, "AI_FLAT_1600"))
-        return out
-    if exits_only or k != N.hhmm_to_k(cfg.entry_time) or _today_signals(s, cfg.symbol, "AI", day):
-        return out
-    inst = rules.instrument(cfg.symbol)
-    rows = s.execute(
-        select(BiasDecision)
-        .where(BiasDecision.proxy == inst.bias_proxy, BiasDecision.session_date == at.astimezone(ET).date())
-        .order_by(BiasDecision.id)
-    ).scalars()
-    last = list(rows)[-1:]
-    if not last:
-        return out  # no AI call today → no trade
-    ta, vd, vc = ledger.parse_label(last[0].raw_rating)
-    call = combine(ta, vd, vc, Policy(bias_matters=True))
-    if not call.agree_strong or call.direction == 0:
-        return out  # tools disagree / not strong → no trade
-    direction = Direction.LONG if call.direction > 0 else Direction.SHORT
-    days = load_days(s, cfg.symbol, at)
-    bar = days[-1].bars.get(k) if days and days[-1].day == day else None
-    if bar is None:
-        return out
-    p = N.plan(direction, bar.c, inst.tick, cfg.stop_pct, cfg.take_profit_pct)
-    new = _new_signal(
-        s,
-        clock,
-        symbol=cfg.symbol,
-        key=f"{cfg.symbol}-AI-{day}",
-        direction=direction,
-        at=at,
-        gate=_gate(rules, cfg.symbol, at, calendar),
-        features={"label": last[0].raw_rating, "prob_up": call.prob_up, "paper_only": cfg.paper_only},
-        plan=("AI_BIAS", p.entry, p.stop, p.take_profit, p.risk_pts, p.rr),
-    )
-    out.updates.append(SignalUpdate(new.id, new.model_key, new.status, new.skip_reason, None))
-    return out
-
-
 def _holds_position(s: Session, sig: Signal) -> bool:
     """A strategy signal that still holds (or is about to hold) a position: state OPEN and either no trade was
     booked yet (pending execution) or a trade of it is still open. A stopped-out trade no longer holds the lock."""
@@ -830,56 +779,65 @@ def _bars_by_minute(s: Session, symbol: str, at: datetime) -> dict[int, Bar]:
     return {(b.close_time.astimezone(ET).hour * 60 + b.close_time.astimezone(ET).minute): b for b in rows}
 
 
-def _duo_research(
+def run_ai_duo(
     s: Session,
     rules: RulesConfig,
     clock: Clock,
     calendar: CalendarProvider,
     at: datetime,
     symbol: str,
-    m: int,
-    day: str,
-    data: dict[str, Any] | None,
+    exits_only: bool = False,
 ) -> StrategyOutput:
-    """D84 AI Duo on MGC from the TradingAgents research setup: validated → Vibe-Trading must agree (shared rule) →
-    enter at the 1-minute close inside the entry zone before valid_until, stop beyond the invalidation, rr 1.5R floor /
-    2R preferred. One decision per day (trade or one SKIP with a reason code); everything stored in the ledger."""
+    """D252 "TradingAgents" (key ai_duo): side, entry zone, stop and target come only from today's TradingAgents
+    research setup for this market. Entry at the 1-minute close inside the zone before valid_until, stop beyond the
+    invalidation, rr 1.5R floor / 2R preferred. One decision per market per day (a trade or one SKIP with a reason
+    code); no setup = no trade."""
     cfg, tcfg = rules.strategy.ai_duo_cfg, rules.strategy.ta_mgc_cfg
     out = StrategyOutput()
-    data = data or {}
-    vtd = data.get("vt") or {}
-    info: dict[str, object] = {
-        "mode": "RESEARCH",
-        "ta_side": (data.get("setup") or {}).get("side") if isinstance(data.get("setup"), dict) else None,
-        "vt": vtd.get("direction"),
-        "vt_conf": vtd.get("confidence"),
-        "vt_note": data.get("vt_note", ""),
-    }
+    et = at.astimezone(ET)
+    m, day = et.hour * 60 + et.minute, et.date().isoformat()  # m = minute of day at which this bar CLOSES
+    if m == _mod(cfg.flat_at):
+        for x in _today_signals(s, symbol, "DUO", day):
+            if x.features.get("state") == "OPEN":
+                _close(s, x, "DUO_FLAT_1600", at, clock)
+                out.exits.append((x.id, "DUO_FLAT_1600"))
+        return out
+    first, last = _mod(cfg.window_for(symbol)[0]), _mod(cfg.window_for(symbol)[1])
+    if exits_only or not first < m <= last:
+        return out
+    if any(_mod(a) < m and m - 1 < _mod(b) for a, b in cfg.excluded):
+        return out  # bars touching the excluded minutes (09:30–09:35) never trigger
+    if _today_signals(s, symbol, "DUO", day):
+        return out  # one decision per market per day
+    inst = rules.instrument(symbol)
+    research = TR.latest(s, inst.bias_proxy, et.date())
+    if research is None:
+        return _duo_skip(s, clock, symbol, day, at, "RESEARCH_MISSING", {"mode": "RESEARCH"}) if m >= last else out
+    data = TR.payload(research) or {}
+    raw = data.get("setup")
+    info: dict[str, object] = {"mode": "RESEARCH", "ta_side": raw.get("side") if isinstance(raw, dict) else None}
     if data.get("error"):  # the job retries every 30 min; only the window end turns this into the day's skip
-        if m < _mod(cfg.window_for(symbol)[1]):
+        if m < last:
             return out
         return _duo_skip(s, clock, symbol, day, at, "RESEARCH_FAILED", {**info, "error": str(data["error"])[:200]})
-    setup = TM.parse_setup(data.get("setup"), tcfg.min_confidence)
+    setup = TM.parse_setup(raw, tcfg.min_confidence)
     if isinstance(setup, str):
         return _duo_skip(s, clock, symbol, day, at, setup, info)
-    code = TM.vibe_agrees(setup, vtd.get("direction"), vtd.get("confidence"), cfg.vt_min_conf)
-    if code != "AI_AGREE":
-        return _duo_skip(s, clock, symbol, day, at, code, info)
     until = TM.valid_until_at(setup.valid_until, day)
     if until is None:
         return _duo_skip(s, clock, symbol, day, at, "SETUP_MALFORMED", info)
     if at > until:
         return _duo_skip(s, clock, symbol, day, at, "SETUP_EXPIRED", info)
-    last = _mod(cfg.window_for(symbol)[1])
     bar = _bars_by_minute(s, symbol, at).get(m)
     if bar is None:
         return _duo_skip(s, clock, symbol, day, at, "FEED_GAP", info) if m >= last else out
-    code2 = TM.past_levels(setup, bar.c)
-    if code2 is not None:
-        return _duo_skip(s, clock, symbol, day, at, code2, info)
+    if not TM.price_plausible(setup, bar.c, tcfg.max_price_gap_pct):
+        return _duo_skip(s, clock, symbol, day, at, "SETUP_PRICE_MISMATCH", {**info, "price": str(bar.c)})
+    code = TM.past_levels(setup, bar.c)
+    if code is not None:
+        return _duo_skip(s, clock, symbol, day, at, code, info)
     if not TM.in_zone(setup, bar.c):
         return _duo_skip(s, clock, symbol, day, at, "NO_ENTRY_IN_ZONE", info) if m >= last else out
-    inst = rules.instrument(symbol)
     nc = rules.strategy.noise_cfg
     slip = inst.slippage_ticks or rules.trade_plan.slippage_ticks
     cap = (
@@ -902,6 +860,12 @@ def _duo_research(
         return _duo_skip(s, clock, symbol, day, at, sp, info)
     p = sp.plan
     gate = _gate(rules, symbol, at, calendar, enabled=symbol in cfg.markets)
+    # household hedge lock: an open NOISE position/signal on the opposite side blocks this entry
+    if gate[0] and hedge_lock_vs(s, symbol, "NOISE", day, setup.direction) is not None:
+        gate = (False, "HEDGE_LOCK", "NOISE holds the opposite side today")
+    agrees = any(
+        x.direction == setup.direction.value and x.status == "PASS" for x in _today_signals(s, symbol, "NOISE", day)
+    )
     new = _new_signal(
         s,
         clock,
@@ -918,124 +882,6 @@ def _duo_research(
             "lock_price": None if setup.lock_price is None else str(setup.lock_price),
             "reasons": list(setup.reasons),
             "below_preferred_2r": sp.below_preferred,  # allowed (>= 1.5R) but under the preferred 2R: tagged
-            "paper_only": cfg.paper_only,
-        },
-        plan=("AI_DUO", p.entry, p.stop, p.take_profit, p.risk_pts, p.rr),
-    )
-    _duo_log(s, clock, day, "TAKEN" if gate[0] else gate[1], {"symbol": symbol, **info, "entry": str(p.entry)})
-    out.updates.append(SignalUpdate(new.id, new.model_key, new.status, new.skip_reason, None))
-    return out
-
-
-def run_ai_duo(
-    s: Session,
-    rules: RulesConfig,
-    clock: Clock,
-    calendar: CalendarProvider,
-    at: datetime,
-    symbol: str,
-    exits_only: bool = False,
-) -> StrategyOutput:
-    """D83 AI Duo on one market: both AIs must pick the same side; entry on the first 5-minute VWAP pullback close in
-    that direction inside the entry window (03:00–11:30 ET by default, 09:30–09:35 excluded); one decision per market
-    per day (a trade or one SKIP with a reason code). PAPER only (config + controller)."""
-    cfg = rules.strategy.ai_duo_cfg
-    out = StrategyOutput()
-    et = at.astimezone(ET)
-    m, day = et.hour * 60 + et.minute, et.date().isoformat()  # m = minute of day at which this bar CLOSES
-    if m == _mod(cfg.flat_at):
-        for x in _today_signals(s, symbol, "DUO", day):
-            if x.features.get("state") == "OPEN":
-                _close(s, x, "DUO_FLAT_1600", at, clock)
-                out.exits.append((x.id, "DUO_FLAT_1600"))
-        return out
-    n, first, last = cfg.bar_minutes, _mod(cfg.window_for(symbol)[0]), _mod(cfg.window_for(symbol)[1])
-    if exits_only or not first < m <= last:
-        return out
-    if symbol == "MGC" and not _today_signals(s, symbol, "DUO", day):
-        research = TR.latest(s, rules.strategy.ta_mgc_cfg.proxy, et.date())
-        if research is not None:  # D84: the TradingAgents MGC research setup (part of AI Duo) is today's plan
-            if any(_mod(a) < m and m - 1 < _mod(b) for a, b in cfg.excluded):
-                return out
-            return _duo_research(s, rules, clock, calendar, at, symbol, m, day, TR.payload(research))
-    if m % n != 0:
-        return out
-    if any(_mod(a) < m and m - n < _mod(b) for a, b in cfg.excluded):
-        return out  # the bar covers excluded minutes (09:30–09:35): never a trigger
-    if _today_signals(s, symbol, "DUO", day):
-        return out  # one decision per market per day
-    inst = rules.instrument(symbol)
-    last_call = list(
-        s.execute(
-            select(BiasDecision)
-            .where(BiasDecision.proxy == inst.bias_proxy, BiasDecision.session_date == et.date())
-            .order_by(BiasDecision.id)
-        ).scalars()
-    )[-1:]
-    if not last_call:
-        return _duo_skip(s, clock, symbol, day, at, "AI_MISSING", {"label": None})
-    label = last_call[0].raw_rating
-    ta, vd, vc = ledger.parse_label(label)
-    side, code = DU.ai_side(ta, vd, vc, cfg.vt_min_conf)
-    info: dict[str, object] = {"label": label, "ta": ta, "vt": vd, "vt_conf": vc}
-    if side is None:
-        return _duo_skip(s, clock, symbol, day, at, code, info)
-    bars = _bars_by_minute(s, symbol, at)
-    win = [bars.get(i) for i in range(m - n + 1, m + 1)]
-    if any(b is None for b in win):
-        if m >= last:
-            return _duo_skip(s, clock, symbol, day, at, "FEED_GAP", info)
-        return out  # a missing bar: wait for the next 5-minute close
-    cur = [b for b in win if b is not None]
-    since = [b for i, b in sorted(bars.items()) if i > first]  # session VWAP anchored at the window start
-    vw = N.vwap([(b.h, b.l, b.c, b.v) for b in since])
-    bar = DU.aggregate([(b.o, b.h, b.l, b.c) for b in cur])
-    prev_win = [bars.get(i) for i in range(m - 2 * n + 1, m - n + 1)]
-    prev = DU.aggregate([(b.o, b.h, b.l, b.c) for b in prev_win if b is not None]) if None not in prev_win else None
-    if not DU.pullback_trigger(side, bar, vw):
-        if m >= last:
-            return _duo_skip(s, clock, symbol, day, at, "NO_PULLBACK", info)
-        return out
-    nc = rules.strategy.noise_cfg
-    slip = inst.slippage_ticks or rules.trade_plan.slippage_ticks
-    cap = (
-        N.stop_pts_for_usd(nc.emergency_stop_usd, inst.tick, inst.tick_value, inst.fee_rt, slip)
-        if nc.emergency_stop_usd
-        else bar.c * nc.emergency_stop_pct
-    )
-    p = DU.plan(
-        side,
-        bar.c,
-        bar,
-        prev,
-        tick=inst.tick,
-        buffer_ticks=cfg.stop_buffer_ticks,
-        min_stop_ticks=inst.min_stop_ticks or rules.trade_plan.min_stop_ticks,
-        cap_pts=cap,
-        rr_target=cfg.rr_target,
-        rr_min=max(cfg.rr_min, rules.trade_plan.rr_min),
-    )
-    if isinstance(p, str):
-        return _duo_skip(s, clock, symbol, day, at, p, info)
-    gate = _gate(rules, symbol, at, calendar, enabled=symbol in cfg.markets)
-    # household hedge lock (unchanged rule): an open NOISE position/signal on the opposite side blocks Duo. NOISE is MNQ
-    # only; on MGC (METALS) there is nothing to clash with. Same-bar tie: NOISE ran first → NOISE wins.
-    if gate[0] and hedge_lock_vs(s, symbol, "NOISE", day, side) is not None:
-        gate = (False, "HEDGE_LOCK", "NOISE holds the opposite side today")
-    agrees = any(x.direction == side.value and x.status == "PASS" for x in _today_signals(s, symbol, "NOISE", day))
-    new = _new_signal(
-        s,
-        clock,
-        symbol=symbol,
-        key=f"{symbol}-DUO-{day}",
-        direction=side,
-        at=at,
-        gate=gate,
-        features={
-            **info,
-            "prob_up": combine(ta, vd, vc, Policy(bias_matters=True)).prob_up,
-            "stop_capped": p.stop_capped,
-            "below_preferred_2r": p.rr < cfg.rr_target,  # allowed (>= 1.5R) but under the preferred target: tagged
             "agrees_with_noise": agrees,
             "paper_only": cfg.paper_only,
         },
@@ -1567,11 +1413,8 @@ def run(
         out.updates += r.updates
         out.exits += r.exits
     if st.pm_fade and symbol == st.pm_fade_cfg.symbol:
-        r = _iso(out, "run_pm_fade", run_pm_fade, s, rules, clock, calendar, at, exits_only)
-        out.updates += r.updates
-        out.exits += r.exits
-    if st.ai_bias and symbol == st.ai_bias_cfg.symbol:
-        r = _iso(out, "run_ai_bias", run_ai_bias, s, rules, clock, calendar, at, exits_only)
+        # D252: the fade is a NOISE sub-option (D58): with NOISE off it may only exit, never open beside Order Flow
+        r = _iso(out, "run_pm_fade", run_pm_fade, s, rules, clock, calendar, at, exits_only or not st.noise)
         out.updates += r.updates
         out.exits += r.exits
     if st.jj_fpt and symbol == st.jj_fpt_cfg.symbol:

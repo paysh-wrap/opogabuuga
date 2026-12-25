@@ -1,8 +1,8 @@
 """Paytience desktop entry point (packaged with PyInstaller into Paytience.exe / Paytience.app).
 
 Nothing to install: Python, the backend and the built dashboard are inside the executable. On first run it creates
-your keys (.env), the database and your login, then opens the dashboard in your browser. TradingAgents and
-Vibe-Trading are downloaded into their own folders on first run (internet needed once); until then the bias is
+your keys (.env), the database and your login, then opens the dashboard in your browser. TradingAgents is
+downloaded into its own folder on first run (internet needed once); until then the bias is
 NO_TRADE and nothing trades.
 All user data lives next to the executable in ./paytience-data (keys, database, logs)."""
 
@@ -43,7 +43,6 @@ def ui_url() -> str:
     return URL
 USERNAME = "PayDay"
 # D234: TradingAgents = the tip of branch bias.track_branch (0.7.x, Python line) at every launch - no fixed pin.
-VT_PIN = "vibe-trading-ai[anthropic]==0.1.19"
 WIN = os.name == "nt"
 
 
@@ -154,7 +153,6 @@ def ensure_env() -> None:
     os.environ["PAYTIENCE_WEB_DIST"] = str(BUNDLE / "frontend" / "dist")
     os.environ["PAYTIENCE_RULES_PATH"] = str(BUNDLE / "config" / "rules" / "lucid_flex_25k.yaml")
     os.environ["PAYTIENCE_TA_PYTHON"] = str(DATA / ".venv-ta" / ("Scripts/python.exe" if WIN else "bin/python"))
-    os.environ["PAYTIENCE_VT_ROOT"] = str(DATA)
     os.environ["PAYTIENCE_TR1_ROOT"] = str(DATA)  # D94: optional .venv-tr1 + TR1_HOME under paytience-data
     os.environ["PAYTIENCE_TOOLS_DIR"] = str(DATA / "tools")  # D79: ngrok / cloudflared live in their own folder
     os.environ["PAYTIENCE_VERSION_FILE"] = str(BUNDLE / "desktop" / "version.json")  # D88: commit + build time
@@ -320,62 +318,10 @@ def update_tradingagents() -> None:
 
 
 def ensure_ai_tools() -> None:
-    """TradingAgents (D234: tip of the 0.7.x branch at every launch, staged + smoke-tested, git optional) + Vibe-Trading
-    (pinned), each in its own venv under paytience-data. Failures never stop the app: the previous TradingAgents stays
-    (or the bias is NO_TRADE until one installs) and the error is shown in the app."""
-    import shutil
-
-    update_tradingagents()  # D234: before Vibe-Trading; never raises
-    vt_exe = DATA / ".venv-vt" / ("Scripts/vibe-trading.exe" if WIN else "bin/vibe-trading")
-    vt_py = DATA / ".venv-vt" / ("Scripts/python.exe" if WIN else "bin/python")
-
-    def ready(venv_dir: Path, py: Path, probe: str) -> bool:
-        """D104: a tool counts as installed only if its marker exists (written after a SUCCESSFUL install) or, for a venv
-        made by an older build, a real import works. A venv that merely has python.exe (install killed half-way) is NOT ready."""
-        marker = venv_dir / ".paytience-ok"
-        if marker.exists():
-            return True
-        if not py.exists():
-            return False
-        try:
-            _run([str(py), "-c", probe])
-        except Exception:  # noqa: BLE001 - broken/half-built → reinstall
-            return False
-        marker.write_text("ok", encoding="utf-8")
-        return True
-
-    vt_ok = ready(DATA / ".venv-vt", vt_py, "import importlib.metadata as m; m.version('vibe-trading-ai')")
-    try:
-        py = _python_for_venv()
-        use_uv = py[0].endswith(("uv", "uv.exe"))
-
-        def venv(path: Path) -> None:
-            if use_uv:
-                _run([py[0], "venv", "--python", "3.12", str(path)])
-            else:
-                _run([*py, "-m", "venv", str(path)])
-
-        def pip(path: Path, *args: str) -> None:
-            vpy = path / ("Scripts/python.exe" if WIN else "bin/python")
-            if use_uv:
-                _run([py[0], "pip", "install", "--python", str(vpy), "-q", *args])
-            else:
-                _run([str(vpy), "-m", "pip", "install", "-q", *args])
-
-        if not vt_ok:
-            say("Installing Vibe-Trading (second AI opinion)…")
-            shutil.rmtree(DATA / ".venv-vt", ignore_errors=True)
-            try:
-                venv(DATA / ".venv-vt")
-                pip(DATA / ".venv-vt", VT_PIN)
-                (DATA / ".venv-vt" / ".paytience-ok").write_text("ok", encoding="utf-8")
-                say("Vibe-Trading installed.")
-            except Exception:
-                shutil.rmtree(DATA / ".venv-vt", ignore_errors=True)
-                raise
-    except Exception as e:  # noqa: BLE001 - optional tools; the app still runs
-        print(f"  ⚠ AI tools not installed yet ({type(e).__name__}: {e}). The app runs; no trades until they install. "
-              "It retries every time Paytience starts (needs internet).")
+    """TradingAgents (D234: tip of the 0.7.x branch at every launch, staged + smoke-tested, git optional) in its own
+    venv under paytience-data. Failures never stop the app: the previous TradingAgents stays (or the bias is NO_TRADE
+    until one installs) and the error is shown in the app."""
+    update_tradingagents()  # D234: never raises
 
 
 PORT = 8000
