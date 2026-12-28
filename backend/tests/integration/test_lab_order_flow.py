@@ -167,3 +167,5 @@ def test_real_footprint_of_the_confirmation_candle_reaches_the_lab(authed, clock
     got = {x["group"]: x["value"] for x in authed.get("/api/lab/order-flow").json()["breakdown"]}
     assert got["Real footprint: most volume"] == "at the extreme" and got["Real footprint: trapped side"] == "attacked"
     assert got["Creamer's rules met"] == "4-5 of 5"
+    assert got["Real footprint: contracts in 5 minutes"] == "under 20,000"
+    assert L.participation([15_000], [5_000]) == "20,000 or more"

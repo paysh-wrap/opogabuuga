@@ -1642,6 +1642,7 @@ Not changed because it is unproven or needs data we do not have: gamma levels, t
 Read-only addition; no entry, size, stop, exit, limit or check changed. The Order Flow Lab now labels every signal with what the REAL
 TradingView footprint of its closed confirmation candle showed (most volume at the extreme, trapped side attacked, net delta share) and
 with how many of Creamer's five conditions it met: 1h with it and 4h not against it, fib 0.705-0.886, outside value, first 90
-minutes of New York, real absorption. A fifth alternative exit is measured (no break-even, no trail). The normal finding limits apply (20 trades, 10
+minutes of New York, real absorption. MNQ signals are also split at 20,000 contracts in the 5-minute candle (his
+low-participation limit, read on NQ, so the MNQ limit may differ). Two more exits are measured: 1R target, and no break-even / no trail. The normal finding limits apply (20 trades, 10
 sessions, 2 standard errors). Signals without a stored footprint get no footprint label. Sources, differences from his rules and the 5-year
 estimated test: docs/results/ar_model_v2/CREAMER_CHECK.md.

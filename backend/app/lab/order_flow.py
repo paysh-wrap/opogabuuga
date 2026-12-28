@@ -61,6 +61,7 @@ def exit_plans(be: Decimal, rr: Decimal) -> list[ExitPlan]:
         ExitPlan("Half off at 1R", be, rr, d(1)),
         ExitPlan("Break-even at 1R", d(1), rr),
         ExitPlan("Target 3R", be, d(3)),
+        ExitPlan("Target 1R", be, d(1)),  # D255: his own target on a funded account
         ExitPlan("No break-even, no trail", d(1000), rr),  # D255: 1000R is never reached, so the stop never moves
     ]
 
@@ -149,6 +150,14 @@ def footprint_tags(direction: str, buy: Sequence[int], sell: Sequence[int]) -> d
         "Real footprint: trapped side": "attacked" if trapped else "did not attack",
         "Real footprint: net delta": "under 5%" if share < 5 else "5-15%" if share < 15 else "over 15%",
     }
+
+
+# D255: Creamer passes under 20,000 contracts in 5 minutes (he reads NQ; MNQ trades more)
+LOW_PARTICIPATION = 20_000
+
+
+def participation(buy: Sequence[int], sell: Sequence[int]) -> str:
+    return "20,000 or more" if sum(buy) + sum(sell) >= LOW_PARTICIPATION else "under 20,000"
 
 
 def teacher_rules(direction: str, ar: dict[str, Any], at: datetime, tags: dict[str, str]) -> str:
@@ -328,6 +337,8 @@ def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
         ar = f.get("ar") or {}
         fp = _confirmation(s, sig.symbol, ar.get("confirm_time"))
         real = footprint_tags(p.direction, fp["buy"], fp["sell"]) if fp else {}
+        if fp and sig.symbol == "MNQ":
+            real["Real footprint: contracts in 5 minutes"] = participation(fp["buy"], fp["sell"])
         out.append(
             Row(
                 session=session_date(sig.bar_time).isoformat(),

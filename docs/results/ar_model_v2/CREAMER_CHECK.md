@@ -18,6 +18,11 @@ the captions from here (sign-in), so those videos were NOT read in full. The wri
 | 1.5-2R, target at swing / POC / value | 2R |
 | Gamma (positive / negative, call wall, put wall) | not built: no data source |
 | Continuation: return to a stacked-imbalance zone; big-trade acceptance | not built: needs rules from the full video and real footprint history |
+| Under 20,000 contracts in 5 minutes = low participation, pass | was missing; now measured in the Lab (his chart is NQ, ours MNQ) |
+| Funded account: target about 1:1; evaluation 1.5-2R | 2R everywhere; 1R now measured in the Lab |
+| Big trades: 75+ contracts on 1 minute, 150+ on 5 minutes; a bubble alone is never a signal | not built: TradingView sends no single trades |
+| Value migrating session to session (RTH / ETH / weekly) | prior levels only; tested below |
+| Adds to winners | only in competitions, not on funded accounts; not built |
 He says about himself: 60-65 % wins, 1.5-2R, profit factor near 1.8. Self-reported, not checked.
 
 ## 5-year test of the current rules: loses, on ESTIMATED delta
@@ -36,8 +41,12 @@ Not the live system: delta is guessed from the candle, no gold, no London, no ov
 | Location, environment and 90 minutes together | 73 / 0.78 / -426 | 110 / 0.45 / -1,583 |
 | Break-even at 1R | 473 / 0.82 / -1,808 | 681 / 0.91 / -1,550 |
 | No break-even, no trail | 466 / 0.89 / -1,404 | 668 / 0.95 / -993 |
+| Prior value migrating with the trade | 197 / 0.93 / -201 | 287 / 0.66 / -1,952 |
+| Candle volume at or above usual | 280 / 0.88 / -572 | 449 / 0.84 / -1,378 |
+| Target 1R | 478 / 0.79 / -1,545 | 686 / 0.77 / -2,930 |
 
-About 30 variants were tried; none made money in both halves. With guessed delta the signal picks a side no better than the opposite
+The old bars carry only relative volume (recovered from VWAP), so his 20,000-contract limit cannot be tested on them.
+About 45 variants were tried; none made money in both halves. With guessed delta the signal picks a side no better than the opposite
 side, so the test says nothing good or bad about REAL footprint delta. It does mean no edge is shown yet.
 "No break-even" was less bad in both halves here but had the larger drawdown in the 39-session replay (841 against 316), so it is only measured in the Lab.
 
