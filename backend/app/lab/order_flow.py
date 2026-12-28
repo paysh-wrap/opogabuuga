@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from itertools import combinations
 from typing import Any
@@ -61,6 +61,7 @@ def exit_plans(be: Decimal, rr: Decimal) -> list[ExitPlan]:
         ExitPlan("Half off at 1R", be, rr, d(1)),
         ExitPlan("Break-even at 1R", d(1), rr),
         ExitPlan("Target 3R", be, d(3)),
+        ExitPlan("No break-even, no trail", d(1000), rr),  # D255: 1000R is never reached, so the stop never moves
     ]
 
 
@@ -127,6 +128,47 @@ def stats(xs: Sequence[Decimal]) -> dict[str, Any]:
         "se_r": str(round(se, 2)),
         "total_r": str(round(sum(xs, ZERO), 2)),
     }
+
+
+def footprint_tags(direction: str, buy: Sequence[int], sell: Sequence[int]) -> dict[str, str]:
+    """D255: his footprint reading of the closed confirmation candle, from the REAL volume per price (low row first).
+    LONG: the most volume sits in the lowest third (SHORT: highest third), and the net delta is against the trade
+    (the trapped side attacked). Nothing after the confirmation candle is used."""
+    vol = [b + x for b, x in zip(buy, sell, strict=True)]
+    total = sum(vol)
+    if total <= 0:
+        return {}
+    if direction == "SHORT":
+        vol.reverse()
+    delta = sum(buy) - sum(sell)
+    trapped = delta < 0 if direction == "LONG" else delta > 0
+    at_edge = vol.index(max(vol)) * 3 < len(vol)
+    share = Decimal(abs(delta)) * 100 / total
+    return {
+        "Real footprint: most volume": "at the extreme" if at_edge else "not at the extreme",
+        "Real footprint: trapped side": "attacked" if trapped else "did not attack",
+        "Real footprint: net delta": "under 5%" if share < 5 else "5-15%" if share < 15 else "over 15%",
+    }
+
+
+def teacher_rules(direction: str, ar: dict[str, Any], at: datetime, tags: dict[str, str]) -> str:
+    """D255: how many of Creamer's five conditions a signal met (docs/results/ar_model_v2/CREAMER_CHECK.md): 1h structure
+    with the trade and 4h not against it | fib 0.705-0.886 | outside value | first 90 minutes of New York | real
+    absorption. Unknown = not met. A label for the Lab only: it never blocks or sizes a trade."""
+    long = direction == "LONG"
+    with_, against = ("BULL", "BEAR") if long else ("BEAR", "BULL")
+    fib = ar.get("fib")
+    minute = at.hour * 60 + at.minute
+    met = (
+        ar.get("htf_1h") == with_ and ar.get("htf_4h") not in (against, None),
+        fib is not None and Decimal("0.705") <= Decimal(str(fib)) <= Decimal("0.886"),
+        ar.get("value_side") == ("BELOW_VAL" if long else "ABOVE_VAH"),
+        570 <= minute < 660,
+        tags.get("Real footprint: most volume") == "at the extreme"
+        and tags.get("Real footprint: trapped side") == "attacked",
+    )
+    n = sum(met)
+    return "0-1 of 5" if n < 2 else "4-5 of 5" if n > 3 else f"{n} of 5"
 
 
 def groups(rows: Sequence[Row], key: Callable[[Row], Iterable[tuple[str, str]]]) -> dict[tuple[str, str], list[Row]]:
@@ -219,6 +261,26 @@ def report(s: Any, r: Any, now: datetime) -> dict[str, Any]:
     )
 
 
+def _confirmation(s: Any, symbol: str, confirm_ms: Any) -> dict[str, Any] | None:
+    """The stored REAL footprint of the closed 5-minute candle that ended at confirm_ms, or None."""
+    from sqlalchemy import select
+
+    from app.models import Event
+
+    if not confirm_ms:
+        return None
+    end = datetime.fromtimestamp(int(confirm_ms) / 1000, tz=UTC)
+    q = select(Event.payload).where(
+        Event.symbol == symbol, Event.event == "FOOTPRINT",
+        Event.bar_time > end - timedelta(minutes=5), Event.bar_time <= end + timedelta(minutes=1),
+    )  # fmt: skip
+    for p in s.execute(q).scalars():
+        f = p.get("footprint")
+        if f and f["closed"] and int(f["open_ms"]) == int(confirm_ms) - 300_000:
+            return dict(f)
+    return None
+
+
 def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
     """Stored Order Flow signals followed on the recorded 1-minute bars. A signal without an outcome yet is left out."""
     from sqlalchemy import select
@@ -264,6 +326,8 @@ def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
             continue
         f = sig.features or {}
         ar = f.get("ar") or {}
+        fp = _confirmation(s, sig.symbol, ar.get("confirm_time"))
+        real = footprint_tags(p.direction, fp["buy"], fp["sell"]) if fp else {}
         out.append(
             Row(
                 session=session_date(sig.bar_time).isoformat(),
@@ -278,6 +342,8 @@ def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
                     "Hour (ET)": f"{at.hour:02d}",
                     "4-hour trend": str(ar.get("htf_4h") or "not sent"),
                     "Environment": str(ar.get("env") or "not sent"),
+                    "Creamer's rules met": teacher_rules(p.direction, ar, at, real),
+                    **real,
                 },
                 r=res,
             )

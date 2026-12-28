@@ -1637,3 +1637,11 @@ Not changed because it is unproven or needs data we do not have: gamma levels, t
 ## D254 (user 2026-12-28): untraded Order Flow signals free the market; publish by tag
 - An Order Flow signal that never became a trade (automation off, account not armed, refused by a check) counts as an open position for 5 minutes only. Approvals live 90 s and a trade is booked with its order. A booked open trade keeps the market locked as before. Found live: MGC 03:56 ET signal with automation OFF blocked gold until the 16:00 flat. It still counts toward the daily cap.
 - `desktop.yml`: a `publish-*` tag builds and publishes to the Update button (manual run still works). Release rules unchanged: account disarmed, no open trade, outside 06:40-16:45 ET.
+
+## D255 (user 2026-12-28 "stick to the guy's rules", "only add"): the Lab proves Creamer's rules on the REAL footprint
+Read-only addition; no entry, size, stop, exit, limit or check changed. The Order Flow Lab now labels every signal with what the REAL
+TradingView footprint of its closed confirmation candle showed (most volume at the extreme, trapped side attacked, net delta share) and
+with how many of Creamer's five conditions it met: 1h with it and 4h not against it, fib 0.705-0.886, outside value, first 90
+minutes of New York, real absorption. A fifth alternative exit is measured (no break-even, no trail). The normal finding limits apply (20 trades, 10
+sessions, 2 standard errors). Signals without a stored footprint get no footprint label. Sources, differences from his rules and the 5-year
+estimated test: docs/results/ar_model_v2/CREAMER_CHECK.md.

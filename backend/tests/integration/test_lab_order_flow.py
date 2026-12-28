@@ -9,7 +9,7 @@ import pytest
 
 from app.engine.trade_plan import Direction
 from app.lab import order_flow as L
-from app.models import Bar
+from app.models import Bar, Event
 from tests.integration.test_order_flow import AT, _p, _rules, _run
 
 T0 = datetime(2026, 10, 12, 14, 0, tzinfo=UTC)
@@ -109,3 +109,61 @@ def test_api_follows_stored_signals_and_leaves_open_ones_out(authed, clock, load
     assert {x["group"] for x in d["breakdown"]} >= {"Market", "Signal", "Grade", "Session", "Hour (ET)"}
     assert [x["value"] for x in d["exits"]][0] == L.NOW and all(float(x["avg_r"]) < -1 for x in d["exits"])
     assert pytest.approx(float(d["exits"][0]["total_r"])) == float(d["exits"][1]["total_r"])
+
+
+def test_footprint_tags_read_the_real_volume_at_the_extreme():
+    lo = L.footprint_tags("LONG", [10, 5, 5, 5, 5, 5], [60, 5, 5, 5, 5, 5])
+    assert list(lo.values()) == ["at the extreme", "attacked", "over 15%"]
+    wrong = L.footprint_tags("SHORT", [10, 5, 5, 5, 5, 5], [60, 5, 5, 5, 5, 5])
+    assert list(wrong.values()) == ["not at the extreme", "did not attack", "over 15%"]
+    hi = L.footprint_tags("SHORT", [5, 5, 5, 5, 5, 40], [5, 5, 5, 5, 5, 30])
+    assert list(hi.values()) == ["at the extreme", "attacked", "5-15%"]
+    assert L.footprint_tags("LONG", [50, 50, 50], [51, 50, 50])["Real footprint: net delta"] == "under 5%"
+    assert L.footprint_tags("LONG", [0], [0]) == {}
+
+
+def test_teacher_rules_count_only_what_is_known():
+    at = datetime(2026, 10, 12, 10, 0)  # ET
+    tags = L.footprint_tags("LONG", [10, 5, 5], [60, 5, 5])
+    ar = {"htf_1h": "BULL", "htf_4h": "NONE", "fib": "0.79", "value_side": "BELOW_VAL"}
+    assert L.teacher_rules("LONG", ar, at, tags) == "4-5 of 5"
+    assert L.teacher_rules("LONG", ar, at.replace(hour=11), {}) == "3 of 5"
+    assert L.teacher_rules("LONG", {**ar, "htf_4h": "BEAR"}, at.replace(hour=11), {}) == "2 of 5"
+    assert L.teacher_rules("SHORT", ar, at.replace(hour=9, minute=29), {}) == "0-1 of 5"
+    short = {"htf_1h": "BEAR", "htf_4h": "BEAR", "fib": "0.705", "value_side": "ABOVE_VAH"}
+    assert L.teacher_rules("SHORT", short, at, {}) == "4-5 of 5"
+
+
+def test_no_break_even_exit_rides_to_stop_or_target():
+    p = L.exit_plans(D("0.5"), D(2))[-1]
+    assert go(bars((109, 99, 108), (108, 91, 92), (92, 90, 91)), p) == -1  # +0.9R first, the stop still never moved
+    assert go(bars((109, 99, 108), (108, 91, 92), (120, 92, 119)), p) == 2
+
+
+def test_real_footprint_of_the_confirmation_candle_reaches_the_lab(authed, clock, loaded_rules):
+    clock.set(AT + timedelta(hours=1))
+    ms = int(AT.timestamp() * 1000)
+
+    def fp(eid, bar_time, open_ms, closed, buy):
+        body = {"open_ms": open_ms, "closed": closed, "row": "1", "lo": "20000", "buy": buy, "sell": [60, 5, 5]}
+        return Event(
+            event_id=eid, symbol="MNQ", profile="STD", event="FOOTPRINT", bar_time=bar_time, payload={"footprint": body}
+        )  # fmt: skip
+
+    with authed.app.state.sessionmaker() as s:
+        # confirmed by the candle that closed at 09:55 ET
+        assert _run(s, _rules(loaded_rules), _p()).updates[0].status == "PASS"
+        one = D(1)
+        s.add(Bar(symbol="MNQ", tf="1", close_time=AT + timedelta(minutes=1), o=one, h=D(90000), l=one, c=one, v=one, source="tv"))  # noqa: E501
+        # the candle after the confirmation, and an unfinished one, must not be read
+        s.add(fp("next", AT, ms - 300_000, True, [500, 5, 5]))
+        s.add(fp("open", AT - timedelta(minutes=6), ms - 600_000, False, [500, 5, 5]))
+        s.commit()
+    names = {x["group"] for x in authed.get("/api/lab/order-flow").json()["breakdown"]}
+    assert "Creamer's rules met" in names and not any(n.startswith("Real footprint") for n in names)
+    with authed.app.state.sessionmaker() as s:
+        s.add(fp("confirm", AT - timedelta(minutes=5), ms - 600_000, True, [10, 5, 5]))
+        s.commit()
+    got = {x["group"]: x["value"] for x in authed.get("/api/lab/order-flow").json()["breakdown"]}
+    assert got["Real footprint: most volume"] == "at the extreme" and got["Real footprint: trapped side"] == "attacked"
+    assert got["Creamer's rules met"] == "4-5 of 5"
