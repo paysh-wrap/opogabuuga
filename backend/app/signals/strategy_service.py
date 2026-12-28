@@ -563,7 +563,7 @@ def run_order_flow(
     gate = _gate(rules, symbol, at, calendar, enabled=symbol in cfg.instruments, windows=cfg.windows_for(symbol))
     if gate[0] and cfg.entry_cutoff and at.hour * 60 + at.minute >= _mod(cfg.entry_cutoff):
         gate = (False, "OF_AFTER_CUTOFF", f"no new order-flow entries after {cfg.entry_cutoff} ET")
-    if gate[0] and any(_holds_position(s, x) for x in today):
+    if gate[0] and any(_of_holds_position(s, x, at) for x in today):
         gate = (False, "OF_POSITION_OPEN", "one order-flow position at a time")
     if gate[0] and sum(1 for x in _of_today(s, day) if x.status == "PASS") >= cfg.max_per_day:
         gate = (False, "OF_DAILY_CAP", f"max {cfg.max_per_day} per day (MNQ + MGC together)")
@@ -735,6 +735,19 @@ def _holds_position(s: Session, sig: Signal) -> bool:
         return False
     rows = list(s.execute(select(Trade.closed_at).where(Trade.signal_id == sig.id)).scalars())
     return not rows or any(c is None for c in rows)
+
+
+# D254: an approval lives 90 s and the trade is booked in the same step as its order, so after this no entry can follow
+OF_UNTRADED_HOLD = timedelta(minutes=5)
+
+
+def _of_holds_position(s: Session, sig: Signal, at: datetime) -> bool:
+    """D254: like _holds_position, but an Order Flow signal that never became a trade (automation off, account not
+    armed, refused by a risk check) stops counting as a position. A booked open trade always keeps the market locked."""
+    if not _holds_position(s, sig):
+        return False
+    booked = s.execute(select(Trade.id).where(Trade.signal_id == sig.id).limit(1)).first() is not None
+    return booked or at - sig.bar_time < OF_UNTRADED_HOLD
 
 
 def hedge_lock_vs(s: Session, symbol: str, tag: str, day: str, direction: Direction) -> Signal | None:

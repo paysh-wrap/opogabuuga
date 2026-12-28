@@ -1633,3 +1633,7 @@ Order Flow Lab (`lab/order_flow.py`, GET /api/lab/order-flow, Lab page): read-on
 Pro 100K: `require_real_delta` ON, so a signal built on estimated volume is refused (OF_DELTA_ESTIMATED).
 Real footprint: the script sends a FOOTPRINT webhook (buy / sell volume per price of the current 5m bar) once a minute and at the close. The app stores it as an event and shows it on the Order Flow page; it never reaches market state, signals or orders. Bars without one are labelled ESTIMATED. This is TradingView's footprint, not a raw tick stream (TradingView cannot send one). Install order: app first, then the script and both alerts.
 Not changed because it is unproven or needs data we do not have: gamma levels, target at the nearest key level, different rules per environment.
+
+## D254 (user 2026-12-28): untraded Order Flow signals free the market; publish by tag
+- An Order Flow signal that never became a trade (automation off, account not armed, refused by a check) counts as an open position for 5 minutes only. Approvals live 90 s and a trade is booked with its order. A booked open trade keeps the market locked as before. Found live: MGC 03:56 ET signal with automation OFF blocked gold until the 16:00 flat. It still counts toward the daily cap.
+- `desktop.yml`: a `publish-*` tag builds and publishes to the Update button (manual run still works). Release rules unchanged: account disarmed, no open trade, outside 06:40-16:45 ET.

@@ -2,6 +2,7 @@ name: Desktop app (Windows)
 on:
   push:
     branches: [ccr-42644967-7tvu35, ccr-2354b05d-0csdc0, ccr-b8332166-7u3hki, main]
+    tags: ['publish-*']  # D254: a publish-* tag builds AND publishes (path filters do not apply to tags)
     paths: [backend/**, frontend/**, desktop/**, config/**, .github/workflows/desktop.yml]
   workflow_dispatch:
     inputs:
@@ -66,8 +67,8 @@ jobs:
         with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}.zip" }
   release:
     needs: build
-    # Publish to desktop-latest (the Update button) ONLY on a manual run; pushes just build (user 2026-12-08).
-    if: github.event_name == 'workflow_dispatch'
+    # Publish to desktop-latest (the Update button) ONLY on a manual run or a publish-* tag (user 2026-12-28); branch pushes just build.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/publish-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

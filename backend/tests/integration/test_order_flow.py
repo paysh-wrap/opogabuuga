@@ -9,7 +9,7 @@ from decimal import Decimal as D
 
 from app.clock import FixedClock
 from app.engine.trade_plan import Direction
-from app.models import Account, AuditLog, Signal, TradePlanRow
+from app.models import Account, AuditLog, Signal, Trade, TradePlanRow
 from app.signals import strategy_service as SS
 from app.webhook.schemas import WebhookPayload
 from tests.conftest import WEBHOOK_SECRET
@@ -323,3 +323,32 @@ def test_d108_casper_layer_list_in_api(authed):
     assert keys == ["PRICE_CONFIRMS", "STACKED", "CVD", "CONDITION", "BUNCHED", "ROUND_STOP"]
     on = {x["key"]: x["on"] for x in d["ar"]["casper"]}
     assert on["PRICE_CONFIRMS"] and on["STACKED"] and not on["CVD"] and not on["ROUND_STOP"]
+
+
+def test_a_signal_that_never_traded_frees_the_market(client, loaded_rules):
+    """D254: automation was OFF, no trade was booked: after 5 minutes the signal is no position any more."""
+    rules = _rules(loaded_rules)
+    with client.app.state.sessionmaker() as s:
+        first = _run(s, rules, _p()).updates[0]
+        assert first.status == "PASS"
+        soon = _run(s, rules, _p(ms=MS + 4 * 60000)).updates[0]
+        assert (soon.status, soon.reason) == ("SKIP", "OF_POSITION_OPEN")  # may still be on its way to the broker
+        assert _run(s, rules, _p(ms=MS + 6 * 60000)).updates[0].status == "PASS"
+
+
+def test_an_open_trade_keeps_the_market_locked(client, loaded_rules):
+    rules = _rules(loaded_rules)
+    with client.app.state.sessionmaker() as s:
+        first = _run(s, rules, _p()).updates[0]
+        acct = Account(broker_account_id="OFPOS", label="OFPOS", stage="EVAL", drawdown_type="eod")
+        s.add(acct)
+        s.flush()
+        s.add(
+            Trade(
+                account_id=acct.id, signal_id=first.signal_id, symbol="MNQ", direction="LONG", qty=1, entry=D("20010"),
+                risk_usd=D("20"), opened_at=AT, mode="PAPER",
+            )
+        )  # fmt: skip
+        s.commit()
+        later = _run(s, rules, _p(ms=MS + 60 * 60000)).updates[0]
+        assert (later.status, later.reason) == ("SKIP", "OF_POSITION_OPEN")
