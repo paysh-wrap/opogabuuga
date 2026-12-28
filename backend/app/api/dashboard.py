@@ -853,6 +853,16 @@ def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
         "instruments": list(cfg.instruments),
         "paper_only": cfg.paper_only,
         "flat_at": cfg.flat_at,
+        "sizes": ar_rules(r)["sizes"],  # D253
+        "london": {
+            "setting": "strategy.order_flow_cfg.london.enabled",
+            "enabled": cfg.london.enabled,
+            "symbols": [x for x in cfg.london.symbols if x in cfg.instruments],
+            "window": list(cfg.london.window),
+        }
+        if any(x in cfg.instruments for x in cfg.london.symbols)
+        else None,
+        "fast": {"setting": "strategy.order_flow_cfg.fast_on", **(ar_rules(r)["sizes"]["fast"])} if cfg.fast else None,
         "ar_layers": ar_rules(r)["layers"],  # D101: ENVIRONMENT → LOCATION → PATH → CONFIRMATION
     }
 

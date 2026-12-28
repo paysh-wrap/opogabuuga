@@ -101,16 +101,28 @@ strategy:   # D63: per-account auto size (size_table). Previous: D58 (user 2026-
   order_flow: true   # D252: MAIN strategy, default ON (UNVERIFIED)
   candace_ict: false   # D252: Order Flow is the main strategy
   order_flow_cfg:   # D96 (user 2026-11-11): MGC on for ORDER FLOW only; instruments.MGC.enabled stays false (every other strategy keeps MGC off). Data: Databento MGC.v.0 (volume roll), never MGC.c.0
-    contracts: 1                # D247: micros at a ~50 pt MNQ stop ($100 each) ≈ 10% of the MLL per trade; UNVERIFIED
+    contracts: 1                # D253 (user 2026-12-28): the MOST micros of a trade; max_loss_usd and the stop size it; UNVERIFIED
     paper_only: false           # D252 (user 2026-12-25): live-capable; every live gate still applies; UNVERIFIED
-    max_risk_usd: 250          # D247: per-trade cap; 1 contract over it = skip
-    max_loss_usd: 112         # D248, -25 % D252 (user): most one trade may lose
+    max_risk_usd: 250          # D247: outer cap incl. a position already open; one trade is capped by max_loss_usd / a_plus
+    max_loss_usd: 58         # D253 (user): most one standard trade may lose = 5.83 % of the max loss limit
+    a_plus:                   # D253 (user): A+ setup, most 7.5 % of the max loss limit. OUR definition, UNVERIFIED
+      enabled: true
+      contracts: 1
+      max_loss_usd: 75
+      min_locations: 2        # of: fib 0.705-0.886, outside value, key level
+      path_max_zone: AVR      # move already beyond this Asia + ATR zone (with the trade) = not A+
     brake_below: 0.5          # D115 1 micro while (equity - MLL) < 50% of the MLL (the size-table brake)
     instruments: [MNQ, MGC]
     max_risk_ticks: 240       # D247: ~60 pt MNQ stop beyond a 5-minute absorption
     max_risk_ticks_mgc: 120   # D247: gold keeps the old limit ($120 a micro)
     max_per_day: 4            # D247: a CAP (teacher takes 0-2), never a target; 2 losses in a row stop the day
-    entry_cutoff: "11:00"     # D247: no new entries after this ET time
+    entry_cutoff: "15:30"     # D253 (user 2026-12-28; was 11:00): no new entries after this ET time; UNVERIFIED
+    entry_windows: [["09:30", "15:30"]]   # D253 (user): Order Flow only, lunch included; other strategies keep internal.windows
+    london: {enabled: true, symbols: [MGC, MNQ], window: ["03:00", "09:30"]}   # D253 (user): London session, same sizes; switch on the card; UNVERIFIED
+    fast: {contracts: 1, max_loss_usd: 116, a_plus_max_loss_usd: 150}   # D253 (user): "Fast" size, twice the normal dollars, EVAL accounts only; UNVERIFIED
+    fast_on: false            # D253 (user): starts on Normal; switch on the Order Flow card
+    loss_step_usd: 366       # D253 (user, 100K = $1,100): one third smaller per full step lost, nothing in between
+    stop_cushion_usd: 500     # D253 (user, 100K = $500): no new order-flow entry with less than this left
     ar:   # D101 AR Model gates (UNVERIFIED; only remove trades). Env + confirmation always on; location/path = switches
       required: true            # alert without AR fields → OF_NO_CONFIRM
       allowed_envs: [EXPANSION, ROTATION]   # COMPRESSION never trades (OF_COMPRESSION)

@@ -8,7 +8,7 @@ const alpha = (hex: string, a: number) => `${hex}${Math.round(a * 255).toString(
 
 /** Visible honesty badge on every estimated panel (D98). */
 export function EstimatedBadge({ d }: { d: Pick<OrderFlowData, "estimated" | "note"> }) {
-  if (!d.estimated) return <span className="rounded border border-blue px-2 py-0.5 text-xs text-blue">tick data</span>;
+  if (!d.estimated) return <span className="rounded border border-blue px-2 py-0.5 text-xs text-blue" data-testid="real-badge">{d.note}</span>;
   return <span data-testid="estimated-badge" className="rounded border border-gold px-2 py-0.5 text-xs font-semibold text-gold">{d.note}</span>;
 }
 

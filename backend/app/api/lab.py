@@ -100,6 +100,21 @@ def lab(_: Principal = Depends(current_user), db: Session = Depends(get_db)) -> 
     }
 
 
+@router.get("/lab/order-flow")
+def order_flow_lab(
+    request: Request, _: Principal = Depends(current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """D253: Order Flow winners and losers, skips and exits on the recorded signals (read-only)."""
+    from app.automation import state as stt
+    from app.lab import order_flow as OFL
+
+    last = stt.get_setting(db, "lab.order_flow_patterns")
+    return {
+        **OFL.report(db, request.app.state.rules.rules, request.app.state.clock.now()),
+        "last_check": last["at"] if last else None,
+    }
+
+
 class ProposalIn(BaseModel):
     text: str = Field(min_length=3, max_length=500)
 

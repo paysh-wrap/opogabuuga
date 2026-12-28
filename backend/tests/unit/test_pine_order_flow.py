@@ -77,3 +77,24 @@ def test_lvn_profile_spread_and_0886_invalidation_on_both_timings():
     assert "if falling and prevV <= rpv * lvnPct / 100" in SRC
     assert "if swingOk and (barstate.isconfirmed or entry1m)" in SRC and "mClose" not in SRC
     assert "deadDir == sig and not held" in SRC
+
+
+def test_d253_entry_at_the_flip_and_never_after_the_failure_broke():
+    """1-minute timing is the default; price through the absorption cancels the setup in both timings."""
+    assert 'entry1m   = input.bool(true, ' in SRC
+    assert "low <= aLo - bufTicks * syminfo.mintick" in SRC and "high >= aHi + bufTicks * syminfo.mintick" in SRC
+    assert "math.min(timenow, time_close)" in SRC  # a flip in the last minute stays inside the 10-minute limit
+    assert "not na(mT) and cDir != 0 and not gone" in SRC and "bool broken = gone or (" in SRC
+
+
+def test_d253_footprint_message_and_higher_timeframes():
+    """D253: the page's FOOTPRINT message carries exactly the schema fields and is sent from real footprints only."""
+    from app.webhook.schemas import FootprintFields, OrderFlowFields
+
+    part = SRC.split('"footprint":{')[1].split("alert(fMsg")[0]
+    assert set(re.findall(r'"([a-z_]+)":', part)) == set(FootprintFields.model_fields)
+    assert "if barstate.isrealtime and real and fpDue" in SRC and "-FOOTPRINT-NONE" in SRC
+    assert "total / 150.0" in SRC  # at most 150 rows, so the text stays far below TradingView's limit
+    for f in ("htf_1h", "htf_4h"):
+        assert f'"{f}":"' in SRC and f in OrderFlowFields.model_fields
+    assert SRC.count("request.footprint(") == 1 and "t[1]" in SRC  # closed higher-timeframe bars only

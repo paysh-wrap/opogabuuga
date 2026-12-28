@@ -3,6 +3,7 @@ import { FastPassStagePanel } from "./FastPassStagePanel";
 import { useDeveloperQuery } from "../lib/developer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { sizesText, type OfSizes } from "../lib/orderflow";
 import MoreInfo from "./MoreInfo";
 import EvidenceBadge from "./EvidenceBadge";
 import { AdvisorCardLine, type AdvisorResp } from "./AdvisorCard";
@@ -24,6 +25,9 @@ export interface Strat {
   instruments?: string[]; paper_only?: boolean; flat_at?: string; // D96: Order Flow card (plan file)
   disabled?: boolean; off_for_now?: string; // D175: Iceberg proxy card greyed out, OFF for now
   ar_side_by_side?: ArSideBySide; // D160: AR Model beside NOISE + pre-session TradingAgents runs
+  sizes?: OfSizes; // D253: Order Flow size rows (plan file)
+  london?: { setting: string; enabled: boolean; symbols: string[]; window: [string, string] } | null; // D253: London session
+  fast?: { setting: string; on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; // D253: Fast size (evaluations)
   ar_layers?: { key: string; on: boolean; rule: string }[]; // D101: AR Model layers (plan file)
   jj_rules?: { key: string; on: boolean; rule: string }[]; // JJ F.P.T STRAT: his rules with the plan's live numbers
   gala_rules?: { key: string; on: boolean; rule: string }[]; // D144 GALA PRICE ACTION: rule sheet + plan numbers
@@ -269,6 +273,13 @@ export default function StrategyButtons() {
     onError: (e) => saved.fail("Late-day option", e),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["strategies"] }),
   });
+  const ofSwitch = useMutation({
+    mutationFn: ({ setting, on, title }: { setting: string; on: boolean; title: string }) =>
+      api("/api/risk/settings", { method: "PUT", body: JSON.stringify({ changes: { [setting]: on }, note: `Order Flow ${title}: ${on ? "on" : "off"}` }) }),
+    onSuccess: () => saved.ok(),
+    onError: (e, v) => saved.fail(v.title, e),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["strategies"] }),
+  });
   const d = q.data;
   if (q.error && !d) return <LoadError what="strategies" error={q.error} onRetry={() => void q.refetch()} />;
   if (!d) return <p role="status">Loading strategies…</p>;
@@ -319,7 +330,20 @@ export default function StrategyButtons() {
       {!noteInSetup(s) && <MoreInfo testId={`more-${s.key}`}><p className="text-blue">{s.note}</p></MoreInfo>}
       {s.key === "order_flow" && (
         <div className="mt-2 text-xs" data-testid="order-flow-setup">
-          <p className="text-blue" data-testid="order-flow-markets">Trades: <b className="text-gold">{(s.instruments ?? ["MNQ"]).join(" + ")}</b>{s.paper_only === true && " · PAPER accounts only (plan file)"}{s.flat_at && ` · flat ${s.flat_at} ET`} · 1 micro{s.instruments?.includes("MGC") && " · MGC (gold) is on for Order Flow only — every other strategy keeps it off"}</p>
+          <p className="text-blue" data-testid="order-flow-markets">Trades: <b className="text-gold">{(s.instruments ?? ["MNQ"]).join(" + ")}</b>{s.paper_only === true && " · PAPER accounts only (plan file)"}{s.flat_at && ` · flat ${s.flat_at} ET`}{s.sizes && ` · at most ${sizesText(s.sizes)}`}{s.instruments?.includes("MGC") && " · MGC (gold) is on for Order Flow only — every other strategy keeps it off"}</p>
+          {s.london && (
+            <button type="button" data-testid="of-london" aria-pressed={s.london.enabled} disabled={ofSwitch.isPending} onClick={() => ofSwitch.mutate({ setting: s.london!.setting, on: !s.london!.enabled, title: "London session" })}
+              className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.london.enabled ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
+              {s.london.enabled ? "ON" : "OFF"} · London session: {s.london.symbols.join(" + ")} {s.london.window[0]}–{s.london.window[1]} ET (UNVERIFIED)
+            </button>
+          )}
+          {s.fast && (
+            <button type="button" data-testid="of-fast" aria-pressed={s.fast.on} disabled={ofSwitch.isPending}
+              onClick={() => { const f = s.fast!; if (f.on || window.confirm(`Turn FAST on? Each trade on an evaluation account may then lose up to $${Number(f.max_loss_usd)} ($${Number(f.a_plus_max_loss_usd)} on A+), twice the normal size. Losing streaks are twice as deep too.`)) ofSwitch.mutate({ setting: f.setting, on: !f.on, title: "Fast size" }); }}
+              className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.fast.on ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
+              {s.fast.on ? "FAST size is ON" : "Normal size · tap for FAST"}: up to ${Number(s.fast.max_loss_usd)} a trade, ${Number(s.fast.a_plus_max_loss_usd)} on A+, at most {s.fast.contracts} micro{s.fast.contracts === 1 ? "" : "s"}, evaluation accounts only (UNVERIFIED)
+            </button>
+          )}
           <MoreInfo label="More info + setup" testId={`more-${s.key}`}>
           <p className="text-blue">{s.note}</p>
           <p className="mt-1 text-blue">AR Model (D101): every layer must agree before the order-flow signal counts; stop beyond the absorption zone, 2R target. No real order-flow backtest exists.</p>

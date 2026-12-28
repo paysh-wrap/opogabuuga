@@ -1,9 +1,11 @@
 """D98 Order Flow chart page: footprint (per-price bid/ask), bar delta, CVD, session volume profile, prior-session
-value, round numbers, premium/discount and stored ORDER_FLOW alert markers — from the 1-minute bars the app already
-holds (TradingView heartbeats / replay bars). No external data. Read-only, display only.
+value, round numbers, premium/discount and stored ORDER_FLOW alert markers. Read-only, display only.
 
-With bar data the per-price buy/sell split is ESTIMATED (engine/footprint.py) — every response says so (`source`,
-`estimated`, `note`). Sessions are CME Globex days: 18:00 ET → 17:00 ET, keyed by the ET date they end on."""
+D253: when the indicator sends FOOTPRINT messages (TradingView's real per-price volume of each 5-minute bar), the page
+uses 5-minute bars and those real numbers. Bars without one, and sessions before it, come from the 1-minute bars the
+app holds (TradingView heartbeats / replay bars) and their buy/sell split is ESTIMATED (engine/footprint.py); every bar
+and every response says which (`source`, `estimated`, `note`). Nothing is fetched from outside. Sessions are CME Globex
+days: 18:00 ET → 17:00 ET, keyed by the ET date they end on."""
 
 from __future__ import annotations
 
@@ -36,6 +38,9 @@ LABELS = {
     "POC_MAGNET": "POC magnet",
 }
 NOTE = "ESTIMATED from bars — not true order flow"
+NOTE_REAL = "REAL footprint from TradingView (CME volume), 5-minute bars"
+FP_MS = 300_000  # a FOOTPRINT message describes one 5-minute bar
+LIVE_AFTER_S = 150  # one message a minute while the market trades; older than this = the page says it is not live
 
 
 def _utc(d: datetime) -> datetime:
@@ -67,10 +72,12 @@ AR_KEYS = (
     "env", "location_zone", "fib", "value_side", "path_zone", "path_side", "delta_source", "confirm_time",
     "close_pos", "cvd_slope", "open_vs_value", "prior_va_width_atr",  # D108 Casper fields
     "key_level_type",  # D247
+    "htf_1h", "htf_4h",  # D253
 )  # fmt: skip
 SKIP_LABELS = {  # D101 skip reason codes of the Order Flow strategy (engine/order_flow.py), by AR layer
     "OF_COMPRESSION": "Environment: compression / low participation — no trade",
     "OF_ENVIRONMENT": "Environment not allowed by the plan",
+    "OF_HTF_AGAINST": "Bias: against the 4-hour structure",
     "OF_LOCATION": "Location: no fib zone / value edge / key level (or reversal invalidated)",
     "OF_PATH_UNKNOWN": "Path: Asia range zone unknown",
     "OF_PATH_EXHAUSTED": "Path: move already beyond the Asia + ATR zone limit",
@@ -119,7 +126,8 @@ def ar_rules(rules: Any) -> dict[str, Any]:
             {
                 "key": "ENVIRONMENT",
                 "on": True,
-                "rule": f"trade only in {' / '.join(a.allowed_envs)}; COMPRESSION = no trade",
+                "rule": f"trade only in {' / '.join(a.allowed_envs)}; COMPRESSION = no trade"
+                f"{'; never against the 4-hour structure' if a.htf_filter else ''}",
             },
             {
                 "key": "LOCATION",
@@ -143,6 +151,30 @@ def ar_rules(rules: Any) -> dict[str, Any]:
             },
         ],
         "casper": casper_rules(r.order_flow_cfg.casper),  # D108: refinement layer list (each a switch)
+        "sizes": size_rules(r.order_flow_cfg),
+    }
+
+
+def size_rules(c: Any) -> dict[str, Any]:
+    """D253: the most a trade may be, from the plan file. Every account check can only lower it."""
+    ap = c.a_plus
+    return {
+        "contracts": c.contracts,
+        "max_loss_usd": _s(c.max_loss_usd),
+        "a_plus": {"contracts": ap.contracts, "max_loss_usd": _s(ap.max_loss_usd)} if ap.enabled else None,
+        "london": {"symbols": [x for x in c.london.symbols if x in c.instruments], "window": list(c.london.window)}
+        if c.london_on
+        else None,
+        "fast": {
+            "on": c.fast_on,
+            "contracts": c.fast.contracts,
+            "max_loss_usd": _s(c.fast.max_loss_usd),
+            "a_plus_max_loss_usd": _s(c.fast.a_plus_max_loss_usd),
+        }
+        if c.fast is not None
+        else None,
+        "loss_step_usd": _s(c.loss_step_usd),
+        "stop_cushion_usd": _s(c.stop_cushion_usd),
     }
 
 
@@ -197,6 +229,45 @@ def _bars_in(rows: list[Bar]) -> list[FP.BarIn]:
     return [FP.BarIn(int(_utc(b.close_time).timestamp() * 1000) - 60_000, b.o, b.h, b.l, b.c, b.v) for b in rows]
 
 
+def _real_bars(db: Session, symbol: str, since: datetime, until: datetime) -> dict[int, tuple[Event, dict[str, Any]]]:
+    """D253: bar open time → newest stored FOOTPRINT message of that 5-minute bar."""
+    out: dict[int, tuple[Event, dict[str, Any]]] = {}
+    for e in db.execute(
+        select(Event)
+        .where(Event.symbol == symbol, Event.event == "FOOTPRINT", Event.bar_time >= since, Event.bar_time <= until)
+        .order_by(Event.bar_time, Event.id)
+    ).scalars():
+        f = e.payload.get("footprint")
+        if f and e.payload.get("price"):
+            out[int(f["open_ms"])] = (e, f)
+    return out
+
+
+def _real_bar_in(e: Event, f: dict[str, Any]) -> FP.BarIn:
+    p, lo, step = e.payload["price"], Decimal(str(f["lo"])), Decimal(str(f["row"]))
+    ticks = tuple(
+        FP.TickLevel(lo + i * step, Decimal(sell), Decimal(buy))
+        for i, (buy, sell) in enumerate(zip(f["buy"], f["sell"], strict=True))
+        if buy or sell
+    )
+    o, h, low, c = (Decimal(str(p[k])) for k in ("o", "h", "l", "c"))
+    return FP.BarIn(int(f["open_ms"]), o, h, low, c, Decimal(str(p["v"])), ticks)
+
+
+def _five_min(rows: list[FP.BarIn]) -> dict[int, FP.BarIn]:
+    """1-minute bars joined into 5-minute bars (used only to fill gaps between real footprint bars)."""
+    out: dict[int, FP.BarIn] = {}
+    for b in rows:
+        k = b.time_ms // FP_MS * FP_MS
+        a = out.get(k)
+        out[k] = (
+            FP.BarIn(k, b.o, b.h, b.l, b.c, b.v)
+            if a is None
+            else FP.BarIn(k, a.o, max(a.h, b.h), min(a.l, b.l), b.c, a.v + b.v)
+        )
+    return out
+
+
 @router.get("/orderflow")
 def orderflow(
     request: Request,
@@ -209,20 +280,39 @@ def orderflow(
         raise HTTPException(422, f"symbol must be one of {', '.join(SYMBOLS)}")
     tick = request.app.state.rules.rules.instrument(symbol).tick
     row = tick * ROW_TICKS[symbol]
-    q = select(Bar).where(Bar.symbol == symbol, Bar.tf == "1")
+    now = _utc(request.app.state.clock.now())
     if session is not None:
-        end = datetime(session.year, session.month, session.day, 17, 0, tzinfo=ET) + timedelta(minutes=1)
-        q = q.where(Bar.close_time <= end, Bar.close_time >= end - LOOKBACK)
+        until = datetime(session.year, session.month, session.day, 17, 0, tzinfo=ET) + timedelta(minutes=1)
     else:
-        latest = db.execute(
-            select(Bar.close_time).where(Bar.symbol == symbol, Bar.tf == "1").order_by(Bar.close_time.desc()).limit(1)
-        ).scalar()
-        if latest is not None:
-            q = q.where(Bar.close_time >= latest - LOOKBACK)
-    by: dict[date, list[Bar]] = defaultdict(list)
+        newest = [
+            db.execute(x.limit(1)).scalar()
+            for x in (
+                select(Bar.close_time).where(Bar.symbol == symbol, Bar.tf == "1").order_by(Bar.close_time.desc()),
+                select(Event.bar_time)
+                .where(Event.symbol == symbol, Event.event == "FOOTPRINT")
+                .order_by(Event.bar_time.desc()),
+            )
+        ]
+        until = max((_utc(x) for x in newest if x is not None), default=now)
+    since = until - LOOKBACK
+    by: dict[date, list[FP.BarIn]] = defaultdict(list)
+    q = select(Bar).where(Bar.symbol == symbol, Bar.tf == "1", Bar.close_time <= until, Bar.close_time >= since)
     for b in db.execute(q.order_by(Bar.close_time)).scalars():
-        by[session_of(b.close_time)].append(b)
-    days = sorted(by)
+        by[session_of(b.close_time)].extend(_bars_in([b]))
+    real_by: dict[date, dict[int, tuple[Event, dict[str, Any]]]] = defaultdict(dict)
+    for ms, ef in _real_bars(db, symbol, since, until).items():
+        real_by[session_of(datetime.fromtimestamp((ms + FP_MS) / 1000, tz=UTC))][ms] = ef
+    days = sorted(set(by) | set(real_by))
+
+    def bars_of(day: date) -> tuple[list[FP.BarIn], Decimal, int]:
+        """The session's bars, their row height and the bar length in minutes."""
+        real = real_by.get(day)
+        if not real:
+            return by[day], row, 1
+        merged = _five_min(by.get(day, [])) | {ms: _real_bar_in(e, f) for ms, (e, f) in real.items()}
+        # a very tall bar arrives with joined rows: use its row height, never split real volume over finer rows
+        return [merged[k] for k in sorted(merged)], max(row, *(Decimal(str(f["row"])) for _, f in real.values())), 5
+
     base: dict[str, Any] = {
         "symbol": symbol,
         "symbols": list(SYMBOLS),
@@ -239,7 +329,7 @@ def orderflow(
     base["ta_advisor"] = ta_advisor_view(request, db, symbol)
     cur = session if session is not None else (days[-1] if days else None)
     base["skips"] = _skips(db, symbol, cur)
-    if cur is None or cur not in by:
+    if cur is None or cur not in days:
         return base | {
             "session": cur.isoformat() if cur else None,
             "bars": [],
@@ -247,23 +337,27 @@ def orderflow(
             "prior": None,
             "round_levels": [],
             "signals": [],
+            "tf_min": 1,
+            "real": None,
         }
     prev_days = [d for d in days if d < cur]
     prior = None
     if prev_days:
-        pfp = FP.footprint(_bars_in(by[prev_days[-1]]), row)
-        prior = FP.volume_profile(pfp, row)
-    rows = by[cur]
-    fp = FP.footprint(_bars_in(rows), row)
+        pbars, prow, _tf = bars_of(prev_days[-1])
+        prior = FP.volume_profile(FP.footprint(pbars, prow), prow)
+    bars, row, tf_min = bars_of(cur)
+    fp = FP.footprint(bars, row)
     prof = FP.volume_profile(fp, row)
-    lo, hi = min(b.l for b in rows), max(b.h for b in rows)
+    lo, hi = min(b.l for b in bars), max(b.h for b in bars)
+    t0 = datetime.fromtimestamp(bars[0].time_ms / 1000, tz=UTC)
+    t1 = datetime.fromtimestamp(bars[-1].time_ms / 1000, tz=UTC) + timedelta(minutes=tf_min)
     evs = db.execute(
         select(Event)
         .where(
             Event.symbol == symbol,
             Event.event == "ORDER_FLOW",
-            Event.bar_time >= rows[0].close_time - timedelta(minutes=1),
-            Event.bar_time <= rows[-1].close_time,
+            Event.bar_time >= t0,
+            Event.bar_time <= t1,
         )
         .order_by(Event.bar_time)
     ).scalars()
@@ -280,10 +374,30 @@ def orderflow(
                 "ar": {k: of.get(k) for k in AR_KEYS},  # D101 layers as the indicator sent them
             }
         )
-    sources = {b.source for b in fp}
+    n_real = sum(b.source == "tick" for b in fp)
+    all_real = n_real == len(fp)
+    info = None
+    if n_real:
+        e, f = real_by[cur][max(real_by[cur])]
+        at = _utc(e.bar_time)
+        info = {
+            "bars": n_real,
+            "total": len(fp),
+            "last_ms": int(at.timestamp() * 1000),
+            "closed": bool(f["closed"]),
+            "live": (now - at).total_seconds() <= LIVE_AFTER_S,
+        }
     return base | {
-        "source": "tick" if sources == {"tick"} else "estimated",
-        "estimated": sources != {"tick"},
+        "source": "tick" if all_real else "mixed" if n_real else "estimated",
+        "estimated": not all_real,
+        "note": NOTE_REAL
+        if all_real
+        else f"REAL footprint on {n_real} of {len(fp)} bars, the rest ESTIMATED"
+        if n_real
+        else NOTE,
+        "row_size": str(row),
+        "tf_min": tf_min,
+        "real": info,
         "session": cur.isoformat(),
         "bars": [
             {

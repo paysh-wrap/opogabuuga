@@ -10,7 +10,7 @@ const resp: StrategiesResp = {
     { key: "pm_fade", name: "MAIN — NOISE + Afternoon fade ($250 stops, MNQ)", source: "s", verified: true, status: "MAIN", win_pct: 50, profit_factor: 1.33, usd_per_trade: 19.63, trades_per_week: 5.2, held_out_trades: 1291, pro25k_pass_pct: 65.7, pro25k_bust_pct: 32.2, period: "p", note: "n", enabled: false, setting: "strategy.pm_fade", also: ["strategy.noise"] },
     { key: "noise", name: "NOISE — intraday momentum (MNQ)", source: "Zarattini", verified: true, status: "VERIFIED", win_pct: 45, profit_factor: 1.33, usd_per_trade: 25.81, trades_per_week: 3, held_out_trades: 440, pro25k_pass_pct: 56.9, pro25k_bust_pct: 42.2, eval_odds: { plan: "lucid_pro_25k", table: "regular", eod_on: false, text: "pass 56.9% / bust 42.2% · last 12 mo 55/45 · EOD toggle OFF", pass_pct: 56.9, bust_pct: 42.2, last12_pass_pct: 55, last12_bust_pct: 45 }, period: "held-out 2024-01 → 2026-11", note: "n", enabled: true, setting: "strategy.noise" },
     { key: "ai_duo", name: "AI Duo — both AIs agree", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT measured", note: "n", enabled: false, setting: "strategy.ai_duo", also: [] },
-    { key: "order_flow", name: "Order Flow — TradingView order-flow alerts (MNQ + MGC) — UNVERIFIED", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: false, setting: "strategy.order_flow", instruments: ["MNQ", "MGC"], paper_only: false, flat_at: "16:00", ar_layers: [{ key: "ENVIRONMENT", on: true, rule: "no compression" }, { key: "PATH", on: false, rule: "Asia zones" }] },
+    { key: "order_flow", name: "Order Flow — TradingView order-flow alerts (MNQ + MGC) — UNVERIFIED", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", sizes: { contracts: 2, max_loss_usd: "175", a_plus: { contracts: 3, max_loss_usd: "225" } }, enabled: false, setting: "strategy.order_flow", instruments: ["MNQ", "MGC"], paper_only: false, flat_at: "16:00", ar_layers: [{ key: "ENVIRONMENT", on: true, rule: "no compression" }, { key: "PATH", on: false, rule: "Asia zones" }] },
     { key: "ai_bias", name: "AI only — TradingAgents + Vibe-Trading (MNQ)", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: 1.35, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT back-testable", note: "n", enabled: false, setting: "strategy.ai_bias" },
   ],
   noise_warmup: { sessions: 3, needed: 10, ready: false },
@@ -59,7 +59,7 @@ test("strategy buttons show tested win/pass rates and toggle via versioned setti
   expect(screen.getByTestId("evidence-order_flow")).toHaveTextContent("UNVERIFIED"); // D95 (D102: no paper-only label)
   expect(screen.getByTestId("order-flow-setup")).toHaveTextContent("Paytience_OrderFlow.pine");
   expect(screen.getByTestId("order-flow-setup")).toHaveTextContent("5-minute MNQ1! / MGC1!"); // D247
-  expect(screen.getByTestId("order-flow-markets")).toHaveTextContent("Trades: MNQ + MGC · flat 16:00 ET · 1 micro");
+  expect(screen.getByTestId("order-flow-markets")).toHaveTextContent("Trades: MNQ + MGC · flat 16:00 ET · at most 2 micros, max loss $175 · A+ setup 3 micros, max loss $225");
   expect(screen.getByTestId("order-flow-markets")).toHaveTextContent("MGC (gold) is on for Order Flow only");
   expect(screen.getByTestId("order-flow-layers")).toHaveTextContent("ENVIRONMENT — no compression");  // D101
   expect(screen.getByTestId("order-flow-layers")).toHaveTextContent("PATH (OFF) — Asia zones");
@@ -208,6 +208,35 @@ test("Order Flow card: AR beside NOISE toggle, pre-session bias runs, NO_CALL an
   expect(screen.getByTestId("ar-sbs-evidence")).toHaveTextContent("session22");
   expect(screen.queryByTestId("ar-sbs-toggle")).toBeNull(); // D175: it is the combined choice now
   expect(screen.getByTestId("ar-sbs-state")).toHaveTextContent("MAIN FAST PASS + ORDER FLOW");
+});
+
+test("D253: London session toggle on the Order Flow card saves only its own setting", async () => {
+  const card = (enabled: boolean) => ({ key: "order_flow", name: "Order Flow", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: true, setting: "strategy.order_flow",
+    london: { setting: "strategy.order_flow_cfg.london.enabled", enabled, symbols: ["MGC", "MNQ"], window: ["03:00", "09:30"] },
+    fast: { setting: "strategy.order_flow_cfg.fast_on", on: false, contracts: 10, max_loss_usd: "350", a_plus_max_loss_usd: "450" } });
+  const calls: string[] = [];
+  let on = true;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (init?.method === "PUT") { calls.push(String(init.body)); on = false; }
+    return new Response(JSON.stringify(String(url) === "/api/strategies" ? { ...resp, strategies: [...resp.strategies.filter((x: { key: string }) => x.key !== "order_flow"), card(on)] } : {}));
+  });
+  render(<QueryClientProvider client={new QueryClient()}><StrategyButtons /></QueryClientProvider>);
+  const b = await screen.findByTestId("of-london");
+  expect(b).toHaveAttribute("aria-pressed", "true");
+  expect(b).toHaveTextContent("ON · London session: MGC + MNQ 03:00–09:30 ET");
+  await userEvent.click(b);
+  await waitFor(() => expect(screen.getByTestId("of-london")).toHaveTextContent("OFF · London session"));
+  expect(calls).toHaveLength(1);
+  expect(JSON.parse(calls[0]!).changes).toEqual({ "strategy.order_flow_cfg.london.enabled": false });
+  // Fast: twice the money at risk, so it asks first; "No" saves nothing
+  const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  expect(screen.getByTestId("of-fast")).toHaveTextContent("Normal size · tap for FAST: up to $350 a trade, $450 on A+, at most 10 micros, evaluation accounts only");
+  await userEvent.click(screen.getByTestId("of-fast"));
+  expect(calls).toHaveLength(1);
+  await userEvent.click(screen.getByTestId("of-fast"));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(calls[1]!).changes).toEqual({ "strategy.order_flow_cfg.fast_on": true });
 });
 
 test("D167: main strategy first, one strategy ON at a time, four independent fast-pass cards", async () => {

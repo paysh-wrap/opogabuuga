@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import OrderFlow from "./OrderFlow";
-import { casperSummary, fmtVol, footprintWindow, profileWidths, signed, snapSignals, type FlowBar, type OrderFlowData } from "../lib/orderflow";
+import { casperSummary, fmtVol, footprintWindow, profileWidths, signed, lossStepsText, sizesText, snapSignals, type FlowBar, type OrderFlowData } from "../lib/orderflow";
 
 vi.mock("lightweight-charts", () => {
   const series = { setData: vi.fn(), createPriceLine: vi.fn(), setMarkers: vi.fn(), priceScale: () => ({ applyOptions: vi.fn() }) };
@@ -67,6 +67,32 @@ test("Order Flow page labels every panel ESTIMATED, shows summary, profile and a
 test("Order Flow page shows an empty state without bars (no mock data)", async () => {
   wrap({ ...DATA, bars: [], profile: null, prior: null, signals: [], sessions: [], session: null });
   expect(await screen.findByTestId("of-empty")).toHaveTextContent("No recorded 1-minute bars for MNQ");
+});
+
+test("D253: real TradingView footprint is labelled REAL, live state and sizes shown", async () => {
+  const real = { ...DATA, source: "tick", estimated: false, tf_min: 5, note: "REAL footprint from TradingView (CME volume), 5-minute bars",
+    real: { bars: 2, total: 2, last_ms: 130_000, closed: false, live: true },
+    ar: { ...DATA.ar!, sizes: { contracts: 2, max_loss_usd: "150", a_plus: { contracts: 3, max_loss_usd: "225" } } } };
+  wrap(real);
+  expect(await screen.findByTestId("of-live")).toHaveTextContent("● LIVE");
+  expect(screen.getByTestId("of-live")).toHaveTextContent("bar still forming");
+  expect(screen.queryByTestId("estimated-badge")).toBeNull();
+  expect(screen.getAllByTestId("real-badge")[0]).toHaveTextContent("REAL footprint from TradingView");
+  expect(screen.getByTestId("of-sizes")).toHaveTextContent("2 micros, max loss $150 · A+ setup 3 micros, max loss $225");
+  expect(screen.getByTestId("of-summary")).toHaveTextContent("2 5-min bars");
+});
+
+test("D253: an old footprint is shown as NOT LIVE, none at all says what is missing", async () => {
+  wrap({ ...DATA, source: "mixed", tf_min: 5, note: "REAL footprint on 1 of 2 bars, the rest ESTIMATED", real: { bars: 1, total: 2, last_ms: 130_000, closed: true, live: false } });
+  expect(await screen.findByTestId("of-live")).toHaveTextContent("○ NOT LIVE");
+  expect(screen.getAllByTestId("estimated-badge")[0]).toHaveTextContent("1 of 2 bars");
+  expect(sizesText(undefined)).toBe("");
+  const full = { contracts: 2, max_loss_usd: "175", a_plus: null, london: { symbols: ["MGC", "MNQ"], window: ["03:00", "09:30"] as [string, string] }, fast: { on: false, contracts: 10, max_loss_usd: "350", a_plus_max_loss_usd: "450" }, loss_step_usd: "1100", stop_cushion_usd: "500" };
+  expect(sizesText(full)).toBe("2 micros, max loss $175 · London 03:00–09:30 ET (MGC + MNQ)");
+  expect(sizesText({ ...full, fast: { ...full.fast, on: true } })).toContain("FAST on evaluation accounts: 10 micros, max loss $350, A+ $450");
+  expect(lossStepsText(full)).toBe("Size drops by a third after each full $1,100 lost, nothing in between; no new trade with less than $500 left.");
+  expect(lossStepsText({ ...full, loss_step_usd: null })).toBe("");
+  expect(sizesText({ contracts: 1, max_loss_usd: "50", a_plus: null })).toBe("1 micro, max loss $50");
 });
 
 test("pure helpers", () => {

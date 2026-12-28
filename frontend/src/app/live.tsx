@@ -27,6 +27,7 @@ export const EVENT_QUERIES: Record<string, string[]> = {
   "system.status": ["preflight", "plan", "health"],
   "notification": ["notifications"],
   "connection.updated": ["connections", "webhook-status"],
+  "orderflow.footprint": ["orderflow"], // D253: a new real footprint message
   "live.changed": ["live", "health"],
 };
 

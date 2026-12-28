@@ -69,6 +69,8 @@ MY_SETTINGS_KEYS: frozenset[str] = frozenset(
         "strategy.ta_mgc_cfg.min_confidence",  # D84 (MGC research part of AI Duo)
         "strategy.ai_duo",  # D83
         "strategy.order_flow",  # D95 (paper only, UNVERIFIED)
+        "strategy.order_flow_cfg.london.enabled",  # D253: London session (Order Flow card)
+        "strategy.order_flow_cfg.fast_on",  # D253: Fast size, EVAL accounts only (Order Flow card)
         "strategy.order_flow_cfg.ta_advisor",  # D109: TradingAgents advisor toggle (Order Flow page)
         "strategy.order_flow_cfg.ar_side_by_side",  # D160: AR Model beside NOISE on a different free account
         "strategy.ai_duo_cfg.markets",

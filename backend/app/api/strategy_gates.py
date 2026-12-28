@@ -154,12 +154,19 @@ def describe(r: Any) -> list[dict[str, Any]]:
         _g("FLAT", "Flat", f"Closed on the {du.flat_at} ET bar.", (), "exit"),
     ]
     a = of.ar
+    hours = {  # D253: Order Flow's own hours (gold also London), else each market's
+        m: ", ".join(f"{x}–{y}" for x, y in (of.windows_for(m) or r.instrument(m).windows or r.internal.windows))
+        for m in of.instruments
+    }
+    same = len(set(hours.values())) == 1
+    of_hours = next(iter(hours.values())) if same else "; ".join(f"{m} {h}" for m, h in hours.items())
     flow = [
         _g(
             "ENVIRONMENT",
             "AR · Environment",
-            f"Allowed: {', '.join(a.allowed_envs)}; compression never.",
-            ("OF_COMPRESSION", "OF_ENVIRONMENT"),
+            f"Allowed: {', '.join(a.allowed_envs)}; compression never"
+            + ("; never against the 4-hour structure." if a.htf_filter else "."),
+            ("OF_COMPRESSION", "OF_ENVIRONMENT", "OF_HTF_AGAINST"),
         ),
         *(
             [
@@ -199,9 +206,27 @@ def describe(r: Any) -> list[dict[str, Any]]:
             f"ticks, target {of.rr}R, ≥ {of.rr_min}R.",
             PLAN_CODES,
         ),
-        _g("WINDOW", "Trading window", f"Market in Order Flow markets ({', '.join(of.instruments)}).", WINDOW_CODES),
+        _g(
+            "WINDOW",
+            "Trading window",
+            f"Market in Order Flow markets ({', '.join(of.instruments)}), {of_hours} ET.",
+            WINDOW_CODES,
+        ),
         _g("ONE_POSITION", "One order-flow position", "One open order-flow position at a time.", ("OF_POSITION_OPEN",)),
         _g("CUTOFF", "Entry cutoff", f"No new entries after {of.entry_cutoff or '—'} ET.", ("OF_AFTER_CUTOFF",)),
+        *(
+            [
+                _g(
+                    "LOSS_STEPS",
+                    "Size after losses",
+                    f"Size steps down per full ${of.loss_step_usd} lost from the max loss limit; no entry with less "
+                    f"than ${of.stop_cushion_usd} left.",
+                    ("RISK_BASE_BELOW_PAUSE",),
+                )
+            ]
+            if of.loss_step_usd is not None
+            else []
+        ),
         _g("DAILY_CAP", "Daily cap", f"At most {of.max_per_day} per day.", ("OF_DAILY_CAP",)),
         _lucid_step(),
         _g("FLAT", "Flat", f"Closed from {of.flat_at} ET.", (), "exit"),

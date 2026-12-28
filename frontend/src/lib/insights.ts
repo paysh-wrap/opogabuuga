@@ -111,6 +111,7 @@ const SKIP_LABELS: Record<string, string> = {
   OF_DAILY_CAP: "Order Flow: daily trade cap reached",
   OF_DELTA_ESTIMATED: "Order Flow: delta is only estimated",
   OF_ENVIRONMENT: "Order Flow: market environment not suitable",
+  OF_HTF_AGAINST: "Order Flow: against the 4-hour structure",
   OF_LEVEL_WRONG_SIDE: "Order Flow: level on the wrong side",
   OF_LOCATION: "Order Flow: price not at a good location",
   OF_NO_CONFIRM: "Order Flow: no confirmation",

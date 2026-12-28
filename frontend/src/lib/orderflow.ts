@@ -2,6 +2,9 @@
 import type { Connection } from "./api";
 
 export type FlowSource = "estimated" | "tick";
+/** D253: real TradingView footprint bars in the shown session (null = none). live = a message arrived in the last minutes. */
+export interface RealInfo { bars: number; total: number; last_ms: number; closed: boolean; live: boolean }
+export interface OfSizes { contracts: number; max_loss_usd: string | null; a_plus: { contracts: number; max_loss_usd: string | null } | null; london?: { symbols: string[]; window: [string, string] } | null; fast?: { on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; loss_step_usd?: string | null; stop_cushion_usd?: string | null }
 export interface FlowLevel { p: string; bid: string; ask: string }
 export interface FlowBar {
   time_ms: number; o: string; h: string; l: string; c: string; v: string;
@@ -18,10 +21,10 @@ export interface FlowSignal { time_ms: number; kind: string; label: string; dire
 export interface ArLayer { key: "ENVIRONMENT" | "LOCATION" | "PATH" | "CONFIRMATION"; on: boolean; rule: string }
 // D108 Casper 4h course refinements of the AR Model (each a plan-file switch)
 export interface CasperRule { key: "PRICE_CONFIRMS" | "STACKED" | "CVD" | "CONDITION" | "BUNCHED" | "ROUND_STOP"; on: boolean; rule: string }
-export interface ArRules { enabled: boolean; paper_only: boolean; verified: boolean; layers: ArLayer[]; casper?: CasperRule[] }
+export interface ArRules { enabled: boolean; paper_only: boolean; verified: boolean; layers: ArLayer[]; casper?: CasperRule[]; sizes?: OfSizes }
 export interface FlowSkip { time_ms: number | null; direction: string | null; code: string; layer: string; label: string; detail: string | null; ar: ArValues }
 export interface OrderFlowData {
-  symbol: string; symbols: string[]; source: FlowSource; estimated: boolean; note: string; method: string;
+  symbol: string; symbols: string[]; source: FlowSource | "mixed"; tf_min?: number; real?: RealInfo | null; estimated: boolean; note: string; method: string;
   tick: string; row_size: string; sessions: string[]; session: string | null;
   bars: FlowBar[]; profile: FlowProfile | null; prior: (FlowProfile & { session: string }) | null;
   round_levels: string[]; signals: FlowSignal[]; ar?: ArRules; skips?: FlowSkip[]; ta_advisor?: TaAdvisor;
@@ -45,6 +48,19 @@ export function arSummary(a: ArValues | undefined): string {
   const loc = a.location_zone ?? (a.fib != null ? `fib ${a.fib}` : "—");
   const path = a.path_zone ? `${a.path_zone}${a.path_side && a.path_side !== "INSIDE" ? ` ${a.path_side.toLowerCase()} Asia` : ""}` : "—";
   return `${a.env ?? "—"} · ${loc}${a.value_side ? ` ${a.value_side}` : ""} · ${path} · delta ${a.delta_source ?? "—"}`;
+}
+
+/** D253: plain text of the plan's size rows ("2 micros, max loss $150 · A+ setup 3 micros, max loss $225"). */
+export function sizesText(s: OfSizes | undefined): string {
+  if (!s) return "";
+  const one = (n: number, usd: string | null) => `${n} micro${n === 1 ? "" : "s"}${usd != null ? `, max loss $${Number(usd)}` : ""}`;
+  return `${one(s.contracts, s.max_loss_usd)}${s.a_plus ? ` · A+ setup ${one(s.a_plus.contracts, s.a_plus.max_loss_usd)}` : ""}${s.fast?.on ? ` · FAST on evaluation accounts: ${one(s.fast.contracts, s.fast.max_loss_usd)}, A+ $${Number(s.fast.a_plus_max_loss_usd)}` : ""}${s.london ? ` · London ${s.london.window[0]}–${s.london.window[1]} ET (${s.london.symbols.join(" + ")})` : ""}`;
+}
+
+/** D253: how the size reacts to losses, from the plan file ("" = the plan has no steps). */
+export function lossStepsText(s: OfSizes | undefined): string {
+  if (!s?.loss_step_usd || !s.stop_cushion_usd) return "";
+  return `Size drops by a third after each full $${Number(s.loss_step_usd).toLocaleString("en-US")} lost, nothing in between; no new trade with less than $${Number(s.stop_cushion_usd).toLocaleString("en-US")} left.`;
 }
 
 /** D108: "n of m Casper refinements ON" (empty list → "none configured"). */

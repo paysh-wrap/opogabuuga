@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 EventName = Literal[
     "HEARTBEAT",
@@ -20,6 +20,7 @@ EventName = Literal[
     "MSO_BOS",
     "MSO_DIV",
     "ORDER_FLOW",
+    "FOOTPRINT",  # D253 real per-price volume of one 5m bar (Order Flow page only, never a signal)
 ]
 FRACTAL_EVENTS = {"C1_SWEPT", "CISD", "MODEL_CONFIRMED", "T1_HIT", "T2_HIT", "MODEL_FAILED", "C3_CLOSED"}
 MSO_EVENTS = {"MSO_CHOCH", "MSO_BOS", "MSO_DIV"}
@@ -103,6 +104,29 @@ class OrderFlowFields(_M):
                 "WEEK_HIGH", "WEEK_LOW", "LVN", "DELTA_OUTLIER"]
         | None
     ) = None  # fmt: skip
+    # D253 closed 1h / 4h market structure (higher high + higher low = BULL); absent = older indicator
+    htf_1h: Literal["BULL", "BEAR", "NONE"] | None = None
+    htf_4h: Literal["BULL", "BEAR", "NONE"] | None = None
+
+
+class FootprintFields(_M):
+    """D253: real TradingView footprint (request.footprint) of one 5m bar. buy[i] / sell[i] = contracts traded at the
+    ask / bid in the row whose low edge is lo + i × row. closed = False while the bar is still forming."""
+
+    open_ms: int = Field(gt=1_500_000_000_000, lt=4_000_000_000_000)
+    closed: bool
+    row: Decimal = Field(gt=0)
+    lo: Decimal = Field(gt=0)
+    buy: list[int] = Field(min_length=1, max_length=200)
+    sell: list[int] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _check(self) -> FootprintFields:
+        if len(self.buy) != len(self.sell):
+            raise ValueError("buy and sell need the same number of rows")
+        if any(x < 0 for x in (*self.buy, *self.sell)):
+            raise ValueError("volume must be >= 0")
+        return self
 
 
 class WebhookPayload(_M):
@@ -120,3 +144,4 @@ class WebhookPayload(_M):
     fractal: FractalFields | None = None
     mso: MsoFields | None = None
     order_flow: OrderFlowFields | None = None
+    footprint: FootprintFields | None = None

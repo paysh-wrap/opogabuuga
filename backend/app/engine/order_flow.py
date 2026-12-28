@@ -68,6 +68,8 @@ class ArFields:
     delta_source: str | None = None  # real | est
     confirm_time_ms: int | None = None
     key_level: str | None = None
+    htf_1h: str | None = None  # D253 BULL | BEAR | NONE, closed 1h bars (None = older indicator)
+    htf_4h: str | None = None
 
     @property
     def present(self) -> bool:
@@ -87,6 +89,7 @@ class ArRules:
     confirm_max_age_min: int
     require_real_delta: bool
     location_any: bool = False  # D247: ANY ONE of fib / outside value / key level is a location
+    htf_filter: bool = False  # D253: no trade against the 4h structure
 
 
 def check_ar(direction: Direction, bar_time_ms: int, ar: ArFields, rules: ArRules) -> OrderFlowSkip | None:
@@ -100,6 +103,9 @@ def check_ar(direction: Direction, bar_time_ms: int, ar: ArFields, rules: ArRule
         return OrderFlowSkip("OF_COMPRESSION", "low participation / compression: don't trade", "ENVIRONMENT")
     if ar.env not in rules.allowed_envs:
         return OrderFlowSkip("OF_ENVIRONMENT", f"environment {ar.env} not allowed", "ENVIRONMENT")
+    # 1b. BIAS (D253): "never against the higher timeframes". An older indicator does not send it: nothing changes
+    if rules.htf_filter and ar.htf_4h == ("BEAR" if direction is Direction.LONG else "BULL"):
+        return OrderFlowSkip("OF_HTF_AGAINST", f"4h structure is {ar.htf_4h}", "ENVIRONMENT")
     # 2. LOCATION (switch)
     if rules.location_filter:
         good = "BELOW_VAL" if direction is Direction.LONG else "ABOVE_VAH"
@@ -131,6 +137,52 @@ def check_ar(direction: Direction, bar_time_ms: int, ar: ArFields, rules: ArRule
     if rules.require_real_delta and ar.delta_source != "real":
         return OrderFlowSkip("OF_DELTA_ESTIMATED", f"delta_source {ar.delta_source}", "CONFIRMATION")
     return None
+
+
+@dataclass(frozen=True)
+class APlusRules:
+    """D253 A+ grade. OUR definition (the teacher grades his execution, not setups): UNVERIFIED."""
+
+    enabled: bool = False
+    min_locations: int = 2  # of: fib zone, outside value, key level
+    path_max_zone: str = "AVR"  # a move already further than this (with the trade) is not A+
+
+
+FAILED_PUSH_KINDS = frozenset({"ABSORPTION", "DELTA_DIVERGENCE"})  # effort failed, then the other side took over
+
+
+def locations_of(direction: Direction, ar: ArFields, rules: ArRules) -> tuple[str, ...]:
+    """The independent locations that agree with this trade (check_ar needs one; A+ needs min_locations)."""
+    want = "BELOW_VAL" if direction is Direction.LONG else "ABOVE_VAH"
+    out = []
+    if ar.fib is not None and rules.fib_min <= ar.fib <= rules.fib_max:
+        out.append("FIB")
+    if ar.value_side == want:
+        out.append("OUTSIDE_VALUE")
+    if ar.key_level in KEY_LEVELS:
+        out.append("KEY_LEVEL")
+    return tuple(out)
+
+
+def grade(direction: Direction, kind: str, ar: ArFields, rules: ArRules, ap: APlusRules) -> tuple[str, tuple[str, ...]]:
+    """("A+", ()) only when EVERY condition holds, else ("STANDARD", what was missing). Unknown = missing. It only picks
+    the size row: an alert reaches this after every gate has passed."""
+    if not ap.enabled:
+        return "STANDARD", ("A_PLUS_OFF",)
+    up = direction is Direction.LONG
+    with_move = (ar.path_side == "ABOVE") == up and ar.path_side != "INSIDE"
+    checks = {
+        "REAL_DELTA": ar.delta_source == "real",
+        "HTF_1H": ar.htf_1h == ("BULL" if up else "BEAR"),
+        "HTF_4H": ar.htf_4h in ("NONE", "BULL" if up else "BEAR"),
+        "LOCATIONS": len(locations_of(direction, ar, rules)) >= ap.min_locations,
+        "PATH_ROOM": ar.path_zone in ZONES
+        and ar.path_side in ("ABOVE", "BELOW", "INSIDE")
+        and (not with_move or ZONES.index(ar.path_zone) <= ZONES.index(ap.path_max_zone)),
+        "FAILED_PUSH": kind in FAILED_PUSH_KINDS,
+    }
+    missing = tuple(k for k, ok in checks.items() if not ok)
+    return ("STANDARD" if missing else "A+"), missing
 
 
 def build_plan(

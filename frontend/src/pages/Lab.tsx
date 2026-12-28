@@ -11,6 +11,9 @@ interface CycleRow { symbol?: string; status: string; sessions?: number; need?: 
 interface Lab { sessions: Sess[]; backtests: Bt[]; suggestions: string[]; proposals: Prop[]; lab_layer: { version: number; settings: Record<string, string> } | null; last_nightly: { at: string; rollback: { status: string; trades: number; e: string | null; bound: string } | null } | null; last_cycle: { at: string; report: CycleRow[] } | null; tunables: Record<string, { lo: string; hi: string; step: string }> }
 const STATUS: Record<string, string> = { proposal: "found an improvement → proposal below", champion_kept: "no change beat the current settings", not_enough_data: "not enough recorded sessions yet", waiting: "waiting for your decision on a proposal", cooldown: "cooling down after the last change", disabled: "self-improvement is turned off" };
 
+interface OfRow { group?: string; value: string; trades: number; wins: number; avg_r: string; se_r: string; total_r: string }
+export interface OfLab { signals: number; taken: number; sessions: number; need: { trades: number; sessions: number }; breakdown: OfRow[]; skipped: OfRow[]; exits: OfRow[]; findings: string[]; last_check?: string | null }
+
 const card = "rounded-xl border border-border bg-card p-4";
 const btn = "rounded-md border px-2 py-1 text-xs font-semibold";
 const pct = (v: number | string | null | undefined) => (v == null ? "—" : `${(Number(v) * 100).toFixed(1)}%`);
@@ -33,6 +36,46 @@ function Spark({ values, label, fmt }: { values: number[]; label: string; fmt: (
   );
 }
 
+function OfTable({ title, rows }: { title: string; rows: OfRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-3 overflow-x-auto">
+      <h3 className="text-sm font-semibold text-blue">{title}</h3>
+      <table className="mt-1 w-full text-xs">
+        <thead><tr className="text-left"><th className="py-1">What</th><th>Trades</th><th>Won</th><th>Average</th><th>Total</th></tr></thead>
+        <tbody>{rows.map((x) => (
+          <tr key={`${x.group ?? ""}${x.value}`} className="border-t border-border"><td className="py-1">{x.group ? `${x.group}: ` : ""}<b className="text-gold">{x.value}</b></td>
+            <td>{x.trades}</td><td>{x.wins}</td><td>{Number(x.avg_r) >= 0 ? "▲ +" : "▼ −"}{Math.abs(Number(x.avg_r)).toFixed(2)}R ± {x.se_r}</td><td>{Number(x.total_r) >= 0 ? "+" : "−"}{Math.abs(Number(x.total_r)).toFixed(2)}R</td></tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** D253: Order Flow winners and losers, what the gates skipped and other exits on the same signals. Read-only. */
+export function OrderFlowLab({ onPropose, proposed }: { onPropose: (t: string) => void; proposed: Set<string> }) {
+  const q = useQuery({ queryKey: ["lab-order-flow"], queryFn: () => api<OfLab>("/api/lab/order-flow"), refetchInterval: 300000 });
+  const d = q.data;
+  return (
+    <section className={card} data-testid="lab-order-flow">
+      <h2 className="font-semibold text-gold">Order Flow winners and losers</h2>
+      {q.isError ? <p role="alert" className="text-sm">Could not load the Order Flow analysis.</p> : !d ? <p role="status" className="text-sm">Loading…</p> : d.signals === 0 ? <p className="text-sm">No finished Order Flow signals yet. Each one is added when its result is known.</p> : (
+        <>
+          <p className="mt-1 text-xs">{d.taken} trades taken in {d.sessions} sessions. Results are per signal after costs, followed on your recorded 1-minute bars. A finding needs at least {d.need.trades} trades from {d.need.sessions} sessions; before that, treat these numbers as chance.</p>
+          <OfTable title="By type" rows={d.breakdown} />
+          <OfTable title="Exits compared on the same trades" rows={d.exits} />
+          <OfTable title="Skipped signals, by reason" rows={d.skipped} />
+          <h3 className="mt-3 text-sm font-semibold text-blue">Findings</h3>
+          {d.findings.length === 0 ? <p className="text-sm">None yet.</p> : d.findings.map((t) => (
+            <p key={t} className="mt-1 text-sm">• {t} {proposed.has(t) ? <b className="text-gold">proposed</b> : <button className={`${btn} ml-2 border-blue text-blue`} onClick={() => onPropose(t)}>Propose</button>}</p>
+          ))}
+          <p className="mt-2 text-xs opacity-75">Checked by itself every weekday after 17:15 ET, with an alert when a new pattern shows up{d.last_check ? ` (last: ${new Date(d.last_check).toLocaleString()})` : ""}. Nothing here changes a trade. A proposal is a note for your decision; Order Flow rules only change in an app update.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function LabPage() {
   usePageTitle("Lab");
   const qc = useQueryClient();
@@ -50,6 +93,8 @@ export default function LabPage() {
     <div className="space-y-5">
       <TitleLockup wordmark="Self-Learning Lab" />
       <p className="text-sm">Every session the app measures itself, backtests and suggests improvements. Nothing changes your rules until you approve it, and firm rules / safety pillars can never be touched.</p>
+
+      <OrderFlowLab onPropose={(t) => propose.mutate(t)} proposed={pending} />
 
       <section className={card}>
         <h2 className="font-semibold text-gold">Progress by session</h2>

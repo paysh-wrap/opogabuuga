@@ -83,7 +83,8 @@ from app.risk.hedge_lock import OpenPosition, hedge_conflict
 from app.risk.holder import RulesHolder
 from app.risk.mgc_addon import is_mgc_mode, is_mgc_symbol, other_instrument_ok
 from app.risk.risk_base import money, risk_base
-from app.risk.strategy_sizing import SizeTier, auto_contracts, plan_contracts, risk_cap
+from app.risk.sizing import per_contract_risk
+from app.risk.strategy_sizing import SizeTier, auto_contracts, loss_step_contracts, plan_contracts, risk_cap
 from app.risk.tiers import FloorRules, RiskCfg
 
 log = structlog.get_logger()
@@ -795,6 +796,9 @@ class Controller:
         # D115 (user 2026-11-11): each strategy's OWN per-plan size (config/rules/*.yaml), scaled down for an account
         # smaller than the plan; NOISE / PM_FADE use the size table below. Caps applied later: firm + internal max,
         # $ budgets (risk_cap), DLL/MLL worst case, consistency, split 50/50, hedge lock.
+        of_contracts, of_max_loss = r.strategy.order_flow_cfg.size_row(
+            sig.features.get("of_grade"), a.stage
+        )  # D253
         fixed = (
             plan_contracts(
                 {
@@ -802,7 +806,7 @@ class Controller:
                     "AI_BIAS": r.strategy.ai_bias_cfg.contracts,
                     "PM_FADE": r.strategy.pm_fade_cfg.contracts,
                     "AI_DUO": (r.strategy.ai_duo_cfg.max_qty if big else r.strategy.ai_duo_cfg.contracts),
-                    "ORDER_FLOW": r.strategy.order_flow_cfg.contracts,
+                    "ORDER_FLOW": of_contracts,
                     "JJ_FPT": 1,  # replaced below by JJ's same-dollars size (#28 / #29)
                 }.get(strategy, 1),  # D144+: the Lucid-fit strategies are sized below
                 r.account_size,
@@ -816,6 +820,21 @@ class Controller:
             "AI_BIAS": r.strategy.ai_bias_cfg.brake_below,
             "ORDER_FLOW": r.strategy.order_flow_cfg.brake_below,
         }.get(strategy)
+        of_step = r.strategy.order_flow_cfg.loss_step_usd if strategy == "ORDER_FLOW" else None
+        if of_step is not None and fixed is not None:  # D253: steps of loss instead of the 50% brake
+            brake = None
+            before = fixed
+            if of_max_loss is not None:  # step down from what this stop would really trade, not from the micro ceiling
+                slip = inst.slippage_ticks or r.trade_plan.slippage_ticks
+                one = per_contract_risk(plan.risk_pts / inst.tick, inst.tick_value, inst.fee_rt, slip)
+                before = min(fixed, max(1, int(of_max_loss // one)))
+            stepped = loss_step_contracts(before, mll.max_loss, base, of_step)
+            if stepped < before:
+                fixed = stepped
+                audit.record(
+                    s, self.clock, actor, "trade.loss_step", a.broker_account_id,
+                    {"signal": sig.id, "contracts_before": before, "contracts_after": fixed, "cushion": str(base)},
+                )  # fmt: skip
         if brake is not None and fixed is not None and fixed > 1:  # D85/D115 cushion brake (size-table brake reused)
             tier = SizeTier(acct_size, r.eval.max_loss_limit, fixed, brake, 1)
             fixed = auto_contracts(acct_size, base, [tier]).contracts
@@ -1092,7 +1111,10 @@ class Controller:
             r.internal.internal_max_micros - open_qty,
             min_contracts(guard_on, r.drawdown_guard.min_contracts_on, r.drawdown_guard.min_contracts_off),
             r.internal.dll_safety_margin,
-            r.internal.pause_below_risk_base,
+            # D253: Order Flow trades down to its own stop_cushion_usd; others keep the plan's pause floor
+            r.strategy.order_flow_cfg.stop_cushion_usd
+            if strategy == "ORDER_FLOW" and r.strategy.order_flow_cfg.stop_cushion_usd is not None
+            else r.internal.pause_below_risk_base,
             r.internal.kill_switch_mll_distance,
             Decimal(2) if self.rules.low_risk else None,  # D36: low risk may still trade 1 micro ≤ normal risk
             fixed_contracts=fixed,
@@ -1108,7 +1130,7 @@ class Controller:
                 }.get(strategy),
                 r.strategy.max_trade_risk_usd if strategy else None,
             ), open_usd),
-                r.strategy.order_flow_cfg.max_loss_usd if strategy == "ORDER_FLOW" else None,  # D248
+                of_max_loss if strategy == "ORDER_FLOW" else None,  # D248 / D253
             ),
             shrink_min_pct=r.strategy.drawdown_min_stop_pct,
             tp_fit_waiver=strategy not in TP_FIT_STRATEGIES and not funded_fp,  # D180: funded never waives the cap fit  # B: only NOISE-like exits keep the N6 waiver

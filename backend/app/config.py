@@ -348,6 +348,9 @@ class ArModelCfg(_M):
     confirm_max_age_min: int = Field(default=10, ge=1, le=15)
     location_mode: Literal["ANY", "ALL"] = "ANY"  # D247: ANY one of fib zone / outside value / key level
     require_real_delta: bool = False  # True → delta_source "est" alerts are skipped (OF_DELTA_ESTIMATED)
+    # D253 switch, default OFF: no trade against the closed 4h structure (OF_HTF_AGAINST). It cut measured profit in the
+    # replay, so a 4h against the trade only keeps it from being A+
+    htf_filter: bool = False
     trail_candle_min: Literal[5, 15] = 5  # trail behind the last closed 5m (or 15m) candle — ratchet only
     be_after_r: D = D("1.0")  # break-even once follow-through reaches this many R
 
@@ -398,6 +401,36 @@ class CasperCfg(_M):
         return self
 
 
+class OfAPlusCfg(_M):
+    """D253 (user 2026-12-28): a bigger size row for an "A+ setup". The definition is OURS and UNVERIFIED
+    (engine/order_flow.grade): real delta, 1h structure with the trade, 4h not against it, min_locations of
+    fib / outside value / key level, room left on the path, absorption or delta flip. Every size cap still applies."""
+
+    enabled: bool = False
+    contracts: int = Field(default=1, ge=1)
+    max_loss_usd: Decimal | None = Field(default=None, gt=0)
+    min_locations: int = Field(default=2, ge=2, le=3)
+    path_max_zone: Literal["INSIDE", "L1", "AVR-", "AVR", "AVR+"] = "AVR"
+
+
+class OfLondonCfg(_M):
+    """D253 (user 2026-12-28): Order Flow entries in the London session. UNVERIFIED (33 replayed trades, estimated
+    delta). Same gates, sizes, stop, exits and shared day limits as the day session."""
+
+    enabled: bool = False
+    symbols: list[Literal["MNQ", "MGC"]] = ["MGC"]
+    window: tuple[str, str] = ("03:00", "09:30")  # ET; must end before the day session starts
+
+
+class OfFastCfg(_M):
+    """D253 (user 2026-12-28): the "Fast" size of the Order Flow card, EVAL accounts only. UNVERIFIED. The $ cap sizes
+    the trade (stop distance), `contracts` is the most micros it may use; every other check still shrinks or skips."""
+
+    contracts: int = Field(ge=1)
+    max_loss_usd: Decimal = Field(gt=0)
+    a_plus_max_loss_usd: Decimal = Field(gt=0)
+
+
 class OrderFlowCfg(_M):
     """D95 (user button, 2026-11-11): order-flow signals from pine/Paytience_OrderFlow.pine (ORDER_FLOW webhook
     alerts) — UNVERIFIED (no order-flow backtest: no tick data); D102: not forced paper-only (contracts stay 1).
@@ -415,6 +448,15 @@ class OrderFlowCfg(_M):
     max_risk_ticks_mgc: int = Field(default=120, ge=1)  # D247: gold ticks are twice the dollars of MNQ
     max_per_day: int = Field(default=4, ge=1, le=10)  # a cap, never a target
     entry_cutoff: str = "11:00"  # D247: no new entries after this ET time ("" = no cutoff)
+    # D253 (user 2026-12-28): Order Flow's own entry hours (ET); None = the market's hours (lunch excluded)
+    entry_windows: list[tuple[str, str]] | None = None
+    london: OfLondonCfg = OfLondonCfg()  # D253: London session (OFF unless the plan file has it)
+    fast: OfFastCfg | None = None  # D253: Fast size row of this plan; None = the switch does nothing
+    fast_on: bool = False  # My Settings switch (Order Flow card), default OFF
+    # D253 (user 2026-12-28, 100K: $1,100 / $500): one step smaller per FULL step lost from the max loss limit,
+    # nothing in between; no new order-flow entry with less than stop_cushion_usd left. None = the old brake and floor.
+    loss_step_usd: Decimal | None = Field(default=None, gt=0)
+    stop_cushion_usd: Decimal | None = Field(default=None, gt=0)
     # D115 (user 2026-11-11): per-plan size CAP (config/rules/*.yaml; 25K = 1 micro). Risk-based: the trade gets
     # min(contracts, floor(max_risk_usd / per-contract risk at its own ATR/absorption stop)); 0 → STOP_TOO_WIDE.
     contracts: int = Field(default=1, ge=1)
@@ -423,6 +465,7 @@ class OrderFlowCfg(_M):
     paper_only: bool = False  # D102 (user 2026-11-11): no strategy is forced paper-only; live gates unchanged
     flat_at: str = "16:00"  # D96: an open order-flow position is flattened at this ET time (before the global flat)
     ar: ArModelCfg = ArModelCfg()  # D101: AR Model layers
+    a_plus: OfAPlusCfg = OfAPlusCfg()  # D253: size row of an A+ setup (OFF unless the plan file has one)
     casper: CasperCfg = CasperCfg()  # D108: Casper 4h course refinements (each a switch)
     # D109 (user 2026-11-11): TradingAgents as an ADVISOR for Order Flow (Order Flow page toggle, default OFF). The
     # existing bias job runs ta_advisor_lead_min before the earliest Order Flow entry window start (ET). Advisory only:
@@ -443,11 +486,62 @@ class OrderFlowCfg(_M):
             raise ValueError("order_flow: flat_at is HH:MM")
         if self.rr_min < D("1.5") or self.rr < self.rr_min:
             raise ValueError("order_flow: rr_min ≥ 1.5 and rr ≥ rr_min")
+        ap = self.a_plus
+        if ap.enabled and (self.max_loss_usd is None or ap.max_loss_usd is None or ap.contracts < self.contracts):
+            raise ValueError("order_flow.a_plus: needs its own and the standard max_loss_usd, contracts ≥ standard")
         if self.min_risk_ticks > self.max_risk_ticks:
             raise ValueError("order_flow: min_risk_ticks ≤ max_risk_ticks")
         if self.entry_cutoff and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", self.entry_cutoff):
             raise ValueError("order_flow: entry_cutoff is HH:MM or empty")
+        for a, b in self.entry_windows or []:
+            if any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in (a, b)) or not a < b <= self.flat_at:
+                raise ValueError("order_flow: entry_windows are HH:MM, start < end ≤ flat_at")
+        if self.london.enabled:
+            a, b = self.london.window
+            first = min((x for x, _ in self.entry_windows or []), default=None)
+            if any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in (a, b)) or not a < b:
+                raise ValueError("order_flow.london: window is HH:MM, start < end")
+            if first is None or b > first:
+                raise ValueError("order_flow.london: the window ends by the first entry_windows start")
+        f = self.fast
+        if f is not None and (
+            self.max_loss_usd is None
+            or f.contracts < max(self.contracts, ap.contracts if ap.enabled else 1)
+            or f.max_loss_usd < self.max_loss_usd
+            or f.a_plus_max_loss_usd < max(f.max_loss_usd, ap.max_loss_usd or D(0))
+        ):
+            raise ValueError("order_flow.fast: never below the normal rows, A+ never below fast standard")
+        if (self.loss_step_usd is None) != (self.stop_cushion_usd is None):
+            raise ValueError("order_flow: loss_step_usd and stop_cushion_usd go together")
         return self
+
+    @property
+    def london_on(self) -> bool:
+        return self.london.enabled and any(s in self.instruments for s in self.london.symbols)
+
+    def _in_london(self, symbol: str) -> bool:
+        return self.london.enabled and symbol in self.london.symbols and symbol in self.instruments
+
+    def windows_for(self, symbol: str) -> list[tuple[str, str]] | None:
+        """This market's entry hours (None = the market's own): London first when it is on for the symbol."""
+        lon = self.london
+        extra = [lon.window] if self._in_london(symbol) else []
+        return [*extra, *self.entry_windows] if self.entry_windows else None
+
+    def session_of(self, symbol: str, hhmm: str) -> str:
+        """LONDON | DAY for an entry at HH:MM ET."""
+        lon = self.london
+        return "LONDON" if self._in_london(symbol) and lon.window[0] <= hhmm < lon.window[1] else "DAY"
+
+    def size_row(self, grade: str | None, stage: str | None = None) -> tuple[int, Decimal | None]:
+        """(most contracts, most one trade may lose) for a signal's stored grade; anything but "A+" = the standard row.
+        The Fast row counts on EVAL accounts only."""
+        a_plus = self.a_plus.enabled and grade == "A+"
+        if self.fast is not None and self.fast_on and stage == "EVAL":
+            return self.fast.contracts, self.fast.a_plus_max_loss_usd if a_plus else self.fast.max_loss_usd
+        if a_plus:
+            return self.a_plus.contracts, self.a_plus.max_loss_usd
+        return self.contracts, self.max_loss_usd
 
 
 class AiBiasCfg(_M):
@@ -1781,6 +1875,8 @@ class RulesConfig(_M):
             "ai_duo_cfg.contracts": st.ai_duo_cfg.contracts,
             "ai_duo_cfg.max_qty": st.ai_duo_cfg.max_qty,
             "order_flow_cfg.contracts": st.order_flow_cfg.contracts,
+            "order_flow_cfg.a_plus.contracts": st.order_flow_cfg.a_plus.contracts,
+            "order_flow_cfg.fast.contracts": st.order_flow_cfg.fast.contracts if st.order_flow_cfg.fast else 0,
         }
         for table in (st.size_table, st.size_table_high, st.size_table_eval, st.size_table_eval_high):
             for t in table:

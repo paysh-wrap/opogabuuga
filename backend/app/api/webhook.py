@@ -49,12 +49,38 @@ async def _after_accept(request: Request, acc: Accepted) -> None:
     await after_accept(request.app, acc)
 
 
+def _store_footprint(st: Any, acc: Accepted) -> None:
+    """D253: the event row IS the footprint. Each message repeats the whole bar so far, so the bar's earlier
+    unfinished messages are dropped. Display only: no market state, no strategy, no signal lock."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import delete, update
+
+    p = acc.payload
+    assert p.footprint is not None
+    with st.sessionmaker() as s:
+        s.execute(
+            delete(Event).where(
+                Event.event == "FOOTPRINT",
+                Event.symbol == acc.symbol,
+                Event.bar_time > datetime.fromtimestamp(p.footprint.open_ms / 1000, tz=UTC),
+                Event.bar_time < datetime.fromtimestamp(p.bar_time_ms / 1000, tz=UTC),
+            )
+        )
+        s.execute(update(Event).where(Event.event_id == p.id).values(processed_at=st.clock.now()))
+        s.commit()
+
+
 async def after_accept(app: Any, acc: Accepted, replay: bool = False) -> None:
     """Process one stored event. replay=True (watchdog / startup replay of a heartbeat that was accepted but never
     processed): market state is left alone and strategies may only EXIT - a late bar never opens a
     position - but fills / stops / strategy exits on that bar still run."""
     st = app.state
     p = acc.payload
+    if p.event == "FOOTPRINT":  # D253: never touches the trading path
+        await _run_sync(st, lambda: _store_footprint(st, acc))
+        await st.hub.broadcast("orderflow.footprint", {"id": "footprint", "symbol": acc.symbol})
+        return
     st.inflight_events.add(p.id)
     t0 = time.monotonic()
     try:

@@ -5,12 +5,12 @@ import { api } from "../lib/api";
 import { usePageTitle } from "../components/usePageTitle";
 import { CandleDeltaChart, EstimatedBadge, FootprintGrid, VolumeProfile } from "../components/OrderFlowChart";
 import { OrderFlowGuide, TaAdvisorPanel } from "../components/OrderFlowGuide";
-import { arSummary, casperSummary, signed, snapSignals, type OrderFlowData } from "../lib/orderflow";
+import { arSummary, casperSummary, lossStepsText, signed, sizesText, snapSignals, type OrderFlowData } from "../lib/orderflow";
 
 const ZONE: Record<string, string> = { premium: "PREMIUM (above prior VAH)", discount: "DISCOUNT (below prior VAL)", value: "inside prior value", unknown: "no prior session" };
 
-/** D98 Order Flow chart (display only). Built from the 1-minute bars Paytience already holds — buy/sell per price is
- *  ESTIMATED from OHLCV (badge on every panel); a real tick feed sets source = "tick" later. */
+/** D98 Order Flow chart (display only). D253: real 5-minute TradingView footprints when the indicator sends them; bars
+ *  without one are built from the stored 1-minute bars and labelled ESTIMATED (badge on every panel). */
 export default function OrderFlow() {
   usePageTitle("Order Flow");
   const [params, setParams] = useSearchParams();
@@ -19,7 +19,7 @@ export default function OrderFlow() {
   const q = useQuery({
     queryKey: ["orderflow", symbol, session],
     queryFn: () => api<OrderFlowData>(`/api/orderflow?symbol=${encodeURIComponent(symbol)}${session ? `&session=${encodeURIComponent(session)}` : ""}`),
-    refetchInterval: 60_000,
+    refetchInterval: 30_000, // a new footprint message also refreshes the page at once (app/live.tsx)
   });
   const d = q.data;
   const last = d?.bars[d.bars.length - 1];
@@ -41,7 +41,14 @@ export default function OrderFlow() {
             {(d?.sessions ?? []).slice().reverse().map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </label>
-        <p className="max-w-xl text-xs text-blue">Display only — nothing here places trades. From your recorded 1-minute bars (TradingView heartbeats). {d?.estimated ? `Method: ${d.method}.` : ""}</p>
+        <p className="max-w-xl text-xs text-blue">Display only — nothing here places trades. {d?.real ? "5-minute bars with the real buy/sell volume per price from your TradingView footprint." : "From your recorded 1-minute bars (TradingView heartbeats)."} {d?.estimated ? `Method: ${d.method}.` : ""}</p>
+        {d && (
+          <p className="w-full text-xs" data-testid="of-live">
+            {d.real
+              ? <><b className="text-gold">{d.real.live ? "● LIVE" : "○ NOT LIVE"}</b> <span className="text-blue">last real footprint {new Date(d.real.last_ms).toLocaleTimeString()} ({d.real.closed ? "closed bar" : "bar still forming"}) · {d.real.bars} of {d.real.total} bars real</span></>
+              : <span className="text-blue">No real footprint received for this session. It needs the newest Paytience Order Flow script on your 5-minute chart, with its alert re-created.</span>}
+          </p>
+        )}
       </section>
       {d?.ta_advisor && <TaAdvisorPanel a={d.ta_advisor} symbol={d.symbol} />}
       <OrderFlowGuide />
@@ -52,6 +59,7 @@ export default function OrderFlow() {
             <span className="rounded border border-gold px-2 py-0.5 text-xs text-gold" data-testid="of-unverified">UNVERIFIED</span>
             <span className="text-xs text-blue">Strategy button {d.ar.enabled ? "ON" : "OFF"} · the signal comes last: every layer must agree</span>
           </div>
+          {d.ar.sizes && <p className="mt-1 text-xs text-blue" data-testid="of-sizes">Most a trade may be: <b className="text-gold">{sizesText(d.ar.sizes)}</b>. {lossStepsText(d.ar.sizes)} Wide stops and Lucid limits only make it smaller.</p>}
           <ol className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {d.ar.layers.map((l, i) => (
               <li key={l.key} className="rounded border border-border p-2">
@@ -98,7 +106,7 @@ export default function OrderFlow() {
       {d && d.bars.length > 0 && last && (
         <>
           <section className="grid gap-3 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-2 lg:grid-cols-4" data-testid="of-summary">
-            <div><div className="text-xs text-blue">Session {d.session}</div><div className="font-semibold text-gold">{d.bars.length} bars · last {last.c}</div></div>
+            <div><div className="text-xs text-blue">Session {d.session}</div><div className="font-semibold text-gold">{d.bars.length} {d.tf_min ?? 1}-min bars · last {last.c}</div></div>
             <div><div className="text-xs text-blue">Cumulative delta</div><div className="font-semibold text-gold">{signed(last.cvd)}</div></div>
             <div><div className="text-xs text-blue">POC / VAH / VAL</div><div className="font-semibold text-gold">{d.profile?.poc ?? "—"} / {d.profile?.vah ?? "—"} / {d.profile?.val ?? "—"}</div></div>
             <div><div className="text-xs text-blue">vs prior value {d.prior ? `(${d.prior.session}: ${d.prior.val}–${d.prior.vah}, POC ${d.prior.poc})` : ""}</div><div className="font-semibold text-gold" data-testid="of-zone">{ZONE[last.zone]}</div></div>

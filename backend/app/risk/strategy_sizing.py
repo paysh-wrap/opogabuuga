@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from math import ceil
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,15 @@ def plan_contracts(contracts: int, plan_size: Decimal, account_size: Decimal) ->
     if plan_size <= 0 or account_size >= plan_size:
         return contracts
     return max(1, min(contracts, int(contracts * account_size / plan_size)))
+
+
+def loss_step_contracts(contracts: int, max_loss: Decimal, cushion: Decimal, step: Decimal) -> int:
+    """D253: one step smaller per FULL `step` $ lost from the max loss limit (cushion = equity − MLL), never below 1 and
+    never more than `contracts`. The limit holds n = ⌈max_loss / step⌉ steps, each worth 1/n of the size (100K: thirds,
+    so 3 micros go 3, 2, 1 and 10 go 10, 6, 3). Between two steps the size does not move."""
+    n = ceil(max_loss / step)
+    left = n - int(max(max_loss - cushion, Decimal(0)) // step)
+    return min(contracts, max(1, contracts * left // n))
 
 
 def risk_cap(*caps: Decimal | None) -> Decimal | None:

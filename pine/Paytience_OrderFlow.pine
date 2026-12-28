@@ -24,7 +24,13 @@
 //                 (heavy opposite effort, POC in the wick, close back), DELTA_DIVERGENCE (delta flip after a failed
 //                 push), STACKED_IMBALANCE. Then the ENTRY candle (next 1-2) pulls back into the confirmation
 //                 candle's low-volume level and its delta agrees. Quiet volume is NOT a confirmation.
+//                 D253: the entry is timed at the first finished minute that flips back (the teacher: "the next candle
+//                 immediately pulls back and the moment it begins to flip"); waiting for the 5m close is his "too late"
+//                 entry with the stop too far away. Price through the absorption first = the idea is wrong, no entry.
 // The app decides every gate and rebuilds stop/target itself; it never trusts these prices.
+// D253: also sends the closed 1h / 4h structure with each signal, and (real footprint only) a FOOTPRINT message with the
+// buy / sell volume per price of the current 5m bar for the app's Order Flow page: once a minute and at the bar close.
+// UPDATE THE PAYTIENCE APP FIRST, then paste this script and re-create both alerts: an older app refuses these fields.
 indicator("Paytience Order Flow", overlay = true, max_labels_count = 200, max_bars_back = 1000)
 
 secret    = input.string("", "Webhook secret")
@@ -45,9 +51,10 @@ cvdBars   = input.int(3, "Casper: CVD slope over N bars", minval = 1, maxval = 3
 lvlTicks  = input.int(12, "Key level within N ticks of the confirmation candle", minval = 1, maxval = 40)
 lvnPct    = input.float(30.0, "LVN = prior RTH row volume <= % of the POC row", minval = 5, maxval = 60)
 outK      = input.float(3.0, "Delta outlier = |delta| >= k x average |delta|", minval = 1.5)
-onlyOpen  = input.bool(false, "Only alert 09:30-11:00 ET (the app cuts off at 11:00 anyway)")
-entry1m   = input.bool(false, "OPTION: time the entry on 1-minute candles (5m still confirms) — live alerts only, untested")
+onlyOpen  = input.bool(false, "Only alert 09:30-11:00 ET (his own hours; the app takes entries 03:00-15:30)")
+entry1m   = input.bool(true, "Enter at the flip inside the next 5m candle (1-minute timing; the 5m candle still confirms). Off = wait for the 5m close")
 showMarks = input.bool(true, "Show markers")
+fpSend    = input.string("Every minute", "Send the real footprint to the app's Order Flow page", options = ["Every minute", "Bar close", "Off"])
 
 if timeframe.period != "5"
     runtime.error("Paytience Order Flow needs a 5-minute chart (D247)")
@@ -161,6 +168,19 @@ f_sw() =>
 float rng = swH - swL
 bool swingOk = not na(rng) and not na(atrD) and rng >= 0.2 * atrD and rng <= 2.5 * atrD
 int bias = not swingOk ? 0 : swLt < swHt ? 1 : -1   // impulse up -> long retracements; impulse down -> shorts
+
+// D253 higher-timeframe structure (closed 1h / 4h bars): higher high + higher low = 1, lower high + lower low = -1, else 0
+f_tr() =>
+    float ph = ta.pivothigh(high, 2, 2)
+    float pl = ta.pivotlow(low, 2, 2)
+    float h0 = ta.valuewhen(not na(ph), ph, 0)
+    float h1 = ta.valuewhen(not na(ph), ph, 1)
+    float l0 = ta.valuewhen(not na(pl), pl, 0)
+    float l1 = ta.valuewhen(not na(pl), pl, 1)
+    int t = h0 > h1 and l0 > l1 ? 1 : h0 < h1 and l0 < l1 ? -1 : 0
+    t[1]
+int tr1h = request.security(syminfo.tickerid, "60", f_tr(), lookahead = barmerge.lookahead_on)
+int tr4h = request.security(syminfo.tickerid, "240", f_tr(), lookahead = barmerge.lookahead_on)
 
 // extreme close since the swing's last pivot (for the "close beyond 0.886 = invalid" rule)
 float extCl = na
@@ -446,7 +466,10 @@ varip int firedT = na   // confirmation already traded by a 1-minute entry (var 
 if cDir != 0 and not na(firedT) and cTime == firedT
     cDir := 0
 
-// OPTION 1-minute timing: each finished minute inside the developing 5m candle (realtime only)
+// price went through the absorption before the entry: the other side did not fail after all (both timings)
+bool gone = cDir == 1 ? low <= aLo - bufTicks * syminfo.mintick : cDir == -1 ? high >= aHi + bufTicks * syminfo.mintick : false
+
+// 1-minute timing (entry1m): each finished minute inside the developing 5m candle (realtime only)
 varip int mT = na
 varip float mL = na
 varip float mH = na
@@ -463,7 +486,7 @@ if entry1m and barstate.isrealtime
         mH := math.max(mH, close)
         mC := close
         mD1 := delta
-    if (rolled or barstate.isconfirmed) and not na(mT) and cDir != 0
+    if (rolled or barstate.isconfirmed) and not na(mT) and cDir != 0 and not gone
         int age1 = bar_index - cBar
         float md = mD1 - mD0
         bool back = cDir == 1 ? mL <= cLvn and mC > mO and md > 0 and close > cLo : mH >= cLvn and mC < mO and md < 0 and close < cHi
@@ -491,7 +514,7 @@ if entry1m and barstate.isrealtime
 if barstate.isconfirmed and cDir != 0
     int age = bar_index - cBar
     // the far side of the whole confirmation candle must hold
-    bool broken = cDir == 1 ? close < cLo : close > cHi
+    bool broken = gone or (cDir == 1 ? close < cLo : close > cHi)
     if age > waitBars or broken
         cDir := 0
     else if not entry1m and age >= 1 and (cDir == 1 ? low <= cLvn and delta > 0 : high >= cLvn and delta < 0)   // pullback, then re-flip
@@ -522,9 +545,11 @@ if cDirNow != 0 and sig == 0 and barstate.isconfirmed
 // ---------- plan + webhook alert ----------
 f_px(float x) => na(x) ? "null" : str.tostring(x, format.mintick)
 f_q(string s) => s == "" ? "null" : '"' + s + '"'
+f_dir(int t) => t == 1 ? "BULL" : t == -1 ? "BEAR" : "NONE"
 
 float entry = close
-int barT = entry1m ? timenow : time_close
+// never later than the bar's own close: the app refuses an entry more than 10 minutes after the confirmation
+int barT = entry1m ? math.min(timenow, time_close) : time_close
 float stop = na
 float target = na
 if sig != 0 and onlyOpen and na(time(timeframe.period, "0930-1100", "America/New_York"))
@@ -568,8 +593,48 @@ if sig != 0
           ',"open_vs_value":' + f_q(openVsValue) +
           ',"prior_va_width_atr":' + (na(vaWidthAtr) ? "null" : str.tostring(vaWidthAtr, "#.###")) +
           ',"prev_rth_vah":' + f_px(pVah) + ',"prev_rth_val":' + f_px(pVal) + ',"prev_rth_poc":' + f_px(pPoc) +
-          ',"eth_vwap":' + f_px(ethVwap) + ',"key_level_type":' + f_q(cKey) + "}}",
+          ',"eth_vwap":' + f_px(ethVwap) + ',"key_level_type":' + f_q(cKey) +
+          ',"htf_1h":"' + f_dir(tr1h) + '","htf_4h":"' + f_dir(tr4h) + '"}}',
           entry1m ? alert.freq_once_per_bar : alert.freq_once_per_bar_close)
+
+// ---------- D253 real footprint of this 5m bar for the Order Flow page (display only, never a signal) ----------
+// At most one message a minute while the bar forms, plus the final one at its close (TradingView stops an alert that
+// fires more than 15 times in 3 minutes). Rows are joined when a bar has more than 150 of them, so the text stays short.
+varip int fpMin = 0
+int fpNow = int(math.floor(timenow / 60000))
+bool fpClose = barstate.isconfirmed
+bool fpDue = fpSend == "Off" ? false : fpClose or (fpSend == "Every minute" and fpNow != fpMin)
+if barstate.isrealtime and real and fpDue
+    fpMin := fpNow
+    array<volume_row> fr = fp.rows()
+    int fn = array.size(fr)
+    if fn > 0
+        float rowPx = rowTicks * syminfo.mintick
+        float fLo = na
+        float fHi = na
+        for i = 0 to fn - 1
+            volume_row r = array.get(fr, i)
+            fLo := na(fLo) ? r.down_price() : math.min(fLo, r.down_price())
+            fHi := na(fHi) ? r.up_price() : math.max(fHi, r.up_price())
+        int total = math.max(1, int(math.round((fHi - fLo) / rowPx)))
+        int join = int(math.ceil(total / 150.0))
+        int cells = int(math.ceil(total / float(join)))
+        array<int> fb = array.new<int>(cells, 0)
+        array<int> fs = array.new<int>(cells, 0)
+        for i = 0 to fn - 1
+            volume_row r = array.get(fr, i)
+            int x = math.min(cells - 1, math.max(0, int(math.floor(math.round((r.down_price() - fLo) / rowPx) / join))))
+            array.set(fb, x, array.get(fb, x) + int(math.round(r.buy_volume())))
+            array.set(fs, x, array.get(fs, x) + int(math.round(r.sell_volume())))
+        int fT = fpClose ? time_close : timenow
+        string fMsg = '{"v":1,"secret":"' + secret + '","id":"' + syminfo.ticker + "-STD-" + str.tostring(fT) +
+             (fpClose ? "-C" : "-D") + '-FOOTPRINT-NONE","symbol":"' + syminfo.ticker + '","profile":"STD","tf":"' + timeframe.period +
+             '","bar_time_ms":' + str.tostring(fT) + ',"event":"FOOTPRINT","direction":"NONE","price":{"o":' + f_px(open) +
+             ',"h":' + f_px(high) + ',"l":' + f_px(low) + ',"c":' + f_px(close) + ',"v":' + str.tostring(volume, "#") +
+             '},"footprint":{"open_ms":' + str.tostring(time) + ',"closed":' + (fpClose ? "true" : "false") +
+             ',"row":' + f_px(rowPx * join) + ',"lo":' + f_px(fLo) + ',"buy":[' + array.join(fb, ",") +
+             '],"sell":[' + array.join(fs, ",") + "]}}"
+        alert(fMsg, alert.freq_all)
 
 plotshape(showMarks and sig == 1, "Order flow LONG", shape.triangleup, location.belowbar, color.new(#3B82F6, 0), size = size.tiny)
 plotshape(showMarks and sig == -1, "Order flow SHORT", shape.triangledown, location.abovebar, color.new(#D4AF37, 0), size = size.tiny)

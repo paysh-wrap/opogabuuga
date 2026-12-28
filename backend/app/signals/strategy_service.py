@@ -99,14 +99,20 @@ def _of_today(s: Session, day: str) -> list[Signal]:
 
 
 def _gate(
-    rules: RulesConfig, symbol: str, at: datetime, calendar: CalendarProvider, enabled: bool | None = None
+    rules: RulesConfig,
+    symbol: str,
+    at: datetime,
+    calendar: CalendarProvider,
+    enabled: bool | None = None,
+    windows: list[tuple[str, str]] | None = None,
 ) -> tuple[bool, str, str]:
     """G1 for strategy entries: instrument on, trading window, calendar present, no news blackout.
-    `enabled` overrides the instrument's own switch (AI Duo trades the markets in its own markets list)."""
+    `enabled` overrides the instrument's own switch (AI Duo trades the markets in its own markets list).
+    `windows` overrides the entry hours only (D253 Order Flow); calendar, early close and news always apply."""
     inst = rules.instrument(symbol)
     if not (inst.enabled if enabled is None else enabled):
         return False, "INSTRUMENT_DISABLED", ""
-    if not in_windows(at, inst.windows or rules.internal.windows):
+    if not in_windows(at, windows or inst.windows or rules.internal.windows):
         return False, "OUTSIDE_WINDOW", ""
     cal = calendar(at.astimezone(ET).date())
     if cal is None:
@@ -438,8 +444,24 @@ def run_order_flow(
         delta_source=of.delta_source,
         confirm_time_ms=of.confirm_time,
         key_level=of.key_level_type,
+        htf_1h=of.htf_1h,
+        htf_4h=of.htf_4h,
     )
     a = cfg.ar
+    ar_rules = OF.ArRules(
+        required=a.required,
+        allowed_envs=tuple(a.allowed_envs),
+        location_filter=a.location_filter,
+        fib_min=a.fib_min,
+        fib_max=a.fib_max,
+        value_side=a.value_side,
+        path_filter=a.path_filter,
+        path_block_zone=a.path_block_zone,
+        confirm_max_age_min=a.confirm_max_age_min,
+        require_real_delta=a.require_real_delta,
+        location_any=a.location_mode == "ANY",
+        htf_filter=a.htf_filter,
+    )
     absorption = (
         (of.absorption_low, of.absorption_high)
         if of.absorption_low is not None and of.absorption_high is not None
@@ -449,24 +471,7 @@ def run_order_flow(
     if payload.tf != "5":  # D247: the confirmation is a 5-minute candle; the old 1-minute indicator never trades
         res = OF.OrderFlowSkip("OF_OLD_INDICATOR", f"alert from a {payload.tf}m chart; use the 5m indicator", "CONFIRMATION")
     # D101 AR Model: ENVIRONMENT → LOCATION → PATH → CONFIRMATION first ("the signal comes last"), then the plan
-    res = res or OF.check_ar(
-        direction,
-        payload.bar_time_ms,
-        ar,
-        OF.ArRules(
-            required=a.required,
-            allowed_envs=tuple(a.allowed_envs),
-            location_filter=a.location_filter,
-            fib_min=a.fib_min,
-            fib_max=a.fib_max,
-            value_side=a.value_side,
-            path_filter=a.path_filter,
-            path_block_zone=a.path_block_zone,
-            confirm_max_age_min=a.confirm_max_age_min,
-            require_real_delta=a.require_real_delta,
-            location_any=a.location_mode == "ANY",
-        ),
-    )
+    res = res or OF.check_ar(direction, payload.bar_time_ms, ar, ar_rules)
     c = cfg.casper  # D108 Casper refinements after the AR layers (each a switch)
     res = res or OF.check_casper(
         direction,
@@ -527,6 +532,8 @@ def run_order_flow(
         "path_zone": of.path_zone,
         "path_side": of.path_side,
         "delta_source": of.delta_source,
+        "htf_1h": of.htf_1h,
+        "htf_4h": of.htf_4h,
         "confirm_time": of.confirm_time,
         "close_pos": None if of.close_pos is None else str(of.close_pos),
         "cvd_slope": None if of.cvd_slope is None else str(of.cvd_slope),
@@ -553,7 +560,7 @@ def run_order_flow(
         return out
     today = _today_signals(s, symbol, "OF", day)
     # D96: the per-strategy instrument list decides (MGC may be on for Order Flow only; the global switch stays off)
-    gate = _gate(rules, symbol, at, calendar, enabled=symbol in cfg.instruments)
+    gate = _gate(rules, symbol, at, calendar, enabled=symbol in cfg.instruments, windows=cfg.windows_for(symbol))
     if gate[0] and cfg.entry_cutoff and at.hour * 60 + at.minute >= _mod(cfg.entry_cutoff):
         gate = (False, "OF_AFTER_CUTOFF", f"no new order-flow entries after {cfg.entry_cutoff} ET")
     if gate[0] and any(_holds_position(s, x) for x in today):
@@ -582,6 +589,10 @@ def run_order_flow(
         )
         if ta_skip and gate[0]:
             gate = (False, ta_skip, f"TradingAgents advisor says {ta_note.get('side')} (proven ledger, blocks on)")
+    ap = cfg.a_plus  # D253: the grade only picks the size row; every gate above has already decided the trade
+    grade, missing = OF.grade(
+        direction, of.kind, ar, ar_rules, OF.APlusRules(ap.enabled, ap.min_locations, ap.path_max_zone)
+    )
     new = _new_signal(
         s,
         clock,
@@ -592,6 +603,9 @@ def run_order_flow(
         gate=gate,
         features={
             "kind": res.kind,
+            "of_grade": grade,
+            "of_grade_missing": list(missing),
+            "of_session": cfg.session_of(symbol, at.strftime("%H:%M")),  # D253: LONDON = 1 micro
             "defended": str(res.defended),
             "paper_only": cfg.paper_only,
             "unverified": True,

@@ -79,6 +79,28 @@ SECURITY_HEADERS = {
 }
 
 
+def _order_flow_patterns(app: FastAPI, s: Session, now: datetime) -> None:
+    """D253: every weekday the Order Flow Lab re-reads all finished signals and alerts on a NEW finding (read-only)."""
+    from app.automation import state as stt
+    from app.lab import order_flow as OFL
+
+    st = app.state
+    try:
+        r = st.rules.rules
+        finds = OFL.report(s, r, now)["findings"]
+        known = (stt.get_setting(s, "lab.order_flow_patterns") or {}).get("keys", [])
+        for f in finds:
+            if OFL.finding_key(f) not in known:
+                st.controller.notify("info", "Lab: new Order Flow pattern", f)
+        keys = sorted({*known, *map(OFL.finding_key, finds)})
+        stt.set_setting(s, "lab.order_flow_patterns", {"at": now.isoformat(), "keys": keys}, now)
+        s.commit()
+    except Exception as e:  # read-only analysis: a failure is shown, it never touches trading
+        s.rollback()
+        log.exception("lab.order_flow_patterns_failed")
+        st.controller.notify("warn", "Lab: Order Flow pattern check failed", type(e).__name__)
+
+
 async def _nightly(app: FastAPI, s: Session, now: datetime) -> None:
     """Weekdays at schedule.nightly_backtest (17:15 ET): self-review backtest of recent sessions → Lab."""
     from app.automation import state as stt
@@ -95,6 +117,7 @@ async def _nightly(app: FastAPI, s: Session, now: datetime) -> None:
         return
     stt.set_setting(s, "job.nightly.session", sess.isoformat(), now)  # mark first: one attempt per session
     s.commit()
+    _order_flow_patterns(app, s, now)
     st.bus.job("nightly", "scheduled", "Nightly self-review backtest", "running", 0)
     try:
         await nightly(app, s, now)
