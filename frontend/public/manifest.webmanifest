@@ -1,0 +1,33 @@
+{
+  "name": "Sabali's P.F (Prop Firm Automation)",
+  "short_name": "Sabali's P.F",
+  "start_url": "/today",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0A1020",
+  "theme_color": "#0A1020",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "description": "Sabali's P.F \u2014 Lucid prop-firm trading assistant (MGC + MNQ)"
+}

@@ -1,0 +1,130 @@
+/last30days · researching: consistency rule prop firm how to pass
+⏳ [95mProcessing[0m Organizing findings...
+[Planner] Plan: intent=how_to, freshness=evergreen_ok, cluster_mode=workflow, subqueries=2, source=external
+[Planner]   sq1 label=primary search="consistency rule prop firm how to pass" sources=[reddit,youtube,hackernews,github,tiktok,instagram,grounding]
+[Planner]   sq2 label=rules search="40 percent consistency rule futures evaluation strategy" sources=[reddit,youtube,hackernews,grounding]
+[HN] Searching for 'consistency rule prop firm pass' (raw: 'consistency rule prop firm how to pass', since 2026-11-04, count=30)
+[GitHub] Searching for 'consistency rule prop firm pass' (raw: 'consistency rule prop firm how to pass', since 2026-11-04, count=30)
+[YouTube] Searching YouTube for 'consistency rule prop firm how to pass' (since 2026-11-04, count=8)
+[HN] Searching for '40 percent consistency rule futures evaluation strategy' (raw: '40 percent consistency rule futures evaluation strategy', since 2026-11-04, count=30)
+[Instagram] OSS discovery via none: 0 urls (depth=default)
+[TikTok] OSS discovery via none: 0 urls (depth=default)
+[RedditSearch] global page 1 failed: HTTP 403: Blocked
+[RedditSearch] site search is blocked for this network (HTTP 403: Blocked); skipping the remaining searches
+[RedditSearch] 0 posts (t=month, 0 targeted subs)
+[RedditHealth] search refused this network (HTTP 403: Blocked); skipping it for 6 h
+[RedditHealth] search refused this network (HTTP 403: Blocked); skipping it for 6 h
+[HN] Filtered 6/16 low-engagement stories
+[HN] Found 10 stories
+[HN] Prefix filter removed 9/10 false-positive hits for 'consistency rule prop firm how to pass'
+[HN] Enriching top 1 stories with comments
+[HN] Filtered 14/60 low-engagement stories
+[HN] Found 30 stories
+[HN] Enriching top 5 stories with comments
+[RedditWeb] 0 threads from 1 web queries (brave empty, ddg skipped, startpage skipped; 0 non-thread links skipped)
+[GitHub] Searching for 'consistency rule prop firm pass' (raw: 'consistency rule prop firm how to pass', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[GitHub] Found 30 issues/PRs
+[GitHub] Dropped 27 of 30 results not about 'consistency rule prop firm pass'
+[GitHub] Enriching top 3 items with comments
+[GitHub] 403 rate limited or forbidden: https://api.github.com/repos/Joshua-Asante/first-passage/issues/1069/comments?per_page=100
+[GitHub] 403 rate limited or forbidden: https://api.github.com/repos/GabrielEzerzer/trading-desk/issues/179/comments?per_page=100
+[GitHub] 403 rate limited or forbidden: https://api.github.com/repos/GabrielEzerzer/trading-desk/issues/172/comments?per_page=100
+[GitHub] relevance prune dropped 1 of 3 items below the relevance/engagement floor
+[YouTube] Found 8 videos (0 within date range, keeping all)
+[YouTube] Searching YouTube for 'consistency rule prop firm how to pass tutorial guide explained' (since 2026-11-04, count=8)
+[YouTube] Found 8 videos (0 within date range, keeping all)
+[YouTube] Fetching transcripts for up to 6 videos (target: 2): ['6hp5jRSOF2E', 'oXCUgAmapr8', 'AGs_8oVU1g4', '4F-T1oyrq_A', 'X79geUL2nno', 'NOHa4T_Z1mg']
+[YouTube] Fetching transcripts for 6 videos
+[YouTube] yt-dlp transcript transient failure for oXCUgAmapr8 (attempt 1/3): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 6hp5jRSOF2E (attempt 1/3): ERROR: [youtube] 6hp5jRSOF2E: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for AGs_8oVU1g4 (attempt 1/3): ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 4F-T1oyrq_A (attempt 1/3): ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for X79geUL2nno (attempt 1/3): ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for oXCUgAmapr8 (attempt 2/3): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for oXCUgAmapr8 (exit 1): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for oXCUgAmapr8: ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for oXCUgAmapr8
+[YouTube] yt-dlp transcript transient failure for AGs_8oVU1g4 (attempt 2/3): ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 6hp5jRSOF2E (attempt 2/3): ERROR: [youtube] 6hp5jRSOF2E: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for AGs_8oVU1g4 (exit 1): ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for AGs_8oVU1g4: ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for AGs_8oVU1g4
+[YouTube] yt-dlp transcript transient failure for 4F-T1oyrq_A (attempt 2/3): ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for X79geUL2nno (attempt 2/3): ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for 6hp5jRSOF2E (exit 1): ERROR: [youtube] 6hp5jRSOF2E: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for 6hp5jRSOF2E: ERROR: [youtube] 6hp5jRSOF2E: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for 6hp5jRSOF2E
+[YouTube] yt-dlp transcript failed for 4F-T1oyrq_A (exit 1): ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for 4F-T1oyrq_A: ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for 4F-T1oyrq_A
+[YouTube] yt-dlp transcript transient failure for NOHa4T_Z1mg (attempt 1/3): ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for X79geUL2nno (exit 1): ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for X79geUL2nno: ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for X79geUL2nno
+[YouTube] yt-dlp transcript transient failure for NOHa4T_Z1mg (attempt 2/3): ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for NOHa4T_Z1mg (exit 1): ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for NOHa4T_Z1mg: ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for NOHa4T_Z1mg
+[YouTube] Got transcripts for 0/6 videos (6 failed)
+[YouTube] Enriching comments for 3 YouTube videos
+[YouTube] yt-dlp comment fetch failed for 6hp5jRSOF2E (exit 1)
+[YouTube] yt-dlp comment fetch failed for oXCUgAmapr8 (exit 1)
+[YouTube] yt-dlp comment fetch failed for AGs_8oVU1g4 (exit 1)
+[YouTube] Enriched 0/3 videos with comments
+[RedditKeyless] site search skipped (blocked)
+[GitHub] Searching for 'consistency rule prop' (raw: 'consistency rule prop', since 2026-11-04, count=30)
+[RedditWeb] 0 threads from 1 web queries (no rung; 0 non-thread links skipped)
+[RedditKeyless] Tier 1 (site search) 0 posts; host 0; web floor 0; no listings
+[GitHub] 403 rate limited or forbidden: https://api.github.com/search/issues?q=is%3Apublic+consistency+rule+prop+created%3A2026-11-04..2026-12-04+in%3Atitle+is%3Aissue&sort=reactions&order=desc&per_page=30
+[GitHub] 403 rate limited or forbidden: https://api.github.com/search/issues?q=is%3Apublic+consistency+rule+prop+created%3A2026-11-04..2026-12-04+in%3Atitle+is%3Apull-request&sort=reactions&order=desc&per_page=30
+[YouTube] Backfilling transcripts for 6 finalized videos (target: 2)
+[YouTube] Fetching transcripts for 6 videos
+[YouTube] yt-dlp transcript transient failure for oXCUgAmapr8 (attempt 1/3): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for X79geUL2nno (attempt 1/3): ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 9QdfcY_JLss (attempt 1/3): ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for 4F-T1oyrq_A (attempt 1/3): ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for AGs_8oVU1g4 (attempt 1/3): ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for oXCUgAmapr8 (attempt 2/3): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for oXCUgAmapr8 (exit 1): ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for oXCUgAmapr8: ERROR: [youtube] oXCUgAmapr8: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for oXCUgAmapr8
+[YouTube] yt-dlp transcript transient failure for 9QdfcY_JLss (attempt 2/3): ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for X79geUL2nno (attempt 2/3): ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for 9QdfcY_JLss (exit 1): ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for 9QdfcY_JLss: ERROR: [youtube] 9QdfcY_JLss: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for 9QdfcY_JLss
+[YouTube] yt-dlp transcript transient failure for 4F-T1oyrq_A (attempt 2/3): ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript transient failure for AGs_8oVU1g4 (attempt 2/3): ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for X79geUL2nno (exit 1): ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for X79geUL2nno: ERROR: [youtube] X79geUL2nno: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for X79geUL2nno
+[YouTube] yt-dlp transcript failed for 4F-T1oyrq_A (exit 1): ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for 4F-T1oyrq_A: ERROR: [youtube] 4F-T1oyrq_A: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for 4F-T1oyrq_A
+[YouTube] yt-dlp transcript transient failure for NOHa4T_Z1mg (attempt 1/3): ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for AGs_8oVU1g4 (exit 1): ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for AGs_8oVU1g4: ERROR: [youtube] AGs_8oVU1g4: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for AGs_8oVU1g4
+[YouTube] yt-dlp transcript transient failure for NOHa4T_Z1mg (attempt 2/3): ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] yt-dlp transcript failed for NOHa4T_Z1mg (exit 1): ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] Transcript fetch failed for NOHa4T_Z1mg: ERROR: [youtube] NOHa4T_Z1mg: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-
+[YouTube] No transcript available for NOHa4T_Z1mg
+[YouTube] Got transcripts for 0/6 videos (6 failed)
+[GitHub] Star enrichment: fetching 1 repos
+[GitHub] 403 rate limited or forbidden: https://api.github.com/repos/GabrielEzerzer/trading-desk
+✓ Research complete (76.7s) - Reddit: 0 threads, YouTube: 9 videos, TikTok: 0 videos, Instagram: 0 reels, HN: 13 stories, Web: 10 results, Github: 2 results
+[last30days] Follow-up cache ID: 9b3a4b265edf4e8d9eb9fd503714acc6
+
+Research quality: 4/4 core sources.
+Degraded: YouTube.
+
+Free fixes:
+  - YouTube returned 9 videos and 0 transcripts: YouTube bot-checked yt-dlp on this network. This is a bot check, not a stale yt-dlp, so upgrading it won't help. To get more transcripts, route yt-dlp through a residential host with LAST30DAYS_YOUTUBE_SSH_HOST, or add SCRAPECREATORS_API_KEY for the ScrapeCreators transcript fallback.
+
+Bonus: TikTok and Instagram are available with a free ScrapeCreators key at scrapecreators.com (no affiliation).
+[last30days] Saved output to /home/user/opogabuuga/docs/results/propfirm_best/l30/raw_consistency/consistency-rule-prop-firm-how-to-pass-raw-v3.md
+
+Optional source omitted: X/Twitter was not enabled; research continued with the available sources.

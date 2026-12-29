@@ -1,0 +1,133 @@
+/* ---------- UI polish 2026-11-24 (docs/results/agent_review_2026-11-24/ui_review.md). Loaded LAST, after variants.css. ----------
+   Premium "trading cockpit" layer: same navy/blue/gold tokens (theme.ts) or alphas of them, font colours blue/gold only (§18),
+   red/green stay small dots set by components. Motion is subtle, hover/focus only, and fully off under prefers-reduced-motion. */
+
+/* ---- 1. Contrast: blue stays for borders/links/focus; text on any tint uses blueLight; secondary prose = blueLight @ 78 % ---- */
+:root { --text-2: rgba(147, 197, 253, .92); }
+.mission main button.border-blue, .mission main summary.border-blue, .mission header.bg-card button.border-blue { color: #93C5FD; }
+.mission main :is(p, li, dd, dt, span, small, td, label, div, summary).text-blue { color: var(--text-2); }
+.mission nav[aria-label="Main"] a.text-blue { color: #93C5FD; }
+.mission button:disabled { opacity: .6; }
+
+/* ---- 2. Type scale + spacing rhythm (one scale, every variant). Page title h1 > section h2/h3 > card h4/h5 > chips ---- */
+:root {
+  --fs-chip: .6875rem; --fs-eyebrow: .72rem; --fs-sm: .8125rem; --fs-body: .9375rem;
+  --fs-h5: .875rem; --fs-h4: .9375rem; --fs-h3: 1.0625rem; --fs-h2: 1.1875rem; --fs-h1: 1.375rem; --fs-kpi: 2.25rem;
+  --rhythm: var(--s-4, 1rem);
+}
+.mission main h1, html[data-style] .mission main h1 {
+  font-size: var(--fs-h1); font-weight: 750; letter-spacing: .04em; text-transform: none; line-height: 1.2;
+}
+.mission main h2 { font-size: var(--fs-h2); line-height: 1.3; }
+.mission main h3, html[data-style] .mission main h3 {
+  font-size: var(--fs-h3); font-weight: 650; letter-spacing: -.005em; text-transform: none; line-height: 1.35; text-shadow: none;
+}
+.mission main h3.text-lg { font-size: var(--fs-h3); }
+.mission main h4 { font-size: var(--fs-h4); font-weight: 600; }
+.mission main h5 { font-size: var(--fs-h5); font-weight: 600; }
+/* section eyebrows (first h2 in a card) stay small caps, crisp (no glow) */
+.mission main :is(section, article).bg-card > h2:first-child, html[data-style] .mission main :is(section, article).bg-card > h2:first-child {
+  font-size: var(--fs-eyebrow); letter-spacing: .14em; text-transform: uppercase; text-shadow: none;
+}
+.mission main span.rounded.border, .mission main span.rounded-full.border { font-size: var(--fs-chip); line-height: 1.5; }
+.mission main .text-xs { line-height: 1.5; }
+/* long left-aligned toggle labels read in the body font, not mono */
+.mission main button.text-left { font-family: var(--f-body); letter-spacing: 0; }
+
+/* ---- 5. Calm Neon: no infinite spin/pulse on every card/chip; one accent (highlighted tile); KILL SWITCH unmistakable ---- */
+html[data-style="neon"] .mission main .bg-card:not(input):not(select):not(textarea) { animation: none; }
+html[data-style="neon"] .mission main :is(section, article).bg-card.border-gold { animation: v-spin 14s linear infinite; }
+html[data-style="neon"] .mission main :is(span.rounded.border, span.rounded-full.border),
+html[data-style="neon"] .mission header.bg-card [class*="rounded"][class*="border"] { animation: none; box-shadow: none; }
+html[data-style="neon"] .mission main :is(h1, h2, h3) { text-shadow: none; }
+html[data-style="neon"] .mission main h1 { text-shadow: 0 0 18px rgba(var(--gold-a), .35); }
+html[data-style="neon"] .mission main button.border-gold, html[data-style="neon"] .mission main button.border-blue { box-shadow: none; }
+
+/* KILL SWITCH: the ONLY safety control with a strong treatment — solid gold slab, navy text, hazard edge, steady halo */
+.mission header.bg-card button.kill-switch, html[data-style] .mission header.bg-card button.kill-switch {
+  background: linear-gradient(180deg, #F2D27A, #D4AF37 62%) !important; color: #0A1020 !important;
+  border: 2px solid #F2D27A !important; border-radius: 10px; padding: .35rem .8rem; font: 800 .74rem/1 var(--f-body);
+  letter-spacing: .12em; text-transform: uppercase; text-shadow: none;
+  box-shadow: 0 0 0 2px #0A1020, 0 0 0 4px rgba(var(--gold-a), .55), 0 8px 22px -8px rgba(var(--gold-a), .85) !important;
+  position: relative; animation: kill-halo 3.2s ease-in-out infinite;
+}
+.mission header.bg-card button.kill-switch::before {
+  content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .45rem; vertical-align: -.02rem;
+  border-radius: 2px; background: repeating-linear-gradient(135deg, #0A1020 0 2px, transparent 2px 4px); border: 1px solid #0A1020;
+}
+.mission header.bg-card button.kill-switch:hover { filter: brightness(1.06); }
+.mission header.bg-card button.kill-switch[aria-expanded="true"] { animation: none; box-shadow: 0 0 0 2px #0A1020, 0 0 0 5px #F2D27A !important; }
+@keyframes kill-halo { 50% { box-shadow: 0 0 0 2px #0A1020, 0 0 0 6px rgba(var(--gold-a), .35), 0 10px 28px -6px rgba(var(--gold-a), 1); } }
+.mission header.bg-card form[aria-label="Kill switch"] { border-width: 2px; background: rgba(var(--gold-a), .08); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-style] .mission main .bg-card, .mission header.bg-card button.kill-switch { animation: none !important; }
+}
+
+/* ---- 3. One ON/OFF toggle look (strategy buttons, pick cards, gate flags): ON = strongest (gold fill + glow), OFF = quiet neutral ---- */
+.mission main button.toggle-on, html[data-style] .mission main button.toggle-on {
+  background: linear-gradient(180deg, rgba(var(--gold-a), .22), rgba(var(--gold-a), .08)) !important;
+  border-color: #D4AF37 !important; color: #F2D27A !important;
+  box-shadow: 0 0 0 1px rgba(var(--gold-a), .45) inset, 0 6px 18px -10px rgba(var(--gold-a), .9) !important;
+}
+.mission main button.toggle-off, html[data-style] .mission main button.toggle-off {
+  background: rgba(8, 13, 28, .45) !important; border-color: rgba(147, 197, 253, .22) !important; color: #93C5FD !important;
+  box-shadow: none !important; font-weight: 500;
+}
+.mission main button.toggle-off:not(:disabled):hover { border-color: rgba(var(--blue-a), .75) !important; background: rgba(var(--blue-a), .10) !important; }
+
+/* ---- 4. Fast-pass cards: flat borders, equal height, badges in the title row ---- */
+.mission main .fp-card, html[data-style] .mission main .fp-card { background: rgba(8, 13, 28, .35); border-color: rgba(147, 197, 253, .14); box-shadow: none; animation: none; }
+.mission main .fp-card h3 > span { box-shadow: none !important; }
+.mission main .fp-card details summary { color: #93C5FD; opacity: .85; }
+
+/* ---- 6. Phone: header collapse (secondary chips behind "Status ▾"), scroll wrappers ---- */
+.mission header.bg-card .hdr-more-btn { display: none; }
+@media (max-width: 767px) {
+  .mission header.bg-card .hdr-more-btn { display: inline-flex; order: 5; color: #93C5FD; }
+  .mission header.bg-card:not([data-more]) :is([data-testid="live-trade-pill"], [data-testid="conn-summary"], [data-testid="automation-mode"],
+    [data-testid="trading-count"], [data-testid="flatten-countdown"], [title="Live updates"], [data-testid="jobs"]),
+  .mission header.bg-card:not([data-more]) > div > button[class*="border-blue"]:not(.hdr-more-btn) { display: none !important; }
+  .mission header.bg-card span[aria-label="Eastern time"] { margin-left: 0; }
+  .mission main table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } /* Today + every table scroll inside its card */
+  .mission main .overflow-x-auto { -webkit-overflow-scrolling: touch; margin-inline: -.25rem; padding-inline: .25rem; }
+}
+
+/* ---- 7. Fancy touches: glass cards with soft gold/blue edge light, glow on hover/focus only, KPI spark accents, polished badges ---- */
+.mission main :is(section, article).bg-card {
+  background-image: radial-gradient(120% 80% at 0% 0%, rgba(var(--gold-a), .07), transparent 55%),
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--blue-a), .08), transparent 60%), var(--glass);
+  border-color: rgba(147, 197, 253, .12);
+  transition: box-shadow var(--t) var(--ease), border-color var(--t) var(--ease);
+}
+.mission main :is(section, article).bg-card:is(:hover, :focus-within) {
+  border-color: rgba(var(--gold-a), .32);
+  box-shadow: var(--sh-card-hover), 0 0 0 1px rgba(var(--gold-a), .10), 0 0 32px -12px rgba(var(--gold-a), .45);
+}
+.mission main .stat-tile, .mission main .kpi { position: relative; overflow: hidden; }
+.mission main .stat-tile::after {
+  content: ""; position: absolute; left: .7rem; right: .7rem; bottom: .3rem; height: 10px; pointer-events: none; opacity: .55;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 8 L12 6 L24 7 L36 4 L48 5 L60 3 L72 4 L84 2 L100 3' fill='none' stroke='%23D4AF37' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+}
+.mission main .mission-num, .mission main .tabular-nums { transition: color .4s var(--ease), opacity .4s var(--ease); font-variant-numeric: tabular-nums; }
+.mission main span.rounded.border, .mission main span.rounded-full.border {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent); letter-spacing: .04em;
+  box-shadow: 0 1px 0 rgba(242, 210, 122, .08) inset;
+}
+@media (prefers-reduced-motion: reduce) { .mission main * { transition: none !important; } }
+
+/* ---- 8. AA floor: faded blue text never drops below 4.5:1; #3B82F6 text on tints/footer -> blueLight; gold-on-gold labels navy ---- */
+.mission main :is(.text-blue, [class*="text-blue"]), .mission main :is(.text-blue, [class*="text-blue"]) * { opacity: 1 !important; }
+.mission :is(.opacity-60, .opacity-70, .opacity-75, .opacity-80):is(.text-blue, [class*="text-blue"]) { opacity: 1 !important; }
+.mission footer, .mission footer :is(a, span, p) { color: #93C5FD; }
+.mission main button.text-blue, .mission main button[class*="border-blue"] { color: #93C5FD; }
+.mission main button.border-gold:not(.toggle-on), .mission main button.text-gold { color: #F2D27A; }
+.mission main h2.text-gold, .mission main h2[class*="text-gold"] { color: #F2D27A; }
+/* faded helper text (opacity-40..80 utilities) keeps >= AA: floor at .96 on non-disabled, non-button text */
+.mission main :is(span, p, div, li, small, dd, dt, td, label, b, a)[class*="opacity-"]:not(:disabled) { opacity: .96 !important; }
+.mission main .fp-card details summary { opacity: 1; }
+.mission main a.text-blue, .mission main a[class*="text-blue"] { color: #93C5FD; }
+.mission main [class*="opacity-"], .mission main [class*="text-blue"], .mission main button { transition-property: border-color, box-shadow, background-color, transform; }
+.mission a.text-blue:not([aria-label]), .mission [role="alert"] a, .mission [role="status"] a { color: #93C5FD; }
+.mission main a.inline-block { color: #93C5FD; }

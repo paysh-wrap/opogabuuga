@@ -1,0 +1,60 @@
+{
+ "MNQ NOISE": {
+  "n": 6,
+  "win": 33.3,
+  "pf": 0.11,
+  "net": -357.0,
+  "avg": -59.5
+ },
+ "MNQ CANDACE": {
+  "n": 8,
+  "win": 50.0,
+  "pf": 1.89,
+  "net": 166.0,
+  "avg": 20.75
+ },
+ "MGC NOISE": {
+  "n": 6,
+  "win": 50.0,
+  "pf": 0.76,
+  "net": -93.6,
+  "avg": -15.6
+ },
+ "MGC CANDACE": {
+  "n": 13,
+  "win": 53.8,
+  "pf": 2.22,
+  "net": 273.2,
+  "avg": 21.02
+ },
+ "A MNQ only": {
+  "days": 7,
+  "net": -573.0,
+  "worst_day": -900.0,
+  "best_day": 459.0,
+  "max_eod_drawdown": 1117.5,
+  "days_over_day_stop": 0,
+  "mll_breach": false,
+  "best_day_share_pct": null
+ },
+ "B MNQ + MGC add-on": {
+  "days": 16,
+  "net": -393.4,
+  "worst_day": -945.6,
+  "best_day": 459.0,
+  "max_eod_drawdown": 1212.6,
+  "days_over_day_stop": 0,
+  "mll_breach": false,
+  "best_day_share_pct": null
+ },
+ "MGC add-on alone": {
+  "days": 11,
+  "net": 179.6,
+  "worst_day": -433.4,
+  "best_day": 166.4,
+  "max_eod_drawdown": 452.6,
+  "days_over_day_stop": 0,
+  "mll_breach": false,
+  "best_day_share_pct": 92.7
+ }
+}

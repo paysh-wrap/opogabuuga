@@ -1,0 +1,1 @@
+{"serverUrl":"wss://paytience.example.com/api/ankh/ws","enabled":true,"secretProtected":"U0FNUExFLUJBU0U2NA==","allowedAccounts":[],"maxOrdersPerAccountPerDay":0,"autoSelfTestOnStart":true,"selfTestedVersion":""}

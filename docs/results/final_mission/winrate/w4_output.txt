@@ -1,0 +1,36 @@
+
+== CANDACE MNQ pts (2021-10..2026-10)  PICK n=160 {'n': 160, 'win': np.float64(41.2), 'sum': np.float64(675.0), 'mean': np.float64(4.22), 'pf': np.float64(1.37), 'maxdd': np.float64(204.2)}
+   JUDGE n=150 {'n': 150, 'win': np.float64(38.0), 'sum': np.float64(556.8), 'mean': np.float64(3.71), 'pf': np.float64(1.26), 'maxdd': np.float64(222.2)}
+  skip-variant: (key,value,n_skipped_pick,n_skipped_judge,sum change PICK,sum change JUDGE) [positive = skipping helps]
+   ('dow', np.int32(1), 29, 34, np.float64(81.5), np.float64(-117.8))
+   ('hour', '10', 8, 7, np.float64(22.5), np.float64(45.8))
+   ('grade', 'A+', 1, 0, np.float64(14.8), np.float64(0.0))
+   ('dow', np.int32(4), 32, 30, np.float64(-12.0), np.float64(305.0))
+   ('gap', np.True_, 48, 50, np.float64(-109.5), np.float64(-87.8))
+   ('dow', np.int32(3), 34, 26, np.float64(-117.5), np.float64(-544.8))
+   ('grade', 'B', 12, 11, np.float64(-150.5), np.float64(55.8))
+   ('dow', np.int32(0), 33, 29, np.float64(-150.8), np.float64(-241.0))
+   ('dow', np.int32(2), 32, 31, np.float64(-476.2), np.float64(41.8))
+   ('grade', 'C', 147, 139, np.float64(-539.2), np.float64(-612.5))
+   ('gap', np.False_, 112, 100, np.float64(-565.5), np.float64(-469.0))
+   ('hour', '09', 152, 143, np.float64(-697.5), np.float64(-602.5))
+  best PICK uplift 81.5; permutation p (best-of-12) = 0.558
+
+S19 by strategy: {'count': {'FADE': 600, 'NOISE': 935}, 'sum': {'FADE': 5209.7699999999995, 'NOISE': 23242.5}}
+
+== S19 main daily NOISE+FADE $ (2019-05..2026-11, Mondays already off)  PICK n=956 {'n': 956, 'win': np.float64(50.4), 'sum': np.float64(11419.8), 'mean': np.float64(11.95), 'pf': np.float64(1.27), 'maxdd': np.float64(2426.9)}
+   JUDGE n=579 {'n': 579, 'win': np.float64(57.0), 'sum': np.float64(17032.5), 'mean': np.float64(29.42), 'pf': np.float64(1.52), 'maxdd': np.float64(2079.4)}
+  skip-variant: (key,value,n_skipped_pick,n_skipped_judge,sum change PICK,sum change JUDGE) [positive = skipping helps]
+   ('strategy', 'FADE', 380, 220, np.float64(-352.8), np.float64(-4857.0))
+   ('hour', '12', 93, 42, np.float64(-625.0), np.float64(-30.5))
+   ('hour', '13', 311, 201, np.float64(-1191.5), np.float64(-3318.3))
+   ('hour', '11', 116, 81, np.float64(-1215.5), np.float64(-7128.5))
+   ('dow', np.int32(1), 237, 149, np.float64(-1420.8), np.float64(-4703.7))
+   ('dow', np.int32(3), 234, 142, np.float64(-1946.3), np.float64(-2832.7))
+   ('hour', '14', 141, 72, np.float64(-2092.2), np.float64(19.6))
+   ('dow', np.int32(2), 244, 141, np.float64(-2247.5), np.float64(-3215.0))
+   ('hour', '15', 88, 43, np.float64(-2873.1), np.float64(-1838.3))
+   ('hour', '10', 207, 140, np.float64(-3422.5), np.float64(-4736.5))
+   ('dow', np.int32(4), 241, 147, np.float64(-5805.2), np.float64(-6281.0))
+   ('strategy', 'NOISE', 576, 359, np.float64(-11067.0), np.float64(-12175.5))
+  best PICK uplift -352.8; permutation p (best-of-12) = 1.000

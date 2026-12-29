@@ -1,0 +1,67 @@
+/* D228: full options back on phones + extra 3D polish (loaded last, after hyperframes.css). Theme: blue/gold text only. */
+
+/* ---------- phones: every option visible again ---------- */
+@media (max-width: 767px) {
+  /* top tab strip with EVERY page, as a sticky, swipeable glass pill row (the dock + More stay as shortcuts) */
+  .mission nav.hide-phone[aria-label="Main"] { display: block; background: rgba(10, 18, 38, .72); backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid rgba(147, 197, 253, .14); }
+  .mission nav[aria-label="Main"] .nav-strip { gap: .4rem; padding-top: .5rem; padding-bottom: .5rem; }
+  .mission nav[aria-label="Main"] a { display: inline-flex; align-items: center; min-height: 40px; padding: .35rem .85rem; border-radius: 999px;
+    border: 1px solid rgba(147, 197, 253, .16); background: rgba(8, 13, 28, .45); font-size: .85rem; }
+  .mission nav[aria-label="Main"] a[aria-current="page"] { border-color: rgba(212, 175, 55, .7); background: linear-gradient(180deg, rgba(212, 175, 55, .22), rgba(212, 175, 55, .06));
+    box-shadow: 0 0 14px -4px rgba(212, 175, 55, .7), inset 0 1px 0 rgba(242, 210, 122, .35); }
+  /* every header chip and button shown (no "Status ▾" collapse): the header wraps instead */
+  .mission header.bg-card :is([data-testid="live-trade-pill"], [data-testid="conn-summary"], [data-testid="automation-mode"],
+    [data-testid="trading-count"], [data-testid="flatten-countdown"], [title="Live updates"], [data-testid="jobs"]),
+  .mission header.bg-card > div > button[class*="border-blue"]:not(.hdr-more-btn) { display: inline-flex !important; }
+  .mission header.bg-card .hdr-more-btn { display: none !important; }
+  .mission header.bg-card > div { flex-wrap: wrap; row-gap: .4rem; }
+  /* the notification ticker and the page title come back */
+  .mission .hf-ticker.hide-phone { display: flex; }
+  .mission main h1.today-h1 { display: block; }
+  /* the More sheet opens as a 3D card */
+  .mission-more { transform-origin: 50% 100%; animation: m3d-sheet .38s cubic-bezier(.215, .61, .355, 1) both;
+    box-shadow: 0 -18px 40px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(212, 175, 55, .18) inset; backdrop-filter: blur(16px); }
+  .mission-more a { border: 1px solid rgba(147, 197, 253, .12); background: rgba(8, 13, 28, .5); }
+  /* the dock: curved glass shelf, see world3d.css (D228) */
+  .mission-dock a, .mission-dock button { transition: transform .2s cubic-bezier(.215, .61, .355, 1); }
+  .mission-dock a:active, .mission-dock button:active { transform: translateY(1px) scale(.96); }
+  /* cards: a soft depth stack on phones (no tilt on touch) */
+  .mission main :is(section, article).bg-card { box-shadow: 0 14px 30px -20px rgba(0, 0, 0, .95), 0 1px 0 rgba(242, 210, 122, .08) inset; }
+}
+@keyframes m3d-sheet { from { opacity: 0; transform: perspective(700px) rotateX(-24deg) translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* ---------- every size: 3D page entrance + nav glow ---------- */
+.mission main { perspective: 1400px; }
+/* D228: fallback entrance when View Transitions are not used (.35 s, fill backwards); off while html[data-vt="on"] */
+html:not([data-vt="on"]) .mission main > * { animation: m3d-enter .35s cubic-bezier(.215, .61, .355, 1) backwards; transform-origin: 50% 0; }
+.mission main > *:nth-child(2) { animation-delay: .04s; } .mission main > *:nth-child(3) { animation-delay: .08s; }
+.mission main > *:nth-child(4) { animation-delay: .12s; } .mission main > *:nth-child(n+5) { animation-delay: .16s; }
+@keyframes m3d-enter { from { opacity: 0; transform: rotateX(7deg) translateY(14px); } to { opacity: 1; transform: none; } }
+.mission nav[aria-label="Main"] a[aria-current="page"] { text-shadow: 0 0 10px rgba(212, 175, 55, .55); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mission main > *, .mission-more { animation: none !important; }
+  .mission-dock a, .mission-dock button { transition: none !important; }
+}
+
+/* ---------- D228 medium: layered depth inside cards, 3D buttons, glass header ---------- */
+.hf-tilt > :is(h2, h3, header, .hf-hero-num) { transform: translateZ(18px); }
+.hf-tilt > dl, .hf-tilt > .hf-orbit { transform: translateZ(10px); }
+@media (hover: hover) and (pointer: fine) {
+  .mission main :is(section, article).bg-card { transition: box-shadow .35s ease, transform .45s cubic-bezier(.215, .61, .355, 1); }
+  .mission main :is(section, article).bg-card:hover { box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .95), 0 0 0 1px rgba(212, 175, 55, .22) inset, 0 0 32px -12px rgba(59, 130, 246, .45); }
+}
+.mission main button.border-gold { position: relative; transform: translateZ(0); box-shadow: 0 3px 0 rgba(120, 95, 20, .85), 0 8px 18px -8px rgba(212, 175, 55, .6);
+  transition: transform .15s ease, box-shadow .15s ease; }
+.mission main button.border-gold:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(120, 95, 20, .85), 0 4px 10px -6px rgba(212, 175, 55, .6); }
+/* D228: header background moved to world3d.css (single definition) */
+@media (prefers-reduced-motion: reduce) {
+  .hf-tilt > * { transform: none !important; }
+  .mission main button.border-gold { transition: none !important; }
+}
+
+/* phones: no per-card backdrop blur over the live WebGL canvas (the main jank/battery cost); solid glass instead */
+@media (max-width: 767px) {
+  .mission main :is(section, article).bg-card, .hf-glass { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(15, 24, 50, .9) !important; }
+}

@@ -1,0 +1,9 @@
+107374db2fdac91869cf2dfd6ffa2dcd  /home/user/opogabuuga/config/rules/lucid_daily_25k.yaml
+4def7a9925f060e6854a3c8758ffa83e  /home/user/opogabuuga/config/rules/lucid_flex_100k.yaml
+03ca08cdd66da742d031d3ec54ebf139  /home/user/opogabuuga/config/rules/lucid_flex_150k.yaml
+da7f8d0eb0f351eff71ccd623044537d  /home/user/opogabuuga/config/rules/lucid_flex_25k.yaml
+f3df1ca6311ccc7507b68b50d54e160f  /home/user/opogabuuga/config/rules/lucid_flex_50k.yaml
+26010cb177d99dcb552f15a0b9405b37  /home/user/opogabuuga/config/rules/lucid_pro_100k.yaml
+78749132360ada290ec716501422cc0d  /home/user/opogabuuga/config/rules/lucid_pro_150k.yaml
+394479c908601c2f3696069013569eaf  /home/user/opogabuuga/config/rules/lucid_pro_25k.yaml
+1ee48981542dd9979baa0f7fc317839f  /home/user/opogabuuga/config/rules/lucid_pro_50k.yaml

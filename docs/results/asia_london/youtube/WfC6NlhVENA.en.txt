@@ -1,0 +1,458 @@
+
+Most traders know the basics, but they
+Most traders know the basics, but they
+ 
+still aren't profitable. And it's
+still aren't profitable. And it's
+usually not because they don't know
+usually not because they don't know
+enough concepts. They take random
+enough concepts. They take random
+trades, a fair value gap trade here, a
+trades, a fair value gap trade here, a
+breakout trade there, no single model
+breakout trade there, no single model
+they can repeat. What changed for me was
+they can repeat. What changed for me was
+trading one model, one market, one trade
+trading one model, one market, one trade
+a day. Today I'm going to be breaking
+a day. Today I'm going to be breaking
+down the exact model that turned me
+down the exact model that turned me
+profitable. What's going on, guys? My
+profitable. What's going on, guys? My
+name's Johnny, better known as Mr.
+name's Johnny, better known as Mr.
+Futures. I've been trading futures prop
+Futures. I've been trading futures prop
+firms for over four years now. Here's
+firms for over four years now. Here's
+some of my payouts. No, this is not the
+some of my payouts. No, this is not the
+flex. This is just to show you proof
+flex. This is just to show you proof
+that my model works. This is video one
+that my model works. This is video one
+of three, strategy today, risk
+of three, strategy today, risk
+management next, and then how to
+management next, and then how to
+actually get paid from prop firms. All
+actually get paid from prop firms. All
+right, let's actually hop on the charts
+right, let's actually hop on the charts
+now and start going over what is the Mr.
+now and start going over what is the Mr.
+Futures model, also known as MFM. So the
+Futures model, also known as MFM. So the
+first thing is going to be a higher time
+first thing is going to be a higher time
+frame PD array. Guys, when I'm on the
+frame PD array. Guys, when I'm on the
+charts every morning, I always start on
+charts every morning, I always start on
+the higher time frame, sometimes the
+the higher time frame, sometimes the
+daily, but most definitely the 4-hour.
+daily, but most definitely the 4-hour.
+So the first thing we're going to want
+So the first thing we're going to want
+to do is find the higher time frame PD
+to do is find the higher time frame PD
+array that price is going to be trading
+array that price is going to be trading
+into. And don't worry, we're going to
+into. And don't worry, we're going to
+break these down in just a second more
+break these down in just a second more
+in depth and in detail, but I just want
+in depth and in detail, but I just want
+to go over the three steps first. Second
+to go over the three steps first. Second
+is liquidity sweep. One of the things I
+is liquidity sweep. One of the things I
+go by is if you remember anything else,
+go by is if you remember anything else,
+no sweep equals no trade.
+no sweep equals no trade.
+So we're going [snorts] to wait for
+So we're going [snorts] to wait for
+price to take liquidity at the PD array
+price to take liquidity at the PD array
+that we mark out
+that we mark out
+first. Jumping into number three here,
+first. Jumping into number three here,
+it's going to be our entry model. And
+it's going to be our entry model. And
+guys, I preach this all the time. It's
+guys, I preach this all the time. It's
+super simple. It's going to be a 1 to 3
+super simple. It's going to be a 1 to 3
+minute inverse fair value gap or a 1 to
+minute inverse fair value gap or a 1 to
+5 minute change in state of delivery.
+5 minute change in state of delivery.
+It's really that simple for your
+It's really that simple for your
+entries. And just throwing your stop
+entries. And just throwing your stop
+loss at the recent swing low and
+loss at the recent swing low and
+targeting buy side liquidity has made me
+targeting buy side liquidity has made me
+so much money and I'm trying to put you
+so much money and I'm trying to put you
+guys on sauce here. The Besides that,
+guys on sauce here. The Besides that,
+the rules are going to be I trade NQ and
+the rules are going to be I trade NQ and
+MNQ. It's just strictly uh dependent on
+MNQ. It's just strictly uh dependent on
+volatility and what the market's doing
+volatility and what the market's doing
+that day.
+that day.
+For an example, if we have high impact
+For an example, if we have high impact
+news, most likely trading on MNQ
+news, most likely trading on MNQ
+because, you know, volatility is just
+because, you know, volatility is just
+going to be higher in general. [snorts]
+going to be higher in general. [snorts]
+Um
+Um
+one trade a That dude, this is something
+one trade a That dude, this is something
+that like would literally turn most of
+that like would literally turn most of
+you guys profitable if you just take one
+you guys profitable if you just take one
+trade a day. Cuz a lot of you guys like
+trade a day. Cuz a lot of you guys like
+you get a funded account, you pass it,
+you get a funded account, you pass it,
+and then you just like take like 14
+and then you just like take like 14
+trades in one day because you lose the
+trades in one day because you lose the
+first one and you're trying to make the
+first one and you're trying to make the
+money back. So this is honestly like got
+money back. So this is honestly like got
+to be like one of the most important
+to be like one of the most important
+rules is just one trade and done and
+rules is just one trade and done and
+just like simply stepping off the charts
+just like simply stepping off the charts
+and having that mental discipline to
+and having that mental discipline to
+just be done after the first trade is
+just be done after the first trade is
+like something that's helped me so much.
+like something that's helped me so much.
+But anyways, let's jump into more detail
+But anyways, let's jump into more detail
+on which on what each one of these are.
+on which on what each one of these are.
+So [snorts] starting off with our higher
+So [snorts] starting off with our higher
+time frame PD array, this is super
+time frame PD array, this is super
+simple, guys. Like I said, every morning
+simple, guys. Like I said, every morning
+I'm starting off on the 4-hour or the
+I'm starting off on the 4-hour or the
+daily chart.
+daily chart.
+For this example today, um this was this
+For this example today, um this was this
+morning's market open. So I'm just going
+morning's market open. So I'm just going
+to be using today as an example on the
+to be using today as an example on the
+4-hour.
+4-hour.
+But for example right here, this 4-hour
+But for example right here, this 4-hour
+fair value gap, this is a higher time
+fair value gap, this is a higher time
+frame PD array. You can see price off of
+frame PD array. You can see price off of
+market open trade straight into this
+market open trade straight into this
+4-hour fair value gap and reject
+4-hour fair value gap and reject
+straight out of it. This is actually a
+straight out of it. This is actually a
+trade that I took this morning and we're
+trade that I took this morning and we're
+going to go over that in just a second.
+going to go over that in just a second.
+For an example right here as well,
+For an example right here as well,
+we have another 4-hour fair value gap
+we have another 4-hour fair value gap
+that price trades into and cleanly
+that price trades into and cleanly
+rejects out of. I mean, I can just go
+rejects out of. I mean, I can just go
+for days on all these examples. For an
+for days on all these examples. For an
+example right here, 4-hour fair value
+example right here, 4-hour fair value
+gap, price rejects out of. Right here,
+gap, price rejects out of. Right here,
+4-hour fair value gap, price rejects out
+4-hour fair value gap, price rejects out
+of. These are the kind of fair value
+of. These are the kind of fair value
+gaps that we're going to be looking for.
+gaps that we're going to be looking for.
+Another example of a higher time frame
+Another example of a higher time frame
+PD array, um this is more of like a draw
+PD array, um this is more of like a draw
+on liquidity that I would use. But
+on liquidity that I would use. But
+yesterday when market opened back up, we
+yesterday when market opened back up, we
+put in this huge new day opening gap.
+put in this huge new day opening gap.
+This was about 100 points, I believe.
+This was about 100 points, I believe.
+Yeah, 127 points. This was overall my
+Yeah, 127 points. This was overall my
+target on the day. I wanted to see us
+target on the day. I wanted to see us
+tap into the higher time frame PD array
+tap into the higher time frame PD array
+below, sweep sell side liquidity, and
+below, sweep sell side liquidity, and
+then just look for an inverse up. And
+then just look for an inverse up. And
+guys, I can just scale in right here and
+guys, I can just scale in right here and
+show you
+show you
+on the 2-minute time frame right here.
+on the 2-minute time frame right here.
+We had this 2-minute inverse fair value
+We had this 2-minute inverse fair value
+gap. I took my long throwing stops at
+gap. I took my long throwing stops at
+the swing low and just targeted the new
+the swing low and just targeted the new
+week opening gap. And I mean, this was
+week opening gap. And I mean, this was
+obviously an insane trade.
+Over 175 points in like what? Less than
+Over 175 points in like what? Less than
+five candles. I mean, it was insane. But
+five candles. I mean, it was insane. But
+you guys get the point. Higher time
+you guys get the point. Higher time
+frame PD arrays are extremely, extremely
+frame PD arrays are extremely, extremely
+important. And that's why I start off on
+important. And that's why I start off on
+the higher time frame every morning.
+the higher time frame every morning.
+All right, our next step is going to be
+All right, our next step is going to be
+looking for liquidity. And guys,
+looking for liquidity. And guys,
+liquidity sweeps are extremely important
+liquidity sweeps are extremely important
+too because it helps tell us where
+too because it helps tell us where
+orders are resting in the market and
+orders are resting in the market and
+where the market is going to reverse. So
+where the market is going to reverse. So
+for an example, um there's a whole bunch
+for an example, um there's a whole bunch
+of examples on this chart. For an
+of examples on this chart. For an
+example right here, you can see we have
+example right here, you can see we have
+this swing high right here. Price comes
+this swing high right here. Price comes
+up, taps into the swing high. And then
+up, taps into the swing high. And then
+you can see we have this huge rejection
+you can see we have this huge rejection
+right here. Probably could have caught a
+right here. Probably could have caught a
+short right here.
+short right here.
+But once again, probably wouldn't have
+But once again, probably wouldn't have
+taken that because we were filling this
+taken that because we were filling this
+new week opening gap. You can see right
+new week opening gap. You can see right
+here as well, we sweep this low. Price
+here as well, we sweep this low. Price
+just absolutely reverses right here.
+just absolutely reverses right here.
+I mean, there's countless examples on
+I mean, there's countless examples on
+this chart. Right here, we see have this
+this chart. Right here, we see have this
+swing high. Price sweeps right here. We
+swing high. Price sweeps right here. We
+deliver to the downside. This is why
+deliver to the downside. This is why
+this is like one of the most important
+this is like one of the most important
+things in the setup. I I can't even say
+things in the setup. I I can't even say
+that because all three things are super
+that because all three things are super
+important. But like having a liquidity
+important. But like having a liquidity
+sweep in your setup is just absolutely
+sweep in your setup is just absolutely
+crucial. And like I said, super simple.
+crucial. And like I said, super simple.
+Like anybody can understand how
+Like anybody can understand how
+liquidity sweep works and how to mark
+liquidity sweep works and how to mark
+out a 4-hour fair value gap. And the
+out a 4-hour fair value gap. And the
+last thing is just going over the entry
+last thing is just going over the entry
+models. And like if you guys know any of
+models. And like if you guys know any of
+the basics on ICT trading, this is like
+the basics on ICT trading, this is like
+super easy to digest and understand. But
+super easy to digest and understand. But
+I mean, like I said, it's literally just
+I mean, like I said, it's literally just
+going to be a 1- to 3-minute inverse
+going to be a 1- to 3-minute inverse
+fair value gap. Like this trade I took
+fair value gap. Like this trade I took
+this morning, for an example, you could
+this morning, for an example, you could
+have taken it on the 3-minute as well.
+have taken it on the 3-minute as well.
+Would have been around the same entry.
+Would have been around the same entry.
+Um stops at low, targeting the new week
+Um stops at low, targeting the new week
+opening gap. Just another example of the
+opening gap. Just another example of the
+setup right here. We made this 15-minute
+setup right here. We made this 15-minute
+at 10:45 today. Um as you can see, price
+at 10:45 today. Um as you can see, price
+came down, tapped into it. And if we
+came down, tapped into it. And if we
+scale on the lower time frame here,
+scale on the lower time frame here,
+you can see we have our liquidity sweep
+you can see we have our liquidity sweep
+right here. Tapping into the higher time
+right here. Tapping into the higher time
+frame PDRay.
+frame PDRay.
+And then
+And then
+I'm sure there's a 30 second in here as
+I'm sure there's a 30 second in here as
+well. Yeah, there's a 30 second inverse
+well. Yeah, there's a 30 second inverse
+right here. Could have taken entries
+right here. Could have taken entries
+here. Remember stop at the recent swing
+here. Remember stop at the recent swing
+low.
+low.
+And then just targeting buy side
+And then just targeting buy side
+liquidity. I mean that's another 2.4 RR
+liquidity. I mean that's another 2.4 RR
+trade right there.
+trade right there.
+So I mean that's pretty it. The model's
+So I mean that's pretty it. The model's
+like really simple. Um and I can like go
+like really simple. Um and I can like go
+on forever and show you guys like
+on forever and show you guys like
+setup examples and like I've back tested
+setup examples and like I've back tested
+it on FX Replays for like years and
+it on FX Replays for like years and
+years and like it has an 80% win rate.
+years and like it has an 80% win rate.
+Like and I'm not lying to you guys. Like
+Like and I'm not lying to you guys. Like
+this is so real. You go back test it for
+this is so real. You go back test it for
+yourself. Just those three things is
+yourself. Just those three things is
+like all you need to become profitable.
+like all you need to become profitable.
+But yeah, that's pretty much it. Let's
+But yeah, that's pretty much it. Let's
+just recap the three steps real quick.
+just recap the three steps real quick.
+First things first, before market even
+First things first, before market even
+opens, we're on the higher time frame
+opens, we're on the higher time frame
+looking for a higher time frame PDRay
+looking for a higher time frame PDRay
+that we think price is going to trade
+that we think price is going to trade
+into. Step number two is going to be
+into. Step number two is going to be
+finding our liquidity sweep. Remember,
+finding our liquidity sweep. Remember,
+no sweep, no trade. We're not taking a
+no sweep, no trade. We're not taking a
+trade if there's no sweep. Number three
+trade if there's no sweep. Number three
+is going to be uh our entry model. 1 to
+is going to be uh our entry model. 1 to
+3 minute inverse for a value gap and
+3 minute inverse for a value gap and
+then a 5 minute change in state of
+then a 5 minute change in state of
+delivery.
+delivery.
+Super simple setup guys. Anybody can get
+Super simple setup guys. Anybody can get
+good at this. The next video about risk
+good at this. The next video about risk
+management is going to be coming out
+management is going to be coming out
+soon. That is going to be the video that
+soon. That is going to be the video that
+actually keeps your accounts alive cuz
+actually keeps your accounts alive cuz
+if you're just full porting every trade,
+if you're just full porting every trade,
+no matter how good your setup is, you're
+no matter how good your setup is, you're
+going to blow your accounts no matter
+going to blow your accounts no matter
+what and you're going to lose money. If
+what and you're going to lose money. If
+you guys do want to live trade with me
+you guys do want to live trade with me
+every morning for free, I'll go ahead
+every morning for free, I'll go ahead
+and throw my link to my Discord down in
+and throw my link to my Discord down in
+the description below. Subscribe so you
+the description below. Subscribe so you
+guys don't miss parts two and three.

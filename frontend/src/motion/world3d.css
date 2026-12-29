@@ -1,0 +1,202 @@
+/* D228 MAX 3D layer (loaded last). Text colours stay theme blue/gold (§18); red/green only in small badges.
+   Tiers on <html data-fx>: full (desktop WebGL + tilt) · phone (light WebGL, no blur) · static (reduced motion, Motion: off,
+   no WebGL, Data Saver: nothing moves). Never on inputs, the order ticket or safety confirmations. :root prefixes win over older layers. */
+
+/* ---------- 1. world backdrop: WebGL canvas or the static poster ---------- */
+.hf-world { position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; }
+.hf-world canvas { width: 100% !important; height: 100% !important; display: block; }
+.hf-world-poster { position: absolute; inset: 0;
+  background:
+    radial-gradient(22rem 22rem at 78% 34%, rgba(212, 175, 55, .13), transparent 70%),
+    radial-gradient(60% 50% at 18% 82%, rgba(59, 130, 246, .14), transparent 72%),
+    radial-gradient(45% 40% at 85% 12%, rgba(147, 197, 253, .06), transparent 70%),
+    radial-gradient(ellipse at 50% 45%, #0c1531, #080D1C 72%); }
+@media (max-width: 767px) { .hf-world-poster { background:
+    radial-gradient(16rem 16rem at 50% 74%, rgba(212, 175, 55, .12), transparent 70%),
+    radial-gradient(70% 50% at 20% 30%, rgba(59, 130, 246, .12), transparent 72%),
+    radial-gradient(ellipse at 50% 55%, #0c1531, #080D1C 75%); } }
+/* body paints above z-index:-1 layers: let the world (canvas or poster) show through wherever the shell renders it */
+:root:has(.hf-world) body { background: transparent !important; }
+/* the opaque WebGL world replaces the older CSS auroras (no hidden animation work behind it) */
+:root[data-world="on"] .hf-aurora, :root[data-world="on"] .mission::before { display: none; }
+
+/* ---------- 2. glass ----------
+   Tested in Chromium: a backdrop-filter on a z-index:-1 ::before inside an isolated / preserve-3d card tints the WHOLE viewport
+   (grey haze over the WebGL world). So: flat cards keep the blur on the element; the 3D tiles (preserve-3d + translateZ children)
+   use un-blurred deep glass instead. Phones: solid, no blur at all (mobile3d.css). */
+@media (min-width: 768px) {
+  :root .mission main :is(section, article, div:is(.rounded-xl, .rounded-lg)).bg-card:not(.hf-hero):not([data-testid^="tile-"]):not(.mission-bento > *),
+  :root .mission .hf-glass:not(.hf-hero) { -webkit-backdrop-filter: blur(14px) saturate(1.35); backdrop-filter: blur(14px) saturate(1.35); }
+}
+:root .mission header.bg-card { background: rgba(10, 18, 38, .72) !important; -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 10px 30px -20px rgba(59, 130, 246, .55), inset 0 -1px 0 rgba(212, 175, 55, .18); }
+@media (max-width: 767px) {
+  :root .mission main :is(section, article).bg-card::before, :root .mission .hf-glass::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root .mission header.bg-card { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 18, 38, .94) !important; }
+}
+/* never 3D: inputs, forms, the order ticket, safety controls and dialogs stay flat */
+:root .mission :is(input, select, textarea, form, [data-testid="manual-ticket"], [data-testid="tile-safety"], [role="dialog"], .kill-switch) { transform-style: flat; }
+@media (hover: hover) and (pointer: fine) {
+  :root .mission main :is(section, article).bg-card:is([data-testid="manual-ticket"], [data-testid="tile-safety"], :has(input, select, textarea, form)):hover { transform: none; }
+}
+
+/* ---------- 3/4. cinematic Today hero: vault core behind the P&L (WebGL), flat DOM number with a static glow ---------- */
+:root .mission .hf-hero { background: linear-gradient(160deg, rgba(23, 36, 74, .4), rgba(15, 24, 50, .32)) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (max-width: 767px) { :root .mission main .hf-hero.bg-card { background: rgba(15, 24, 50, .66) !important; } }
+.hf-hero-pnl { position: relative; }
+:root .mission .hf-hero .hf-hero-num { text-shadow: 0 1px 2px rgba(2, 6, 18, .8), 0 0 28px rgba(212, 175, 55, .35); }
+.hf-hero-rule { display: block; width: 7rem; height: 1px; margin: .25rem 0 .1rem; transform-origin: left center;
+  background: linear-gradient(90deg, #D4AF37, rgba(212, 175, 55, 0)); box-shadow: 0 0 8px rgba(212, 175, 55, .55); }
+.hf-hero-kicker { display: inline-block; }
+.hf-cine .hf-hero-kicker { animation: hf-type .55s steps(11, end) .15s backwards; }
+.hf-cine .hf-hero-rule { animation: hf-draw .7s var(--hf-p2) .6s backwards; }
+.hf-cine .hf-hero-num { animation: hf-settle .8s var(--hf-p3) .35s backwards; }
+@keyframes hf-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* orbit gauge: a soft gold floor under the rings (static) */
+.hf-orbit-stage::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -6px; height: 14px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(212, 175, 55, .25), transparent); }
+
+/* ---------- 5. 3D page transitions (View Transitions API); header / nav / dock stay put ---------- */
+:root .mission header.bg-card { view-transition-name: pt-header; }
+:root .mission nav[aria-label="Main"] { view-transition-name: pt-nav; }
+:root .mission-dock { view-transition-name: pt-dock; }
+:root .mission main { view-transition-name: pt-main; }
+:root { --vt-a: 12deg; --vt-t: .34s; }
+:root[data-vt-dir="back"] { --vt-a: -12deg; }
+@media (max-width: 767px) { :root { --vt-a: 8deg; --vt-t: .28s; } :root[data-vt-dir="back"] { --vt-a: -8deg; } }
+::view-transition-group(pt-header), ::view-transition-group(pt-nav), ::view-transition-group(pt-dock) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(pt-main) { animation: vt-out var(--vt-t) cubic-bezier(.4, 0, 1, 1) both; transform-origin: 50% 20%; }
+::view-transition-new(pt-main) { animation: vt-in calc(var(--vt-t) + .06s) cubic-bezier(.215, .61, .355, 1) both; transform-origin: 50% 20%; }
+@keyframes vt-out { to { opacity: 0; transform: perspective(1200px) rotateY(calc(var(--vt-a) * -1)) translateZ(-120px); } }
+@keyframes vt-in { from { opacity: 0; transform: perspective(1200px) rotateY(var(--vt-a)) translateZ(-120px); } }
+
+/* ---------- 6. holographic KPI tiles: glass + pointer/gyro sheen (::before), gold/blue foil border (::after), depth stack ---------- */
+:root .mission main :is([data-testid^="tile-"], .mission-bento > *) { position: relative; isolation: isolate; -webkit-backdrop-filter: none; backdrop-filter: none;
+  background:
+    radial-gradient(240px circle at var(--sx, 50%) var(--sy, 0%), rgba(242, 210, 122, .09), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 38%),
+    linear-gradient(160deg, rgba(23, 36, 74, .9), rgba(15, 24, 50, .86)) !important; }
+:root .mission main :is([data-testid^="tile-"], .mission-bento > *)::before { content: none; }
+:root .mission main [data-testid="tile-safety"] { background: linear-gradient(160deg, rgba(23, 36, 74, .9), rgba(15, 24, 50, .86)) !important; }
+:root .mission main :is([data-testid^="tile-"], .mission-bento > *)::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1; opacity: .5;
+  background: conic-gradient(from var(--sa, 0deg), rgba(212, 175, 55, .9), rgba(59, 130, 246, .45) 25%, rgba(242, 210, 122, .85) 50%, rgba(59, 130, 246, .45) 75%, rgba(212, 175, 55, .9));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  transition: opacity .3s ease;
+}
+:root .mission main :is([data-testid^="tile-"], .mission-bento > *):hover::after { opacity: .9; }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-fx="full"] .mission main .mission-bento > :not([data-testid="tile-safety"]) { transform-style: preserve-3d; }
+  :root[data-fx="full"] .mission main .mission-bento > * > h2 { transform: translateZ(8px); }
+  :root[data-fx="full"] .mission main .mission-bento > * > :is(.mission-num, .mission-gauge, svg) { transform: translateZ(24px); }
+  :root[data-fx="full"] .mission main .mission-bento > * > .tile-sub { transform: translateZ(12px); }
+}
+
+/* ---------- 8. 3D navigation ---------- */
+@media (min-width: 768px) {
+  /* desktop: the active link carries an extruded gold underline */
+  :root .mission nav[aria-label="Main"] a[aria-current="page"] {
+    box-shadow: 0 0 0 1px rgba(212, 175, 55, .45) inset, 0 2px 0 -1px #F2D27A, 0 4px 0 -1px #D4AF37, 0 6px 0 -1px #6f5916, 0 10px 16px -8px rgba(212, 175, 55, .75); }
+}
+@media (max-width: 767px) {
+  html { scroll-padding-top: 72px; scroll-padding-bottom: 84px; }
+  .mission { overflow-x: clip; }   /* no horizontal page scroll at 390 px (inner strips still scroll) */
+  :root .mission nav[aria-label="Main"] .nav-strip { scroll-padding-inline: 2.5rem; }
+  :root .mission nav[aria-label="Main"] a { min-height: 44px; }
+  /* header: every chip stays visible (beats the older polish.css "Status ▾" fold, which out-ranked mobile3d.css), touch-sized;
+     the ticker gets its own full-width row */
+  html:root .mission header.bg-card:not([data-more="__"]) :is([data-testid="live-trade-pill"], [data-testid="conn-summary"], [data-testid="automation-mode"],
+    [data-testid="trading-count"], [data-testid="flatten-countdown"], [title="Live updates"], [data-testid="jobs"]),
+  html:root .mission header.bg-card:not([data-more="__"]) > div > button[class*="border-blue"]:not(.hdr-more-btn) { display: inline-flex !important; }
+  html:root .mission header.bg-card .hdr-more-btn { display: none !important; }
+  :root .mission header.bg-card > div > :is(a, button, [data-testid="mode"], [data-testid="conn-summary"], [title="Live updates"]),
+  :root .mission header.bg-card :is(button, a[href]) { min-height: 44px; display: inline-flex; align-items: center; }
+  :root .mission .hf-ticker { flex: 1 1 100%; order: 10; max-width: none; min-height: 32px; }
+  /* dock: a curved glass shelf, items stand on it, the active one rises into a gold light pool */
+  :root .mission-dock { transform: perspective(640px) rotateX(18deg); transform-origin: 50% 100%; transform-style: preserve-3d;
+    border-radius: 22px 22px 0 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: linear-gradient(180deg, rgba(27, 42, 85, .96), rgba(8, 13, 28, .98)) !important;
+    border-top: 1px solid rgba(242, 210, 122, .28); box-shadow: 0 -16px 32px -18px rgba(59, 130, 246, .65), inset 0 1px 0 rgba(255, 255, 255, .1); }
+  :root .mission-dock > :is(a, button) { position: relative; transform: translateZ(10px); transition: transform .25s cubic-bezier(.215, .61, .355, 1); }
+  :root .mission-dock > a.on { transform: translateZ(22px) translateY(-2px); color: #F2D27A;
+    background: linear-gradient(180deg, rgba(212, 175, 55, .28), rgba(212, 175, 55, .06));
+    box-shadow: 0 10px 18px -10px rgba(212, 175, 55, .85), inset 0 1px 0 rgba(242, 210, 122, .4); }
+  :root .mission-dock > a.on::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -7px; height: 9px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(212, 175, 55, .6), transparent); }
+  /* More: a 3D drawer over a scrim; the prefs row carries Motion + gyro */
+  .mission-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(4, 8, 20, .58); animation: hf-fade-in .22s ease both; }
+  :root .mission-more { z-index: 41; transform-origin: 50% 100%; animation: m3d-drawer .36s cubic-bezier(.215, .61, .355, 1) both;
+    box-shadow: 0 -24px 48px -20px rgba(0, 0, 0, .95), 0 0 0 1px rgba(212, 175, 55, .22) inset; }
+  .mission-more-prefs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid rgba(147, 197, 253, .14); }
+  .mission-more-prefs button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(212, 175, 55, .55); background: rgba(8, 13, 28, .6);
+    color: #F2D27A; font: 600 .85rem var(--f-mono, ui-monospace); }
+}
+.mission-scrim { display: none; }
+@media (max-width: 767px) { .mission-scrim { display: block; } }
+@keyframes hf-fade-in { from { opacity: 0; } }
+@keyframes m3d-drawer { from { opacity: 0; transform: perspective(800px) rotateX(-28deg) translateY(28px); } }
+
+/* ---------- 9. chart depth skin: extruded faces + receding floor grid, drawn once on mount ---------- */
+.hf-floor line { stroke: rgba(147, 197, 253, .09); stroke-width: .5; }
+.hf-bar-face { opacity: .75; animation: hf-fade-in .4s var(--hf-p2) backwards; }
+.hf-line-face { stroke-dasharray: 1; opacity: .7; animation: hf-line .9s var(--hf-p2) .08s backwards; }
+
+/* ---------- 10. dialogs: the page recedes, dialogs flip up with a gold rim (safety dialogs: no tilt / sheen) ---------- */
+:root .mission main > * { transition: transform .32s cubic-bezier(.215, .61, .355, 1), opacity .32s ease, box-shadow .25s ease; }
+:root[data-modal="on"] .mission main > :not(:has(dialog[open], [aria-modal="true"], [role="alertdialog"])) { transform: perspective(1200px) translateZ(-60px); opacity: .55; }
+:root .mission :is(dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]) { transform-origin: 50% 100%; animation: m3d-flip .32s cubic-bezier(.215, .61, .355, 1) both;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, .55), 0 0 28px -6px rgba(212, 175, 55, .45), 0 30px 60px -20px rgba(0, 0, 0, .9); }
+@keyframes m3d-flip { from { opacity: 0; transform: perspective(900px) rotateX(-18deg) translateY(16px); } }
+
+/* ---------- 11. phone tables: sticky first column with a depth shadow, scroll edge fade ---------- */
+@media (max-width: 767px) {
+  :root .mission main .overflow-x-auto {
+    background:
+      linear-gradient(90deg, rgba(15, 24, 50, 1) 30%, rgba(15, 24, 50, 0)) left / 2rem 100% no-repeat local,
+      linear-gradient(270deg, rgba(15, 24, 50, 1) 30%, rgba(15, 24, 50, 0)) right / 2rem 100% no-repeat local,
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .6), transparent) right / .9rem 100% no-repeat scroll;
+  }
+  :root .mission main .overflow-x-auto table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: rgba(15, 24, 50, .98);
+    box-shadow: 8px 0 10px -8px rgba(0, 0, 0, .85), inset -1px 0 0 rgba(242, 210, 122, .16); }
+}
+
+/* ---------- 12. brand mark: a small 3D gold coin that flips once per route change ---------- */
+:root [data-testid="brand"] > .hf-coin { position: relative; display: inline-block; flex: none; width: 1.8rem; height: 1.8rem; padding: 0; border: 0;
+  background: none; box-shadow: none; transform-style: preserve-3d; animation: hf-coin-flip .9s cubic-bezier(.215, .61, .355, 1) .05s both; }
+:root [data-testid="brand"] > .hf-coin > span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden; font: 700 .95rem var(--serif, Georgia, serif);
+  color: #F2D27A; -webkit-text-fill-color: #F2D27A; border: 1.5px solid #D4AF37;
+  background: radial-gradient(circle at 35% 30%, #22305A, #0A1020 70%);
+  box-shadow: 0 0 14px -3px rgba(212, 175, 55, .75), inset 0 0 0 2px rgba(212, 175, 55, .18), inset 0 -3px 6px rgba(0, 0, 0, .5); }
+:root [data-testid="brand"] > .hf-coin > .hf-coin-back { transform: rotateY(180deg); }
+@keyframes hf-coin-flip { from { transform: perspective(300px) rotateY(-180deg); } to { transform: perspective(300px) rotateY(0deg); } }
+
+/* ---------- static tier (reduced motion, Motion: off, no WebGL, Data Saver): fully static ---------- */
+:root[data-fx="static"] :is(.hf-coin, .hf-cine .hf-hero-kicker, .hf-cine .hf-hero-rule, .hf-cine .hf-hero-num, .hf-orbit-dash, .hf-ticker-track, .hf-blob,
+  .hf-bar-face, .hf-line-face, .mission-more, .mission-scrim, .hf-ticker, .hf-lockup-kicker, .hf-lockup-word, .hf-lockup-rule, .hf-lockup-label, .hf-assemble,
+  .hf-badge, .hf-bar, .hf-line, .hf-dot, .hf-arc, .hf-progress-cap) { animation: none !important; }
+:root[data-fx="static"] .hf-ticker-track { padding-left: 0; }
+:root[data-fx="static"] .hf-ticker-viewport { overflow-x: auto; }
+:root[data-fx="static"] .mission main > *, :root[data-fx="static"] .mission::before { animation: none !important; }
+:root[data-fx="static"] .mission main > *, :root[data-fx="static"] .mission-dock > * { transition: none !important; }
+:root[data-fx="static"] ::view-transition-group(*), :root[data-fx="static"] ::view-transition-old(*), :root[data-fx="static"] ::view-transition-new(*) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .hf-coin, .hf-cine *, .mission-more, .mission-scrim, .hf-bar-face, .hf-line-face { animation: none !important; }
+  .mission main > *, .mission-dock > * { transition: none !important; }
+}
+
+/* ---------- D228 phones: compact header bar (fixed overlay, slides in once the full header has scrolled away) ---------- */
+.hdr-compact { display: none; }
+@media (max-width: 767px) {
+  .hdr-compact { display: flex; align-items: center; gap: .5rem; position: fixed; inset: 0 0 auto 0; z-index: 40; height: 48px;
+    padding: 0 12px; background: rgba(10, 18, 38, .92); border-bottom: 1px solid rgba(212, 175, 55, .28);
+    box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .9); animation: hdr-compact-in .25s cubic-bezier(.215, .61, .355, 1) backwards; }
+  .hdr-compact button { min-height: 36px; }
+  /* the sticky page strip parks under the compact bar instead of under it (sticky offset only, nothing reflows) */
+  :root[data-hdr-compact="on"] nav[aria-label="Main"] { top: 48px; transition: top .25s cubic-bezier(.215, .61, .355, 1); }
+  :root[data-hdr-compact="on"] { scroll-padding-top: 120px; }
+}
+:root[data-fx="static"] .hdr-compact { animation: none !important; }
+@keyframes hdr-compact-in { from { transform: translateY(-100%); } }
