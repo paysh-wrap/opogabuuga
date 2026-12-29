@@ -842,6 +842,19 @@ RULE_CARDS: dict[str, Any] = {
 }
 
 
+def _order_flow_day_hours(r: Any) -> list[dict[str, object]]:
+    """D262: the New York entry hours the gate really uses (windows without London, cut at entry_cutoff), one row per
+    set of hours. Display only."""
+    cfg = r.strategy.order_flow_cfg
+    rows: dict[tuple[tuple[str, str], ...], list[str]] = {}
+    for m in cfg.instruments:
+        hours = cfg.windows_for(m) or r.instrument(m).windows or r.internal.windows
+        end = cfg.entry_cutoff or "24:00"
+        day = tuple((a, min(b, end)) for a, b in hours if cfg.session_of(m, a) != "LONDON" and a < end)
+        rows.setdefault(day, []).append(m)
+    return [{"symbols": ms, "windows": [list(w) for w in day]} for day, ms in rows.items()]
+
+
 def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
     """D96: the Order Flow card lists the markets it trades (plan file strategy.order_flow_cfg.instruments)."""
     if c["key"] != "order_flow":
@@ -854,6 +867,7 @@ def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
         "paper_only": cfg.paper_only,
         "flat_at": cfg.flat_at,
         "sizes": ar_rules(r)["sizes"],  # D253
+        "new_york": _order_flow_day_hours(r),  # D262
         "london": {
             "setting": "strategy.order_flow_cfg.london.enabled",
             "enabled": cfg.london.enabled,

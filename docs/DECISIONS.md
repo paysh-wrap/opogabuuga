@@ -1695,3 +1695,7 @@ The D260 install rolled back: a TradingAgents run started by the app outlived it
 20 times. Now TradingAgents, Trading-R1, OpenBB and browsers start outside the app folder (a test checks every launch), and the updater closes
 programs left running from the app folder after the app exits and before the move. Trading is unchanged. The updater script comes from the OLD app, so
 its part first helps on the update AFTER this one.
+
+## D262 (user 2026-12-29 "add the New York hours to the card that so I know"): New York hours on the Order Flow card
+The card showed only the London hours, so it looked like London only. It now also shows "New York session: MNQ + MGC 09:30–15:30 ET", read from the same
+settings the entry gate uses (09:30–11:00 while "Creamer's hours only" is on). Display only: trading is unchanged.

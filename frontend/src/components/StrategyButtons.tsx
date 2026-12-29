@@ -27,6 +27,7 @@ export interface Strat {
   ar_side_by_side?: ArSideBySide; // D160: AR Model beside NOISE + pre-session TradingAgents runs
   sizes?: OfSizes; // D253: Order Flow size rows (plan file)
   london?: { setting: string; enabled: boolean; symbols: string[]; window: [string, string]; gold?: { setting: string; on: boolean } | null } | null; // D253: London session, D257: gold in it
+  new_york?: { symbols: string[]; windows: [string, string][] }[]; // D262: New York entry hours per market (what the gate uses)
   his_hours?: { setting: string; on: boolean; window: [string, string] } | null; // D257: Creamer's hours only
   fast?: { setting: string; on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; // D253: Fast size (evaluations)
   ar_layers?: { key: string; on: boolean; rule: string }[]; // D101: AR Model layers (plan file)
@@ -332,6 +333,11 @@ export default function StrategyButtons() {
       {s.key === "order_flow" && (
         <div className="mt-2 text-xs" data-testid="order-flow-setup">
           <p className="text-blue" data-testid="order-flow-markets">Trades: <b className="text-gold">{(s.instruments ?? ["MNQ"]).join(" + ")}</b>{s.paper_only === true && " · PAPER accounts only (plan file)"}{s.flat_at && ` · flat ${s.flat_at} ET`}{s.sizes && ` · at most ${sizesText(s.sizes)}`}{s.instruments?.includes("MGC") && " · MGC (gold) is on for Order Flow only — every other strategy keeps it off"}</p>
+          {s.new_york?.map((h) => (
+            <p key={h.symbols.join()} data-testid="of-new-york" className="mt-2 w-full rounded-md border border-border px-3 py-2 font-semibold text-gold">
+              New York session: {h.symbols.join(" + ")} {h.windows.map(([a, b]) => `${a}–${b}`).join(", ") || "no entries"} ET (UNVERIFIED)
+            </p>
+          ))}
           {s.london && (
             <button type="button" data-testid="of-london" aria-pressed={s.london.enabled} disabled={ofSwitch.isPending} onClick={() => ofSwitch.mutate({ setting: s.london!.setting, on: !s.london!.enabled, title: "London session" })}
               className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.london.enabled ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>

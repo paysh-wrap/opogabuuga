@@ -449,6 +449,23 @@ def test_london_is_a_saved_toggle_on_the_card(authed):
         assert card()["his_hours"]["on"] is on and card()["his_hours"]["window"] == ["09:30", "11:00"]
 
 
+def test_d262_card_shows_the_new_york_hours_the_gate_uses(loaded_rules):
+    from app.api.dashboard import _order_flow_markets
+
+    def hours(rules, **kw):
+        cfg = rules.strategy.order_flow_cfg.model_copy(update=kw)
+        r = rules.model_copy(update={"strategy": rules.strategy.model_copy(update={"order_flow_cfg": cfg})})
+        return _order_flow_markets({"key": "order_flow"}, r)["new_york"]
+
+    both = ["MNQ", "MGC"]
+    for on in (True, False):  # London is never part of the New York row
+        assert hours(_london(loaded_rules, enabled=on)) == [{"symbols": both, "windows": [["09:30", "15:30"]]}]
+    on = _london(loaded_rules)
+    assert hours(on, his_hours=True) == [{"symbols": both, "windows": [["09:30", "11:00"]]}]
+    assert hours(on, entry_cutoff="11:00") == [{"symbols": both, "windows": [["09:30", "11:00"]]}]
+    assert hours(on, entry_cutoff="") == [{"symbols": both, "windows": [["09:30", "15:30"]]}]
+
+
 def test_london_card_row_with_gold_on(loaded_rules):
     from app.api.dashboard import _order_flow_markets
 
