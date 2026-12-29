@@ -1699,3 +1699,6 @@ its part first helps on the update AFTER this one.
 ## D262 (user 2026-12-29 "add the New York hours to the card that so I know"): New York hours on the Order Flow card
 The card showed only the London hours, so it looked like London only. It now also shows "New York session: MNQ + MGC 09:30–15:30 ET", read from the same
 settings the entry gate uses (09:30–11:00 while "Creamer's hours only" is on). Display only: trading is unchanged.
+
+## D263 (user 2026-12-29 "I wanted it combined with the London button"): New York hours inside the London button
+One button now shows both sessions. Tapping it still switches London only, and it says so. Display only: trading is unchanged.

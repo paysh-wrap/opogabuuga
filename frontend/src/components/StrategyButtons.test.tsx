@@ -223,6 +223,8 @@ test("D257: gold in London and Creamer's hours are their own switches", async ()
   render(<QueryClientProvider client={new QueryClient()}><StrategyButtons /></QueryClientProvider>);
   expect(await screen.findByTestId("of-london")).toHaveTextContent("ON · London session: MNQ 03:00–09:30 ET");
   expect(screen.getByTestId("of-new-york")).toHaveTextContent("New York session: MNQ + MGC 09:30–15:30 ET"); // D262
+  expect(screen.getByTestId("of-london")).toContainElement(screen.getByTestId("of-new-york")); // D263: one button
+  expect(screen.getByTestId("of-london")).toHaveTextContent("Tap switches London only");
   expect(screen.getByTestId("of-london-gold")).toHaveTextContent("OFF · Gold in the London session");
   expect(screen.getByTestId("of-his-hours")).toHaveTextContent("OFF · Creamer's hours only: entries 09:30–11:00 ET, no London");
   await userEvent.click(screen.getByTestId("of-london-gold"));

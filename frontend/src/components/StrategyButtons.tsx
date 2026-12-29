@@ -40,6 +40,14 @@ export interface ArSideBySide {
   setting: string; enabled: boolean; data_source: string; evidence: string; verified: boolean; advisor_mode: string; session: string;
   runs: { minutes_before: number; at: string; results: ArRunResult[] }[];
 }
+/** D263: New York entry hours, shown inside the London button (a plain box only when the plan has no London). */
+function NewYorkHours({ rows }: { rows: NonNullable<Strat["new_york"]> }) {
+  return <>{rows.map((h) => (
+    <span key={h.symbols.join()} data-testid="of-new-york" className="block text-gold">
+      New York session: {h.symbols.join(" + ")} {h.windows.map(([a, b]) => `${a}–${b}`).join(", ") || "no entries"} ET (UNVERIFIED)
+    </span>
+  ))}</>;
+}
 const runLabel = (m: number) => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
 // D137: eval pass / bust of one (plan, size table, EOD toggle) cell — numbers null + text "not measured yet" until measured
 export interface OddsView { plan: string; table: string; eod_on: boolean; text: string; pass_pct: number | null; bust_pct: number | null; last12_pass_pct: number | null; last12_bust_pct: number | null }
@@ -333,15 +341,13 @@ export default function StrategyButtons() {
       {s.key === "order_flow" && (
         <div className="mt-2 text-xs" data-testid="order-flow-setup">
           <p className="text-blue" data-testid="order-flow-markets">Trades: <b className="text-gold">{(s.instruments ?? ["MNQ"]).join(" + ")}</b>{s.paper_only === true && " · PAPER accounts only (plan file)"}{s.flat_at && ` · flat ${s.flat_at} ET`}{s.sizes && ` · at most ${sizesText(s.sizes)}`}{s.instruments?.includes("MGC") && " · MGC (gold) is on for Order Flow only — every other strategy keeps it off"}</p>
-          {s.new_york?.map((h) => (
-            <p key={h.symbols.join()} data-testid="of-new-york" className="mt-2 w-full rounded-md border border-border px-3 py-2 font-semibold text-gold">
-              New York session: {h.symbols.join(" + ")} {h.windows.map(([a, b]) => `${a}–${b}`).join(", ") || "no entries"} ET (UNVERIFIED)
-            </p>
-          ))}
+          {!s.london && s.new_york && <p className="mt-2 w-full rounded-md border border-border px-3 py-2 font-semibold text-gold"><NewYorkHours rows={s.new_york} /></p>}
           {s.london && (
             <button type="button" data-testid="of-london" aria-pressed={s.london.enabled} disabled={ofSwitch.isPending} onClick={() => ofSwitch.mutate({ setting: s.london!.setting, on: !s.london!.enabled, title: "London session" })}
               className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.london.enabled ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
+              {s.new_york && <NewYorkHours rows={s.new_york} />}
               {s.london.enabled ? "ON" : "OFF"} · London session: {s.london.symbols.join(" + ") || "no market"} {s.london.window[0]}–{s.london.window[1]} ET (UNVERIFIED){s.his_hours?.on && s.london.enabled ? " · paused while Creamer's hours are on" : ""}
+              {s.new_york && <span className="block text-xs font-normal text-blueLight">Tap switches London only. New York stays on.</span>}
             </button>
           )}
           {s.london?.gold && (
