@@ -1646,3 +1646,11 @@ minutes of New York, real absorption. MNQ signals are also split at 20,000 contr
 low-participation limit, read on NQ, so the MNQ limit may differ). Two more exits are measured: 1R target, and no break-even / no trail. The normal finding limits apply (20 trades, 10
 sessions, 2 standard errors). Signals without a stored footprint get no footprint label. Sources, differences from his rules and the 5-year
 estimated test: docs/results/ar_model_v2/CREAMER_CHECK.md.
+
+## D260 (user 2026-12-25 and 2026-12-29): The Vault, a 3D Dashboard and grouped menu
+- User asked for a 3D UI upgrade built on the existing look with React Three Fiber, drei, Magic UI and Motion Primitives, then "more fanciness", shipped in the next update. Dashboard + menu of the owner app only; other pages and the members' app wait for his word.
+- Each account is a tower: height = drawdown room, fill = daily loss left, ring = eval target; front bars = closed trades of the last 24 h. Every value is also text on the account cards. Unknown data is a dash and an empty outline, never zero.
+- Dashboard shows one account at a time (default: the armed account with least room). "Needs you" lists what waits on the owner and never says all clear when a check failed. Totals, Markets, Payout plan and Connections check are tabs.
+- Menu: Trade, Money, Setup, Review. Side rail from 1024 px; strip and phone dock below. All links stay visible.
+- Effects: glowing cores, gems, light beam, sparkles, card tilt, menu icons. The scene stops when off screen, when the tab is hidden, or when the PC is too slow. Motion OFF, reduced motion and no WebGL keep the cards without 3D.
+- Trading logic, safety controls and the API are unchanged. Licences: frontend/THIRD_PARTY_LICENSES.md.
