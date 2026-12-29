@@ -1646,3 +1646,20 @@ minutes of New York, real absorption. MNQ signals are also split at 20,000 contr
 low-participation limit, read on NQ, so the MNQ limit may differ). Two more exits are measured: 1R target, and no break-even / no trail. The normal finding limits apply (20 trades, 10
 sessions, 2 standard errors). Signals without a stored footprint get no footprint label. Sources, differences from his rules and the 5-year
 estimated test: docs/results/ar_model_v2/CREAMER_CHECK.md.
+
+## D256 (user 2026-12-28 "build 1-7 ... as long as nothing live changes"): Creamer's own exits and ideas, measured in the Lab
+Read-only addition (`lab/creamer.py`); no entry, size, stop, exit, limit, check, Pine script or setting changed, and no trading code imports it (tested).
+The Order Flow Lab now shows, on exactly the same taken signals and beside the live result: break-even once price takes the last closed 5-minute
+candle, break-even at +25 points (gold +5, OURS), a trail behind the 5-minute point of control (real footprint), and a target at the next key level
+at least 1R away (prior New York high / low / value area / POC, overnight and today's high / low; the 1R floor is OURS). An exit is only compared on
+signals that have its data. New labels: value migration of the two prior New York sessions, and whether the absorption candle's point of control sat
+in the wick on the trapped side. New table: the two-candle stacked-imbalance continuation on the stored real footprints with both stops he names,
+without checking context. Its numbers never create a finding. The two new labels can create findings under the normal limits (20 trades, 10 sessions, 2 standard errors).
+Gamma (user: "if there's free ways ... automatically then yes add 4"): once a weekday in the nightly job after 17:15 ET the app reads one public
+address (flashalpha.com, QQQ summary, no key, personal use allowed by its terms, nothing about the user is sent) and keeps gamma flip, call wall and
+put wall as setting `lab.gamma`. Without a key it answers with the newest snapshot taken before today, and a later one is refused, so a label never
+uses hindsight. QQQ levels become MNQ prices with the ratio of the two at the same minute; no price at that minute = no label. Gold gets no gamma label.
+These are the day before's levels, not the live 0DTE levels Creamer watches. Cboe's own delayed data was not used: its site forbids automatic
+extraction. If the read fails, the user gets one info note and the label is missing for that day.
+Not built: big trades, opening range and fair value gaps (not in the user's five videos).
+The 20,000-contract label of D255 has no source in the videos: kept as a label, marked unsourced. Study: docs/results/ar_model_v2/CREAMER_FULL.md.

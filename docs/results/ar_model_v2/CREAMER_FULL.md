@@ -1,154 +1,110 @@
-# Creamer's order-flow strategy: 14 videos against the app (2026-12-28). UNVERIFIED
+# Creamer's order-flow strategy against the app (2026-12-28, second version). UNVERIFIED
 
-Research only. No rule, setting, order or account was changed. Our own summary; no transcripts or frames are stored here.
+Research only: no rule, setting, order or account was changed. Our own summary; no transcripts or frames are stored here.
+This version replaces the first one, which was built mostly on second-hand write-ups.
 
-## How far to trust this
-| Mark | Meaning | Videos |
+## Sources
+| Video | Read | Charts |
 |---|---|---|
-| **[C]** | His own captions, every line read in this study. Timestamps are his | `raCTiS4RNno`, `k41nIqVZaTg` |
-| **[P]** | Taken from an earlier pass on this repo (REFINEMENTS.md, AR_MODEL_RULES.md), not re-read now | `PkzTQ2_0vpw`, `CG5Lf8MGjt0` where a time is given |
-| **[W]** | Second-hand write-up on skip.watch, machine-made. No timestamps, can contain errors | the other 10, and the rest of the two [P] videos |
+| `PkzTQ2_0vpw` 4-hour course (AR model) | every line in the D253 pass; 3:03-3:50 again now | live trades, absorption, gamma and premium sections viewed as sampled frames |
+| `4m4htKEe5jc` 20-minute guide | every line | not seen |
+| `WEHgjZhg5bI` condensed course | every line | not seen |
+| `CG5Lf8MGjt0` best entries | every line | not seen |
+| `5MBn3CHtauQ` accounts with trailing open profit | every line | not seen |
+| `raCTiS4RNno`, `k41nIqVZaTg` (outside the owner's five) | every line | not seen |
 
-YouTube asked for a sign-in after two videos, so the other captions could not be read. **No chart frame was looked at in this
-study**: anything he only shows and does not say is missing. [W] rules need a check against the video before they are built.
+The owner's five videos count first. A rule from elsewhere says so. Captions are automatic and contain spelling errors.
 
-## The strategy in one page
-1. **Bias**: 4h, 1h and 15m structure, and whether value moves up, down or sideways from session to session.
-2. **Environment**: gamma regime. Positive = fade the edges; negative = go with the move; compression = no trade.
-3. **Location**: long in discount below value, short in premium above value, at fib 0.705-0.886, better where levels stack.
-4. **Plan**: if-then scenarios for long, short and rotation, written before the open. No new plan during the session.
-5. **Confirmation**: one side attacks and gets no result, then the other side takes over. Both are needed.
-6. **Entry**: the next candle pulls back at once, fails, and flips. Stop behind the failure.
-7. **Out**: about 1:1 on a funded account, 1.5-2R otherwise. Stop after 2 losses in a row or about 90 minutes.
+## The strategy
+1. **Structure** on 4h, 1h, 15m: up, down or sideways (`WEHgjZhg5bI` 14:21-15:08, `4m4htKEe5jc` 2:17-2:39).
+2. **Value migration**: are the value areas moving up or down, session to session and week to week (`WEHgjZhg5bI` 21:15-23:50, `4m4htKEe5jc` 2:47-3:25).
+3. **Gamma**: positive = calmer, negative = faster; flip, call wall, put wall as levels (`4m4htKEe5jc` 3:41-4:06, course 2:08-2:46).
+4. **Location**: short in premium above value, long in discount below value, fib 0.705-0.886 of the active swing (`WEHgjZhg5bI` 17:56-19:06, `4m4htKEe5jc` 5:06-6:34).
+5. **Plan** if-then before the open (`WEHgjZhg5bI` 24:21-24:37).
+6. **Footprint last**: a level, a failure, a flip, in that order (`CG5Lf8MGjt0` 13:50-15:39).
 
 ## Exact rules
-
-### Context and location
-| Rule | Source |
-|---|---|
-| Structure on 4h (about 30 days), 1h (about a week), 15m (about a day) | WEHgjZhg5bI [W], 4m4htKEe5jc [W] |
-| Value migration from RTH, overnight, weekly and 30-day profiles | WwC-N2irZdE, eFWFD_fpW1Q, KYzWjSurVqE [W] |
-| Value area = 70 % of volume; fixed-range profile over the active swing | WEHgjZhg5bI [W] |
-| Fib focus zone 0.705-0.886. A candle CLOSE beyond 0.886 cancels; a wick that closes back does not | eFWFD_fpW1Q [W]; course [P] |
-| Levels: prior RTH and overnight VAH / VAL / POC, weekly VAH / VAL, Asia and London high / low, round numbers, call wall, put wall, gamma flip | zT5jcvUM6iU, gsRDKji_1yU, KYzWjSurVqE [W] |
-| Fair value gaps (5m or higher) and broken equal highs also serve as key levels | k41nIqVZaTg 9:50-10:33, 18:41-19:22 [C] |
-| A gamma level is a zone about 40 NQ points wide, not a line | gsRDKji_1yU [W] |
-| Path test: does price hold the overnight VAL; if not, the prior RTH VAH / POC is next | WEHgjZhg5bI [W] |
-
-### Reversal (absorption)
 | Part | Rule | Source |
 |---|---|---|
-| Setup candle | Closed 5m or 15m candle at a key level, its point of control in the wick, outside the body | k41nIqVZaTg 5:36-6:20, 18:41 [C] |
-| Trapped side | Long: that point of control is on the BID side. Short: on the ASK side. Wrong side = not this setup | 7:46-9:28 [C] |
-| Flip | Delta changes sign, on the same candle or the next one. Entering without it is possible but weaker, he says | 11:17, 13:03-13:45, 19:44-20:05, 24:17-24:37 [C] |
-| Entry | Limit order 1-2 points in front of the point of control, filled on the pullback | 7:02-7:24, 14:06 [C] |
-| Entry, newer | Enter when the pullback fails and turns, not with a resting order | CG5Lf8MGjt0 6:00, 15:00 [P]; KYzWjSurVqE [W] |
-| Stop | Beyond the absorption candle | 14:26, 15:08 [C] |
-| Target | At least 1:2, or a clear high / low | 10:33, 15:08, 20:47-21:08 [C] |
-| Cancel | Price breaks the absorption candle or closes through the level | 7:24, 11:59, 15:08 [C] |
-| Protect | Break-even, or stop under the newest absorption, when the opposite side gets absorbed on the way | 15:49-16:54, 18:18 [C] |
+| Failure | Heavy volume, delta or big trades at the level and price makes no progress | `CG5Lf8MGjt0` 14:31-14:58 |
+| Absorption alone | Never a trade; it can be a pause before continuation | `CG5Lf8MGjt0` 14:58-15:11, course 3:06-3:10 |
+| Point of control | Normally in the body. In the wick, on the side that attacked, it points to absorption | `WEHgjZhg5bI` 9:47-11:19, course 3:05, 3:11 |
+| Delta flip | Counts only at a planned level with a price response; in chop it is noise | `WEHgjZhg5bI` 8:27-9:11 |
+| Entry | The next candle pulls back at once, fails, and turns: enter as it turns | `CG5Lf8MGjt0` 6:27-6:44, 15:20-15:32; course 3:21 |
+| Better entry | Pullback into the confirmation candle's low-volume area, better still with stacked imbalances there | course 3:21-3:22 |
+| Too early / too late | First touch of the level / after the move, with the stop far away | `CG5Lf8MGjt0` 6:52-8:43 |
+| Stop | Beyond the failure, chosen by the chart and not by the dollar amount | `CG5Lf8MGjt0` 6:12-6:27, 15:32-15:56 |
+| Target | The next level: gamma wall, session low / high, prior lows | course 3:33-3:47 |
+| Break-even | About 25 points in profit, or once pressure comes back in his direction | course 3:36, 3:46 |
+| Break-even | Once price takes the previous 5m candle's low / high | `raCTiS4RNno` 13:20 (outside the five) |
+| Trail | Beyond the last 5m candle, its point of control, or a large order | course 3:32-3:34, 3:46-3:47 |
+| Missed entry | No chase; a valid continuation entry may still come | `CG5Lf8MGjt0` 9:37-10:01, 16:08 |
+| Stop for the day | After 2 losses in a row; about 90 minutes after the open (8:00 Pacific) | `4m4htKEe5jc` 17:38-18:19 |
+| Pass | Chop, compression, 5m ATR very large (81 points), no failure or no flip | `WEHgjZhg5bI` 26:54-27:22, course 3:37 |
+| Trades a day | None, one or two | `4m4htKEe5jc` 10:55 |
+| Imbalance | 3 levels in a row; 300 % shown, then 400 % | `WEHgjZhg5bI` 12:31-13:38 |
+| Drawdown that follows open profit | 1 NQ mini, 80-tick stop, 100-tick target, fast break-even, until the buffer; then normal | `5MBn3CHtauQ` 0:30-1:01, 3:02-3:36 |
 
-The limit order is from April 2025. His later videos want the failure and the flip first, so the newer rule is taken as current.
+He calls his account in that last video a Lucid daily account with a drawdown that follows open profit (`5MBn3CHtauQ` 4:15). This repo
+describes LucidDaily 25K as end-of-day. The owner should check the current rules of the account.
 
-### Continuation 1: stacked imbalance (`raCTiS4RNno` [C])
-| Part | Rule | Time |
-|---|---|---|
-| Condition | Bias, environment and location already agree; only extreme stacks count | 15:09-15:53, 25:02 |
-| Setup candle | Strong 5m close in the direction, stack still there AFTER the close (it can vanish before) | 17:42-18:03, 19:48-20:32 |
-| Better | The stack sits in a low-volume part of that candle | 16:59, 21:14 |
-| Entry | Next candle pulls back into the stack at once, the other side stalls, enter at the flip | 16:16-16:59, 20:32-21:34 |
-| Stop | GAP: "behind the candle" at 17:00, just behind the stack at 21:14 and 21:34 | - |
-| Target | 2R, given as an example only | 21:55 |
-| Out | Price pushes back through the stack | 17:21, 21:55 |
-| Break-even | When strong aggression appears again in his direction | 22:15-22:58 |
-| No pullback | Let it go. A later return to a strong level may still be watched | 18:03-18:23 |
+### Stacked-imbalance continuation (`raCTiS4RNno`, outside the five)
+Strong 5m close with the stack still there after the close; the next candle comes back into it, the other side stalls, enter at the
+turn. He names two stops: behind the candle (17:00) and just behind the stack (21:14, 21:34). No immediate pullback = let it go
+(18:03). He says this entry has no edge without context, location and bias (25:02).
 
-### Continuation 2: big-trade acceptance (`raCTiS4RNno` [C])
-| Part | Rule | Time |
-|---|---|---|
-| Size on MNQ | At least 300 contracts; a filter of 100 is noise | 4:31-4:53 |
-| Setup candle | Follow-through after the print, strong 5m close beyond it | 4:53, 7:19, 9:07-9:49 |
-| Position | The big trade is inside the body, not at the end of the candle | 5:13, 9:49-10:09 |
-| Entry | Next candle returns to the big trade, the other side fails, enter at the flip. A later return can count | 1:24-3:28, 10:30-12:17 |
-| Stop | Behind the big trade or its candle, with a little room (how much: GAP) | 3:07, 12:17 |
-| Target | 2R in the example | 12:37 |
-| Break-even | Once price takes the previous 5m candle's low (short) or high (long) | 12:58-13:20 |
-| Pass | Big trades at both ends of a chopping range | 7:39-8:23 |
+## His recorded trades, read off the course charts
+Prices from the position boxes on screen. He chose these examples himself: they say nothing about his win rate.
 
-### Continuation 3: opening-range break (`eUBbZmHT2uM` [W])
-Edges = where buyers first failed and where sellers first failed after the open. Trade only the edges, never the middle. Needed in
-order: a push outside, acceptance, the other side tries to get back in and fails, re-engagement. Stop behind that failure.
-Back inside the range = no trade. GAP: how long the range forms and what counts as acceptance.
+| Date, about (ET) | Side | Entry | Stop | Planned target | Result he states |
+|---|---|---|---|---|---|
+| May 18, 10:00 | short, buyers fail at the gamma flip | 29,245.75 | 29,314.50 (69 pts) | 28,991.25 (3.7R) | about +50, trailing stop |
+| May 18, 10:45 | short, buyers fail again | 29,083.50 | 29,124.50 (41 pts) | 28,861.75 (5.4R) | about +50, trailing stop |
+| May 18, 11:00 | short, top of the range | not readable | not readable | put wall | break-even |
+| Apr 28, pre-market | long at the put wall | 27,075.00 | 27,034.25 (41 pts) | 27,146.00 (1.7R) | +71 |
+| Apr 28, after 9:30 | long at the put wall | 27,078.50 | 27,033.25 (45 pts) | 27,163.75 (1.9R) | +85 |
+| Apr 28, 10:25 | short, continuation | 27,167.00 | 27,202.75 (36 pts) | 27,062.25 (2.9R) | +104 |
 
-### Volume, delta and big trades
-| Rule | Source |
-|---|---|
-| Big trades on NQ: 75+ on the 1m chart, 150+ on the 5m chart | KYzWjSurVqE [W] |
-| Big trades on MNQ: 300+ | raCTiS4RNno 4:53 [C] |
-| A big trade shows size, never direction | KYzWjSurVqE [W]; raCTiS4RNno 4:09 [C] |
-| Imbalance 400 % in the AR course; 300 % shown with 3 levels in a row in the shorter course | PkzTQ2_0vpw [P], WEHgjZhg5bI [W] |
-| Under 20,000 contracts in 5 minutes = pass | GAP: in CREAMER_CHECK.md, but found in none of the sources read here |
-
-### Hours, risk and when he passes
-| Rule | Source |
-|---|---|
-| New York open, about 90 minutes; hard stop at 8:00 Pacific (11:00 ET) | 4m4htKEe5jc [W], course [P] |
-| Stop after 2 losses in a row (after 3 he tilted about half the time) | 4m4htKEe5jc [W] |
-| 0-2 trades a day is normal | 4m4htKEe5jc, KYzWjSurVqE [W] |
-| Dollar risk stays the same; contracts shrink when the 5m ATR grows. Never bigger after a loss | eUBbZmHT2uM [W] |
-| Funded: about 1:1. Typical otherwise: 1.5-2R | KYzWjSurVqE, PL7LKUsCgIQ [W] |
-| Adds to winners, never to losers; frequent break-evens accepted. Competitions; on funded accounts only under strict risk rules | WwC-N2irZdE [W] |
-
-He passes when: there is no planned level · compression or chop · middle of the range · one side attacks and IS rewarded · absorption
-without a flip · the entry was missed · 4h / 1h against · price leaves the mapped area.
+- Targets are levels, so the planned R differs every time. Both trades with a far target were trailed out early.
+- The footprint chart is MNQ. Big trades marked on it are about 400-870 contracts.
+- The app's 240-tick (60-point) limit would have skipped the first trade.
 
 ## Against the app
-| His rule | App now | Status |
+| His rule | App | Status |
 |---|---|---|
-| Environment, location, path, confirmation, in that order | Same order | Built |
-| No trade in compression | Always blocked | Built |
-| Close beyond 0.886 cancels, a wick does not | Same | Built |
-| 2 losses in a row stop the day | Same | Built |
-| Same dollars, fewer contracts on a wide stop | Dollar cap sizes the trade | Built |
-| Flip entry in the next candle; cancel if price breaks the absorption | 1-minute timing, next 1-2 candles | Built |
-| Imbalance 400 %, 3 in a row | Same | Built |
-| Discount / premium AND outside value | ANY one of fib, outside value, key level | Different |
-| 4h / 1h with the trade | Decides A+ only | Different |
-| First 90 minutes, New York | 09:30-15:30 and London 03:00-09:30 (owner's choice) | Different |
-| 0-2 trades a day | Cap of 4 | Different |
-| 1:1 on funded accounts | 2R everywhere; 1R measured in the Lab | Different |
-| Break-even at the previous 5m candle or on renewed aggression | At +0.5R, then a 5m trail | Different |
-| Pullback to the point of control | Pullback to the candle's lowest-volume row | Different |
-| Point of control on the trapped side (bid / ask) | Checks that it is in the wick and the candle's delta, not its side | Different |
-| Stack = continuation after a breakout | Only accepted at a local low (long) or high (short) | Different |
-| Later return to a strong level | Setup ends after 2 candles | Different |
-| Environment picks the model | Every setup in both environments | Different |
-| Two-candle stacked-imbalance continuation | - | Missing |
-| Big-trade acceptance | - | Missing, no single-trade data |
-| Opening-range edges | - | Missing |
-| Gamma regime and walls | - | Missing, no data source |
-| Fair value gaps, weekly value area, prior overnight value area as levels | Prior RTH value, overnight and weekly high / low, LVN, VWAP | Missing |
-| Session-to-session value migration | - | Missing (tested on old data in CREAMER_CHECK.md, no gain shown) |
+| Order of the layers; compression blocked; 0.886 close cancels; flip entry in the next candle; stop beyond the failure; 2 losses stop the day; dollars size the trade | same | Built |
+| Premium / discount AND outside value | any one of fib, outside value, key level | Different |
+| 4h / 1h with the trade | decides A+ only | Different |
+| About 90 minutes of New York | 09:30-15:30 and London 03:00-09:30 (owner's choice) | Different |
+| Target at the next level | 2R | Measured in the Lab (D256) |
+| Break-even at the previous 5m candle, or +25 points | +0.5R | Measured in the Lab (D256) |
+| Trail behind the 5m point of control | behind the 5m candle | Measured in the Lab (D256) |
+| Value migration | - | Measured in the Lab (D256) |
+| Point of control in the wick, on the trapped side | wick and candle delta only | Measured in the Lab (D256) |
+| Stacked-imbalance continuation | only at a local extreme | Measured in the Lab (D256) |
+| Gamma flip and walls | - | Measured in the Lab (D256) for MNQ, with the previous day's levels from a free source |
+| Big trades | - | Not built: TradingView sends no single trades |
 
-## Possible additions, nothing removed
-All start as Lab labels that never touch a trade. Order = easiest to prove first.
-1. **Side of the point of control**: label if the candle's highest-volume row was mostly bid (long) or ask (short). The stored footprint has it.
-2. **Break-even at the previous 5m candle** as one more measured exit.
-3. **Stacked-imbalance continuation** as its own recorded signal kind. Settle the stop gap first; measure both stops.
-4. **Fair value gap, weekly and overnight value area** as extra level labels.
-5. **Opening-range edges**, after the video itself is read.
-6. **Big trades and gamma** only with a real data source. A large footprint row is not a single big trade and must not be called one.
+## His exits on past trades (ESTIMATED delta, 100K at $175 / $225, costs included)
+The 59 trades the live rules take on the stored MNQ and MGC bars (Oct 26 - Dec 28), same entries, only the exit changed. The point-of-control
+trail cannot be replayed: it needs real footprints, which exist only since Dec 28.
+
+| Exit | Wins | Net $ | Max drawdown | Average R | Against live, 90 % range |
+|---|---|---|---|---|---|
+| Live: +0.5R, 5m trail, 2R | 21 | +1,162 | 715 | +0.13 +- 0.12 | - |
+| Break-even at the previous 5m candle | 15 | +1,282 | 554 | +0.15 +- 0.12 | -1,085 to +1,334 |
+| Break-even at +25 points (gold +5) | 26 | +932 | 931 | +0.10 +- 0.15 | -1,413 to +1,031 |
+| Target at the next level (median 3.5R away) | 21 | +943 | 749 | +0.09 +- 0.12 | -974 to +536 |
+| Next level and previous-candle break-even | 15 | +694 | 829 | +0.06 +- 0.10 | -1,792 to +880 |
+
+No difference is distinguishable from chance, so nothing was switched. Two trades carry 706 of the 1,162.
+The +1,442 in REFINEMENTS.md is the same method before the Dec 28 bars were added (57 trades).
+
+## Not from the owner's five videos
+- Opening-range edges and fair value gaps: other videos only, not built.
+- "Under 20,000 contracts in 5 minutes": found in none of the seven videos read. The Lab label stays and is marked as unsourced.
 
 ## Open gaps
-- Captions of 12 videos and all chart frames.
-- Stop place for the stacked-imbalance entry; "a little room" behind a big trade.
-- What makes a stack "extreme" (he gives no number).
-- Opening-range length; what counts as acceptance.
-- Where the 20,000-contract limit comes from.
-- Whether 300+ on MNQ depends on the chart timeframe.
-- His results (60-65 % wins, profit factor about 1.8, monthly income) are his own claims. He says the two continuation entries have
-  no edge on their own (`raCTiS4RNno` 25:02 [C]). Our 5-year test on estimated delta showed no edge either (CREAMER_CHECK.md).
-
-## Second-hand sources
-skip.watch/en/ followed by: 4m4htKEe5jc, CG5Lf8MGjt0, KYzWjSurVqE, eFWFD_fpW1Q, eUBbZmHT2uM, zT5jcvUM6iU, WwC-N2irZdE, Y8CtNKWtu0o,
-gsRDKji_1yU, WEHgjZhg5bI, PkzTQ2_0vpw, PL7LKUsCgIQ; and pulseflowindicators.com/article-chris-creamer.
+- Charts of four of the five videos; the course was sampled, not watched frame by frame.
+- What makes a stack "extreme"; how strong a "strong close" is. The Lab uses the outer quarter of the candle: OUR number.
+- His results are his own claims. Our 5-year test on estimated delta showed no edge (CREAMER_CHECK.md).

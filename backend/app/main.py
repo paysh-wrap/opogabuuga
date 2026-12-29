@@ -101,6 +101,19 @@ def _order_flow_patterns(app: FastAPI, s: Session, now: datetime) -> None:
         st.controller.notify("warn", "Lab: Order Flow pattern check failed", type(e).__name__)
 
 
+async def _gamma_levels(app: FastAPI, s: Session, now: datetime) -> None:
+    """D256: the gamma levels known before today's open, for the Lab only. No trading code reads them."""
+    from app.lab import creamer as CR
+
+    try:
+        await CR.store_gamma(s, now)
+        s.commit()
+    except Exception as e:  # a label is missing for today; trading is not affected
+        s.rollback()
+        log.exception("lab.gamma_levels_failed")
+        app.state.controller.notify("info", "Lab: no gamma levels for today", type(e).__name__)
+
+
 async def _nightly(app: FastAPI, s: Session, now: datetime) -> None:
     """Weekdays at schedule.nightly_backtest (17:15 ET): self-review backtest of recent sessions → Lab."""
     from app.automation import state as stt
@@ -117,6 +130,7 @@ async def _nightly(app: FastAPI, s: Session, now: datetime) -> None:
         return
     stt.set_setting(s, "job.nightly.session", sess.isoformat(), now)  # mark first: one attempt per session
     s.commit()
+    await _gamma_levels(app, s, now)
     _order_flow_patterns(app, s, now)
     st.bus.job("nightly", "scheduled", "Nightly self-review backtest", "running", 0)
     try:

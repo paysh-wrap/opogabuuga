@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import combinations
 from typing import Any
@@ -47,6 +47,7 @@ class Row:
     skip: str | None
     tags: dict[str, str]
     r: dict[str, Decimal]
+    his: dict[str, Decimal] = field(default_factory=dict)  # D256 net R with his own exits, where the data exists
 
 
 NOW = "Now (as traded)"
@@ -77,8 +78,11 @@ def follow(
     fee_cover: int,
     flat_at: datetime,
     candle_min: int = 5,
+    be: Callable[[datetime], Decimal] | None = None,
+    trail: Callable[[datetime], tuple[Decimal, Decimal] | None] | None = None,
 ) -> Decimal | None:
-    """Gross R of one signal; None while the recorded bars do not reach an exit."""
+    """Gross R of one signal; None while the recorded bars do not reach an exit. D256, measured only: `be` replaces the
+    plan's break-even distance at a minute, `trail` the (high, low) the stop follows when a candle closes."""
     s, risk = direction.sign, abs(entry - stop)
     if risk <= 0:
         return None
@@ -105,8 +109,9 @@ def follow(
         best = max(best, far) if s > 0 else min(best, far)
         hi, lo = b.h if hi is None else max(hi, b.h), b.l if lo is None else min(lo, b.l)
         if b.close_time.minute % candle_min == 0:
-            candle, hi, lo = (hi, lo), None, None
-        cur = OF.trail_stop(direction, entry, risk, cur, best, candle, p.be_after_r, fee_cover, tick, b.c)
+            candle, hi, lo = (hi, lo) if trail is None else trail(b.close_time), None, None
+        be_r = p.be_after_r if be is None else be(b.close_time)
+        cur = OF.trail_stop(direction, entry, risk, cur, best, candle, be_r, fee_cover, tick, b.c)
     return None
 
 
@@ -152,7 +157,7 @@ def footprint_tags(direction: str, buy: Sequence[int], sell: Sequence[int]) -> d
     }
 
 
-# D255: Creamer passes under 20,000 contracts in 5 minutes (he reads NQ; MNQ trades more)
+# D255 credited this limit to Creamer; D256 found it in none of the five main videos: UNSOURCED, a label only
 LOW_PARTICIPATION = 20_000
 
 
@@ -248,7 +253,13 @@ def analyse(rows: Sequence[Row], *, min_trades: int, min_sessions: int, min_gain
             and mean_se(gain[cut:])[0] > 0
         ):
             finds.append(f"Order Flow exits: '{name}' made {round(m, 2)}R a trade more over {len(gain)} trades. Switch?")
+    his = []  # D256: each of his exits beside the live one, on exactly the same signals
+    for name in dict.fromkeys(k for x in taken for k in x.his):
+        same = [x for x in taken if name in x.his]
+        his.append({"group": name, "value": "his exit", **stats([x.his[name] for x in same])})
+        his.append({"group": name, "value": "as traded, same signals", **stats([x.r[NOW] for x in same])})
     return {
+        "his_exits": his,
         "signals": len(rows),
         "taken": len(taken),
         "sessions": len({x.session for x in taken}),
@@ -272,22 +283,9 @@ def report(s: Any, r: Any, now: datetime) -> dict[str, Any]:
 
 def _confirmation(s: Any, symbol: str, confirm_ms: Any) -> dict[str, Any] | None:
     """The stored REAL footprint of the closed 5-minute candle that ended at confirm_ms, or None."""
-    from sqlalchemy import select
+    from app.lab.creamer import footprint_of
 
-    from app.models import Event
-
-    if not confirm_ms:
-        return None
-    end = datetime.fromtimestamp(int(confirm_ms) / 1000, tz=UTC)
-    q = select(Event.payload).where(
-        Event.symbol == symbol, Event.event == "FOOTPRINT",
-        Event.bar_time > end - timedelta(minutes=5), Event.bar_time <= end + timedelta(minutes=1),
-    )  # fmt: skip
-    for p in s.execute(q).scalars():
-        f = p.get("footprint")
-        if f and f["closed"] and int(f["open_ms"]) == int(confirm_ms) - 300_000:
-            return dict(f)
-    return None
+    return footprint_of(s, symbol, int(confirm_ms) - 300_000) if confirm_ms else None
 
 
 def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
@@ -295,6 +293,7 @@ def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
     from sqlalchemy import select
 
     from app.engine.trade_plan import fee_cover_ticks
+    from app.lab import creamer as CR
     from app.models import Bar, Signal, TradePlanRow
 
     cfg = r.strategy.order_flow_cfg
@@ -339,6 +338,21 @@ def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
         real = footprint_tags(p.direction, fp["buy"], fp["sell"]) if fp else {}
         if fp and sig.symbol == "MNQ":
             real["Real footprint: contracts in 5 minutes"] = participation(fp["buy"], fp["sell"])
+        long = p.direction == "LONG"
+        settled = now - flat > timedelta(days=2)
+        real.update(CR.value_tag(s, sig.symbol, sig.bar_time, long, inst.tick, settled))
+        real.update(CR.gamma_tag(s, sig.symbol, sig.bar_time, p.entry))
+        # a delta flip follows the absorption: the trapped side sits in the candle before the confirmation
+        trap = fp
+        if f.get("kind") == "DELTA_DIVERGENCE" and ar.get("confirm_time"):
+            trap = _confirmation(s, sig.symbol, int(ar["confirm_time"]) - 300_000)
+        side = CR.trapped_poc(trap, long) if trap else None
+        if side:
+            real["Real footprint: point of control"] = side
+        his = {} if sig.status == "SKIP" else CR.his_exits(
+            s, cfg, sig.id, sig.symbol, sig.bar_time, flat, Direction(p.direction), p.entry, p.stop, inst.tick,
+            fee_cover_ticks(inst.fee_rt, inst.tick_value), settled,
+        )  # fmt: skip
         out.append(
             Row(
                 session=session_date(sig.bar_time).isoformat(),
@@ -357,6 +371,7 @@ def load(s: Any, r: Any, now: datetime, days: int = 90) -> list[Row]:
                     **real,
                 },
                 r=res,
+                his={k: v - cost for k, v in his.items()},
             )
         )
     return out

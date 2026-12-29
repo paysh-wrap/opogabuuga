@@ -12,7 +12,7 @@ interface Lab { sessions: Sess[]; backtests: Bt[]; suggestions: string[]; propos
 const STATUS: Record<string, string> = { proposal: "found an improvement → proposal below", champion_kept: "no change beat the current settings", not_enough_data: "not enough recorded sessions yet", waiting: "waiting for your decision on a proposal", cooldown: "cooling down after the last change", disabled: "self-improvement is turned off" };
 
 interface OfRow { group?: string; value: string; trades: number; wins: number; avg_r: string; se_r: string; total_r: string }
-export interface OfLab { signals: number; taken: number; sessions: number; need: { trades: number; sessions: number }; breakdown: OfRow[]; skipped: OfRow[]; exits: OfRow[]; findings: string[]; last_check?: string | null }
+export interface OfLab { signals: number; taken: number; sessions: number; need: { trades: number; sessions: number }; breakdown: OfRow[]; skipped: OfRow[]; exits: OfRow[]; his_exits: OfRow[]; continuation: OfRow[]; continuation_left: number; findings: string[]; last_check?: string | null }
 
 const card = "rounded-xl border border-border bg-card p-4";
 const btn = "rounded-md border px-2 py-1 text-xs font-semibold";
@@ -64,12 +64,19 @@ export function OrderFlowLab({ onPropose, proposed }: { onPropose: (t: string) =
           <p className="mt-1 text-xs">{d.taken} trades taken in {d.sessions} sessions. Results are per signal after costs, followed on your recorded 1-minute bars. A finding needs at least {d.need.trades} trades from {d.need.sessions} sessions; before that, treat these numbers as chance.</p>
           <OfTable title="By type" rows={d.breakdown} />
           <OfTable title="Exits compared on the same trades" rows={d.exits} />
+          <OfTable title="Creamer's own exits, each beside yours on the same trades" rows={d.his_exits} />
           <OfTable title="Skipped signals, by reason" rows={d.skipped} />
           <h3 className="mt-3 text-sm font-semibold text-blue">Findings</h3>
           {d.findings.length === 0 ? <p className="text-sm">None yet.</p> : d.findings.map((t) => (
             <p key={t} className="mt-1 text-sm">• {t} {proposed.has(t) ? <b className="text-gold">proposed</b> : <button className={`${btn} ml-2 border-blue text-blue`} onClick={() => onPropose(t)}>Propose</button>}</p>
           ))}
           <p className="mt-2 text-xs opacity-75">Checked by itself every weekday after 17:15 ET, with an alert when a new pattern shows up{d.last_check ? ` (last: ${new Date(d.last_check).toLocaleString()})` : ""}. Nothing here changes a trade. A proposal is a note for your decision; Order Flow rules only change in an app update.</p>
+        </>
+      )}
+      {d && d.continuation.length > 0 && (
+        <>
+          <OfTable title="Stacked-imbalance continuation (not traded, only measured)" rows={d.continuation} />
+          <p className="mt-1 text-xs opacity-75">What this entry would have made on the real footprints, without checking trend or level. Creamer says it has no edge without them.{d.continuation_left > 0 ? ` ${d.continuation_left} older candles are still to be read.` : ""}</p>
         </>
       )}
     </section>
