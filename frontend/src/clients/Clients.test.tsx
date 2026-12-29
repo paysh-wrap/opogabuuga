@@ -151,7 +151,7 @@ test("with a server: Pro buttons send what the client server expects", async () 
 });
 
 test("an older client server without Pro still works", async () => {
-  const { business: _b, personal: _p, alerts: _a, ...old } = makeSample().d;
+  const old = Object.fromEntries(Object.entries(makeSample().d).filter(([k]) => !["business", "personal", "alerts"].includes(k)));
   start(() => [200, { ...old, order_flow: { on: true, checks: [], testers: [] } }]);
   await screen.findByTestId("client-1");
   expect(screen.queryByRole("button", { name: /Move to/ })).toBeNull();
