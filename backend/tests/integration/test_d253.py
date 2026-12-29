@@ -251,7 +251,7 @@ def test_strategy_card_and_page_show_the_sizes(authed):
         "contracts": c.contracts,
         "max_loss_usd": str(c.max_loss_usd),
         "a_plus": {"contracts": c.a_plus.contracts, "max_loss_usd": str(c.a_plus.max_loss_usd)},
-        "london": {"symbols": [x for x in ("MGC", "MNQ") if x in c.instruments], "window": ["03:00", "09:30"]},
+        "london": {"symbols": ["MNQ"], "window": ["03:00", "09:30"]},  # D257: no gold in London
         "fast": {"on": False, "contracts": c.fast.contracts, "max_loss_usd": str(c.fast.max_loss_usd),
                  "a_plus_max_loss_usd": str(c.fast.a_plus_max_loss_usd)},
         "loss_step_usd": str(c.loss_step_usd),
@@ -296,7 +296,7 @@ def test_controller_never_trades_more_than_the_size_row(authed, clock, stem, sym
 
 
 # ---------------------------------------------------------------- London session, Fast size, loss steps
-LON = {"enabled": True, "symbols": ["MGC", "MNQ"], "window": ("03:00", "09:30")}
+LON = {"enabled": True, "symbols": ["MGC", "MNQ"], "window": ("03:00", "09:30"), "gold": True}
 STEPS = {25: (366, 500), 50: (733, 500), 100: (1100, 500), 150: (1650, 750)}  # loss step, cushion to stop at
 
 
@@ -304,8 +304,12 @@ STEPS = {25: (366, 500), 50: (733, 500), 100: (1100, 500), 150: (1650, 750)}  # 
 def test_london_and_loss_steps_per_plan(path):
     r = load_rules(path).rules
     of = r.strategy.order_flow_cfg
-    assert of.london.model_dump() == LON
-    assert of.london_on and all(of.windows_for(m) == [("03:00", "09:30"), ("09:30", "15:30")] for m in of.instruments)
+    assert of.london.model_dump() == {**LON, "gold": False}  # D257: every plan ships without gold in London
+    assert of.london_on and of.london_symbols == ["MNQ"] and not of.his_hours
+    assert of.windows_for("MNQ") == [("03:00", "09:30"), ("09:30", "15:30")]
+    assert of.windows_for("MGC") == [("09:30", "15:30")]  # gold keeps New York
+    his = of.model_copy(update={"his_hours": True})
+    assert not his.london_on and all(his.windows_for(m) == [("09:30", "11:00")] for m in of.instruments)
     n, loss, a_plus = FAST[int(r.account_size) // 1000]
     assert not of.fast_on and (of.fast.contracts, of.fast.max_loss_usd, of.fast.a_plus_max_loss_usd) == (n, loss, a_plus)
     on = of.model_copy(update={"fast_on": True})
@@ -334,6 +338,31 @@ def test_both_markets_trade_london(client, loaded_rules, symbol, hhmm, status, s
     with client.app.state.sessionmaker() as s:
         u = (_run_mgc if gold else _run)(s, _london(loaded_rules), (_pm if gold else _p)(ms=_ms(hhmm))).updates[0]
         assert u.status == status and s.get(Signal, u.signal_id).features["of_session"] == session
+
+
+@pytest.mark.parametrize(
+    ("change", "symbol", "hhmm", "status"),
+    [("gold", "MGC", "03:00", "SKIP"), ("gold", "MGC", "09:29", "SKIP"), ("gold", "MGC", "09:30", "PASS"),
+     ("gold", "MGC", "15:29", "PASS"), ("gold", "MNQ", "03:00", "PASS"), ("gold", "MNQ", "09:29", "PASS"),
+     ("his", "MNQ", "09:29", "SKIP"), ("his", "MNQ", "09:30", "PASS"), ("his", "MNQ", "10:59", "PASS"),
+     ("his", "MNQ", "11:00", "SKIP"), ("his", "MGC", "04:00", "SKIP"), ("his", "MGC", "10:00", "PASS"),
+     ("his", "MGC", "11:00", "SKIP")],
+)  # fmt: skip
+def test_d257_switches_only_take_hours_away(client, loaded_rules, change, symbol, hhmm, status):
+    rules = _london(loaded_rules, gold=change != "gold")
+    if change == "his":
+        cfg = rules.strategy.order_flow_cfg.model_copy(update={"his_hours": True})
+        rules = rules.model_copy(update={"strategy": rules.strategy.model_copy(update={"order_flow_cfg": cfg})})
+    gold = symbol == "MGC"
+    with client.app.state.sessionmaker() as s:
+        u = (_run_mgc if gold else _run)(s, rules, (_pm if gold else _p)(ms=_ms(hhmm))).updates[0]
+    assert u.status == status and (status == "PASS" or u.reason == "OUTSIDE_WINDOW")
+
+
+@pytest.mark.parametrize("bad", [("11:00", "09:30"), ("9:30", "11:00"), ("09:30", "16:30")])
+def test_his_window_is_validated(bad):
+    with pytest.raises(ValidationError):
+        OrderFlowCfg(his_window=bad)
 
 
 def test_london_off_keeps_the_day_hours(client, loaded_rules):
@@ -411,6 +440,13 @@ def test_london_is_a_saved_toggle_on_the_card(authed):
         assert authed.app.state.rules.rules.strategy.order_flow_cfg.london.enabled is on is card()["london"]["enabled"]
         r = authed.put("/api/risk/settings", json={"changes": {"strategy.order_flow_cfg.fast_on": on}, "note": "t"})
         assert r.status_code == 200 and card()["fast"]["on"] is on, r.text
+        for key2, read in (
+            ("strategy.order_flow_cfg.london.gold", lambda c: c.london.gold),
+            ("strategy.order_flow_cfg.his_hours", lambda c: c.his_hours),
+        ):
+            r = authed.put("/api/risk/settings", json={"changes": {key2: on}, "note": "t"})
+            assert r.status_code == 200 and read(authed.app.state.rules.rules.strategy.order_flow_cfg) is on, r.text
+        assert card()["his_hours"]["on"] is on and card()["his_hours"]["window"] == ["09:30", "11:00"]
 
 
 def test_london_card_row_with_gold_on(loaded_rules):
@@ -418,8 +454,11 @@ def test_london_card_row_with_gold_on(loaded_rules):
 
     for on in (True, False):
         row = _order_flow_markets({"key": "order_flow"}, _london(loaded_rules, enabled=on))["london"]
+        gold = {"setting": "strategy.order_flow_cfg.london.gold", "on": True}
         assert row == {"setting": "strategy.order_flow_cfg.london.enabled", "symbols": ["MGC", "MNQ"],
-                       "enabled": on, "window": ["03:00", "09:30"]}  # fmt: skip
+                       "enabled": on, "window": ["03:00", "09:30"], "gold": gold}  # fmt: skip
+    row = _order_flow_markets({"key": "order_flow"}, _london(loaded_rules, gold=False))["london"]
+    assert row["symbols"] == ["MNQ"] and row["gold"]["on"] is False  # off, but the switch stays visible
 
 
 @pytest.mark.parametrize("bad", [{"contracts": 4}, {"max_loss_usd": 100}, {"a_plus_max_loss_usd": 300}])

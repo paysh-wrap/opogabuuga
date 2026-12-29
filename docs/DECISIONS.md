@@ -1647,6 +1647,41 @@ low-participation limit, read on NQ, so the MNQ limit may differ). Two more exit
 sessions, 2 standard errors). Signals without a stored footprint get no footprint label. Sources, differences from his rules and the 5-year
 estimated test: docs/results/ar_model_v2/CREAMER_CHECK.md.
 
+## D256 (user 2026-12-28 "build 1-7 ... as long as nothing live changes"): Creamer's own exits and ideas, measured in the Lab
+Read-only addition (`lab/creamer.py`); no entry, size, stop, exit, limit, check, Pine script or setting changed, and no trading code imports it (tested).
+The Order Flow Lab now shows, on exactly the same taken signals and beside the live result: break-even once price takes the last closed 5-minute
+candle, break-even at +25 points (gold +5, OURS), a trail behind the 5-minute point of control (real footprint), and a target at the next key level
+at least 1R away (prior New York high / low / value area / POC, overnight and today's high / low; the 1R floor is OURS). An exit is only compared on
+signals that have its data. New labels: value migration of the two prior New York sessions, and whether the absorption candle's point of control sat
+in the wick on the trapped side. New table: the two-candle stacked-imbalance continuation on the stored real footprints with both stops he names,
+without checking context. Its numbers never create a finding. The two new labels can create findings under the normal limits (20 trades, 10 sessions, 2 standard errors).
+Gamma (user: "if there's free ways ... automatically then yes add 4"): once a weekday in the nightly job after 17:15 ET the app reads one public
+address (flashalpha.com, QQQ summary, no key, personal use allowed by its terms, nothing about the user is sent) and keeps gamma flip, call wall and
+put wall as setting `lab.gamma`. Without a key it answers with the newest snapshot taken before today, and a later one is refused, so a label never
+uses hindsight. QQQ levels become MNQ prices with the ratio of the two at the same minute; no price at that minute = no label. Gold gets no gamma label.
+These are the day before's levels, not the live 0DTE levels Creamer watches. Cboe's own delayed data was not used: its site forbids automatic
+extraction. If the read fails, the user gets one info note and the label is missing for that day.
+Not built: big trades, opening range and fair value gaps (not in the user's five videos).
+The 20,000-contract label of D255 has no source in the videos: kept as a label, marked unsourced. Study: docs/results/ar_model_v2/CREAMER_FULL.md.
+## D257 (user 2026-12-28 "Build", "still have another toggle for just his regular trading times"): no gold in London, Creamer's hours switch
+Two switches on the Order Flow card. They only ever take entry hours away; sizes, stops, exits, limits and checks are unchanged.
+- `order_flow_cfg.london.gold`, now false in every plan: MGC enters 09:30-15:30 ET only. MNQ keeps London 03:00-09:30.
+- `order_flow_cfg.his_hours`, default OFF: both markets enter only in `his_window` 09:30-11:00 ET, London is paused while it is on.
+Why gold: replay of the 39 stored sessions (Oct 26 - Dec 28, ESTIMATED delta, 100K $175 / $225, costs included). London gold 15 trades -$416, and its
+losses used up the shared day limits (4 trades, 2 losses in a row).
+
+| Setup | Trades | Net $ | Max drawdown | Fast: net / drawdown | Fast: pass in 14 weeks, edge as measured / half |
+|---|---|---|---|---|---|
+| London with gold (D253) | 59 | +1,162 | 715 | +2,466 / 1,551 | 36 % / 17 % |
+| London without gold (now) | 58 | +2,189 | 765 | +4,532 / 1,804 | 76 % / 31 % |
+| Creamer's hours only | 14 | +535 | 453 | +1,111 / 1,018 | 3 % / 1 % |
+
+Found after comparing several versions on the same trades, so the numbers flatter it; about 540 of the gain is one day (Dec 28).
+Check on a month it was not chosen from (Sep 24 - Oct 25, coarser 5-minute bars): 26 trades +436 without London gold, 38 trades +238 with it. Gold in
+London Sep 24 - Nov 22: 23 trades, -0.08 +- 0.17R. Same direction, about half the size, not proof. The weakness of 07:00-09:30 seen in the 39 sessions
+did NOT repeat for gold, so nothing was built on it.
+UNVERIFIED. The 5-year test of the New York rules on estimated delta loses (CREAMER_CHECK.md), so no edge is shown yet.
+
 ## D260 (user 2026-12-25 and 2026-12-29): The Vault, a 3D Dashboard and grouped menu
 - User asked for a 3D UI upgrade built on the existing look with React Three Fiber, drei, Magic UI and Motion Primitives, then "more fanciness", shipped in the next update. Dashboard + menu of the owner app only; other pages and the members' app wait for his word.
 - Each account is a tower: height = drawdown room, fill = daily loss left, ring = eval target; front bars = closed trades of the last 24 h. Every value is also text on the account cards. Unknown data is a dash and an empty outline, never zero.
