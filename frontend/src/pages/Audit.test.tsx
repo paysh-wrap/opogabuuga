@@ -89,6 +89,7 @@ test("Dashboard: $50k/$70k progress, Friday estimate, badges, days since trade, 
   const calls: string[] = [];
   mock(calls);
   wrap(<Dashboard />);
+  await userEvent.click(await screen.findByRole("tab", { name: "Payout plan" }));   // D260: the payout blocks live in a tab
   expect(await screen.findByTestId("progress-floor")).toHaveTextContent("10.0%");
   expect(screen.getByTestId("progress-target")).toHaveTextContent("$70,000");
   expect(screen.getByTestId("next-payout")).toHaveTextContent("$600");

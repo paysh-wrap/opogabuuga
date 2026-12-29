@@ -1681,3 +1681,11 @@ Check on a month it was not chosen from (Sep 24 - Oct 25, coarser 5-minute bars)
 London Sep 24 - Nov 22: 23 trades, -0.08 +- 0.17R. Same direction, about half the size, not proof. The weakness of 07:00-09:30 seen in the 39 sessions
 did NOT repeat for gold, so nothing was built on it.
 UNVERIFIED. The 5-year test of the New York rules on estimated delta loses (CREAMER_CHECK.md), so no edge is shown yet.
+
+## D260 (user 2026-12-25 and 2026-12-29): The Vault, a 3D Dashboard and grouped menu
+- User asked for a 3D UI upgrade built on the existing look with React Three Fiber, drei, Magic UI and Motion Primitives, then "more fanciness", shipped in the next update. Dashboard + menu of the owner app only; other pages and the members' app wait for his word.
+- Each account is a tower: height = drawdown room, fill = daily loss left, ring = eval target; front bars = closed trades of the last 24 h. Every value is also text on the account cards. Unknown data is a dash and an empty outline, never zero.
+- Dashboard shows one account at a time (default: the armed account with least room). "Needs you" lists what waits on the owner and never says all clear when a check failed. Totals, Markets, Payout plan and Connections check are tabs.
+- Menu: Trade, Money, Setup, Review. Side rail from 1024 px; strip and phone dock below. All links stay visible.
+- Effects: glowing cores, gems, light beam, sparkles, card tilt, menu icons. The scene stops when off screen, when the tab is hidden, or when the PC is too slow. Motion OFF, reduced motion and no WebGL keep the cards without 3D.
+- Trading logic, safety controls and the API are unchanged. Licences: frontend/THIRD_PARTY_LICENSES.md.

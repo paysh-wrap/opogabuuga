@@ -15,6 +15,7 @@ import "./fancy.css"; // final polish: gradient borders, glass, nav ink, rings
 import "./motion/hyperframes.css"; // HyperFrames design + motion layer; last
 import "./motion/mobile3d.css"; // D228: full options on phones + 3D polish
 import "./motion/world3d.css"; // D228 max 3D: fx tiers, holographic tiles, 3D nav, page transitions; last
+import "./vault.css"; // The Vault: account towers, tabs, side rail; after world3d
 import { installFancy } from "./fancy";
 import { installLuxe } from "./luxe";
 import { applyStyle } from "./style-switch";

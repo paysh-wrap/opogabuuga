@@ -99,7 +99,7 @@ export function CooldownBanner() {
     onError: (e) => setErr(e instanceof ApiError ? e.message : "Clear failed"),
   });
   if (q.error) return <p role="alert" className="text-sm text-goldLight">⚠ Cannot load cooldowns.</p>;
-  const active = q.data?.cooldowns.filter((c) => c.active) ?? [];
+  const active = q.data?.cooldowns?.filter((c) => c.active) ?? [];
   if (active.length === 0) return null;
   return (
     <div className="space-y-2">
@@ -132,7 +132,7 @@ export function ApprovalQueue() {
     <section className={card} data-testid="dash-approvals">
       <h2 className="font-semibold text-gold">Approval queue</h2>
       {q.isLoading && <p role="status" className="text-sm">Loading…</p>}
-      {q.data && list.length === 0 && <p className="text-sm">Nothing waiting{q.data.mode.startsWith("SEMI") ? "" : ` (approvals appear in SEMI-AUTO; now ${q.data.mode})`}.</p>}
+      {q.data && list.length === 0 && <p className="text-sm">Nothing waiting{q.data.mode?.startsWith("SEMI") ? "" : ` (approvals appear in SEMI-AUTO; now ${q.data.mode})`}.</p>}
       {list.map((a) => <p key={a.signal_id} className="text-sm">Signal #{a.signal_id} · expires {etTime(a.expires)} ET · <Link to="/trade">Review on Trade</Link></p>)}
     </section>
   );
@@ -144,11 +144,11 @@ export function BiasAndBlackouts() {
   return (
     <section className={card} data-testid="dash-bias">
       <h2 className="font-semibold text-gold">Bias &amp; blackouts</h2>
-      {bias.data?.decisions.length === 0 && <p className="text-sm">Bias not run yet — advice unavailable; trading is unaffected (advice only).</p>}
-      {bias.data?.decisions.map((b) => <p key={b.proxy} className="text-sm">{marketLabel(b.proxy)}: <b className="text-gold">{b.raw}</b> → {b.mapped}</p>)}
+      {bias.data?.decisions?.length === 0 && <p className="text-sm">Bias not run yet — advice unavailable; trading is unaffected (advice only).</p>}
+      {bias.data?.decisions?.map((b) => <p key={b.proxy} className="text-sm">{marketLabel(b.proxy)}: <b className="text-gold">{b.raw}</b> → {b.mapped}</p>)}
       {plan.data && !plan.data.calendar_loaded && <p className="text-sm text-goldLight">⚠ Calendar not loaded — no trading until it is.</p>}
-      {plan.data?.calendar_loaded && plan.data.news.length === 0 && <p className="text-sm">No high-impact news today.</p>}
-      {plan.data?.news.map((n) => <p key={n.at + n.title} className="text-sm">{etTime(n.at)} {n.title} · blackout {etTime(n.no_entry_from)}–{etTime(n.no_entry_until)}</p>)}
+      {plan.data?.calendar_loaded && plan.data.news?.length === 0 && <p className="text-sm">No high-impact news today.</p>}
+      {plan.data?.news?.map((n) => <p key={n.at + n.title} className="text-sm">{etTime(n.at)} {n.title} · blackout {etTime(n.no_entry_from)}–{etTime(n.no_entry_until)}</p>)}
     </section>
   );
 }

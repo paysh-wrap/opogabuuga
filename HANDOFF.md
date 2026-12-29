@@ -1,3 +1,5 @@
+## 2026-12-29 — D260 The Vault UI (branch claude/release-d260 = the D257 release + this UI): 3D Dashboard + grouped side menu, frontend only. Design and plan in docs/superpowers/. Next: owner reviews, then other pages, then the members' app.
+
 ## 2026-12-29 — D257 (claude/london-gold-switch): LIVE RULE CHANGE: gold no longer enters in the London session (MNQ still does); new switch "Creamer's hours only" 09:30-11:00 ET, default OFF. Both on the Order Flow card. No Pine change.
 
 ## 2026-12-28 — D256 (in the D257 release): the Order Flow Lab measures Creamer's own exits, value migration, the trapped-side point of control and the stacked-imbalance continuation. Trading rules unchanged. Gamma levels: previous day's, free source, Lab only. Study: docs/results/ar_model_v2/CREAMER_FULL.md.
