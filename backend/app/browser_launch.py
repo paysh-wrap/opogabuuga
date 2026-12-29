@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import webbrowser
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -87,7 +88,10 @@ def open_url(
     fallback: Callable[[str], object] = webbrowser.open,
 ) -> str:
     """Open `url`; returns the name of the browser used ('default' = the system default). Never raises."""
-    start = spawn or (lambda argv: subprocess.Popen(argv, stdin=subprocess.DEVNULL, close_fds=True))  # noqa: S603
+    # D261: never the app's cwd (inside _internal): an open browser would block every update
+    start = spawn or (
+        lambda argv: subprocess.Popen(argv, stdin=subprocess.DEVNULL, close_fds=True, cwd=tempfile.gettempdir())  # noqa: S603
+    )
     for name, exe in candidates() if options is None else options:
         try:
             start([exe, url])

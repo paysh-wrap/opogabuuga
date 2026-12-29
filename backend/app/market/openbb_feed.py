@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 import shutil
+import tempfile
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -108,6 +109,7 @@ class OpenBBFeed:
                 SCRIPT % repr(SYMBOLS),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
+                cwd=tempfile.gettempdir(),  # D261: never the app's cwd (inside _internal): it blocks every update
                 env={
                     **os.environ,
                     **{f"PB_{('OPENBB_PAT' if k == 'pat' else k.upper())}": v for k, v in self.creds.items() if v},

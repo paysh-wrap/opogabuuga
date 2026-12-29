@@ -30,6 +30,16 @@ jobs:
                   why = (f.get("message") or "")[:300].replace("%", "%25").replace("\r", " ").replace("\n", " ")
                   print(f"::error title={c.get('classname')}.{c.get('name')}::{why}")
           PY
+  windows-updater:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install --quiet -e "./backend[dev]"
+      - working-directory: backend
+        run: python -m pytest -q --tb=short tests/unit/test_update_leftovers.py
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -16,6 +16,7 @@ import os
 import secrets
 import signal
 import socket
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -130,6 +131,7 @@ class ServeRunner:
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL,
                 env=child_env(self.api_key, h, port, token),
+                cwd=tempfile.gettempdir(),  # D261: never the app's cwd (inside _internal): it blocks every update
                 start_new_session=os.name != "nt",
             )
         except OSError as e:

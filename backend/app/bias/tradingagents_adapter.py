@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import json
 import os
+import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -73,6 +74,7 @@ class TradingAgentsAdapter:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,
+            cwd=tempfile.gettempdir(),  # D261: never the app's cwd (inside _internal): it blocks every update
             start_new_session=os.name != "nt",  # POSIX: own process group, so a timeout kills every child it started
         )
         try:

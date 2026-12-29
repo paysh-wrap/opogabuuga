@@ -1689,3 +1689,9 @@ UNVERIFIED. The 5-year test of the New York rules on estimated delta loses (CREA
 - Menu: Trade, Money, Setup, Review. Side rail from 1024 px; strip and phone dock below. All links stay visible.
 - Effects: glowing cores, gems, light beam, sparkles, card tilt, menu icons. The scene stops when off screen, when the tab is hidden, or when the PC is too slow. Motion OFF, reduced motion and no WebGL keep the cards without 3D.
 - Trading logic, safety controls and the API are unchanged. Licences: frontend/THIRD_PARTY_LICENSES.md.
+
+## D261 (user 2026-12-29 "Fix so update button works and make the issue stop happening"): a leftover helper no longer blocks an update
+The D260 install rolled back: a TradingAgents run started by the app outlived it with its working folder inside _internal, so Windows refused the move
+20 times. Now TradingAgents, Trading-R1, OpenBB and browsers start outside the app folder (a test checks every launch), and the updater closes
+programs left running from the app folder after the app exits and before the move. Trading is unchanged. The updater script comes from the OLD app, so
+its part first helps on the update AFTER this one.

@@ -261,6 +261,22 @@ def commits_match(a: str, b: str) -> bool:
     return a.startswith(b) or b.startswith(a)
 
 
+def stop_leftovers(app_dir: Path) -> str:
+    """D261: one PowerShell line that ends every program the old app left behind: started from the app folder, or
+    running a script inside _internal (a TradingAgents run outlived the app on 2026-12-29 and locked _internal). The
+    updater's own cmd / PowerShell are never matched."""
+    root = str(app_dir).rstrip("\\/").replace("'", "''").replace("%", "%%")
+    return (
+        'powershell -NoProfile -NonInteractive -Command "'
+        f"$r='{root}\\'; Get-CimInstance Win32_Process | Where-Object {{ "
+        "@('cmd.exe','conhost.exe','powershell.exe') -notcontains $_.Name -and ("
+        "([string]$_.ExecutablePath).StartsWith($r,'OrdinalIgnoreCase') -or "
+        "([string]$_.CommandLine).IndexOf($r+'_internal\\',[StringComparison]::OrdinalIgnoreCase) -ge 0) } | "
+        "ForEach-Object { 'closing leftover '+$_.Name+' '+$_.ProcessId; "
+        'Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"'
+    )
+
+
 def updater_script(
     app_dir: Path,
     new_dir: Path,
@@ -316,6 +332,7 @@ def updater_script(
         # D118: child tools started by the old app (ngrok, cloudflared) survive it and can keep files open
         "taskkill /IM ngrok.exe /F >nul 2>&1",
         "taskkill /IM cloudflared.exe /F >nul 2>&1",
+        f'{stop_leftovers(app_dir)} >> "%LOG%" 2>&1',
         "timeout /t 2 /nobreak >nul",
         f'mkdir "{backup}" || goto fail',
         f'move "{app_dir}\\Paytience.exe" "{backup}\\" >> "%LOG%" 2>&1 || goto restore',
