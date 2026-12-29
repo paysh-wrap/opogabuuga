@@ -13,7 +13,7 @@ export interface UpdateCheck {
   reason?: string;
 }
 export interface UpdateStatus {
-  version: { commit: string; built_at: string };
+  version: { commit: string; built_at: string; channel?: string };
   desktop: boolean;
   token_set: boolean;
   last_check: UpdateCheck | null;
@@ -89,7 +89,13 @@ export function RestartNotice() {
  * Exemptions fall out for free: the owner's master build and dev builds never report `available`; a browser (non-desktop)
  * build can't install, so it is not walled; and when an update is BLOCKED (open positions / armed / automation on) we let
  * the user in to resolve it rather than trapping them — the normal UpdateBanner keeps nagging.
+ * D264 (owner 2026-12-29): "Later" lets the owner in on the old version until the tab closes or a NEWER version comes out.
+ * The members' app (channel "client") keeps the forced update.
  */
+const LATER_KEY = "update-later";
+function readLater(): string | null {
+  try { return sessionStorage.getItem(LATER_KEY); } catch { return null; }
+}
 export function UpdateGate({ children }: { children: JSX.Element }) {
   const { q, check, install } = useUpdates();
   const started = useRef(false);
@@ -100,19 +106,26 @@ export function UpdateGate({ children }: { children: JSX.Element }) {
       check.mutate();
     }
   }, [d, check]);
-  const mustUpdate = !!d && d.desktop && d.last_check?.available === true && !d.blocked;
+  const [later, setLater] = useState(readLater);
+  const version = d?.last_check?.commit ?? "unknown";
+  const canWait = !!d && d.version?.channel !== "client";
+  const mustUpdate = !!d && d.desktop && d.last_check?.available === true && !d.blocked && !(canWait && later === version);
+  const wait = () => {
+    try { sessionStorage.setItem(LATER_KEY, version); } catch { /* storage off: Later holds for this page only */ }
+    setLater(version);
+  };
   // Show nothing but this screen until the update check has answered (desktop + token); a failed check never bricks the app.
   const checking = q.isLoading || (!!d && d.desktop && d.token_set && !d.last_check && !check.isError);
   if (checking) return <p data-testid="update-checking" className="p-6" role="status">Checking for updates…</p>;
   if (!mustUpdate) return children;
   return (
-    <div data-testid="update-gate" role="alertdialog" aria-label="Update required"
+    <div data-testid="update-gate" role="alertdialog" aria-label={canWait ? "Update ready" : "Update required"}
       className="mission flex min-h-screen items-center justify-center p-6">
       <div className={`${box} max-w-xl`}>
-        <h1 className="text-xl font-bold text-gold">Update required</h1>
-        <p className="mt-2">A newer version of {BRAND} is required before you can continue
+        <h1 className="text-xl font-bold text-gold">{canWait ? "Update ready" : "Update required"}</h1>
+        <p className="mt-2">A newer version of {BRAND} {canWait ? "is ready" : "is required before you can continue"}
           {d!.last_check?.commit ? <> (version <b className="font-mono text-gold">{d!.last_check.commit.slice(0, 7)}</b>)</> : null}.
-          Install it to use the app.</p>
+          {canWait ? " Install it now or later." : " Install it to use the app."}</p>
         {d!.failed_update && (
           <div role="alert" data-testid="update-gate-failed" className="mt-2">
             ⚠ <b className="text-gold">The last install did not finish:</b> {d!.failed_update}
@@ -127,8 +140,12 @@ export function UpdateGate({ children }: { children: JSX.Element }) {
             onClick={() => install.mutate()}>
             {install.isPending ? "Downloading…" : install.isSuccess ? "Restarting…" : "Install update"}
           </button>
+          {canWait && !install.isPending && !install.isSuccess && (
+            <button className={`${btn} ml-2`} data-testid="update-gate-later" onClick={wait}>Later</button>
+          )}
           {install.error && <span className="ml-2">⚠ {(install.error as Error).message} — old version kept.</span>}
         </div>
+        {canWait && <p className="mt-2 text-xs text-blueLight">Later keeps the version you have. The update stays in the banner at the top.</p>}
         {install.isSuccess && <RestartNotice />}
       </div>
     </div>

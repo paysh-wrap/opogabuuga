@@ -1702,3 +1702,7 @@ settings the entry gate uses (09:30–11:00 while "Creamer's hours only" is on).
 
 ## D263 (user 2026-12-29 "I wanted it combined with the London button"): New York hours inside the London button
 One button now shows both sessions. Tapping it still switches London only, and it says so. Display only: trading is unchanged.
+
+## D264 (user 2026-12-29 "yes add a later button"): "Later" on the update lock screen
+The lock screen kept the owner out during trading hours when GitHub could not be reached. "Later" opens the app on the old version until the tab
+closes or a newer version comes out; the banner still offers the update. The members' app (client channel) keeps the forced update. Trading is unchanged.
