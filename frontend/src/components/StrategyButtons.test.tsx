@@ -210,6 +210,27 @@ test("Order Flow card: AR beside NOISE toggle, pre-session bias runs, NO_CALL an
   expect(screen.getByTestId("ar-sbs-state")).toHaveTextContent("MAIN FAST PASS + ORDER FLOW");
 });
 
+test("D257: gold in London and Creamer's hours are their own switches", async () => {
+  const card = { key: "order_flow", name: "Order Flow", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: true, setting: "strategy.order_flow",
+    london: { setting: "strategy.order_flow_cfg.london.enabled", enabled: true, symbols: ["MNQ"], window: ["03:00", "09:30"], gold: { setting: "strategy.order_flow_cfg.london.gold", on: false } },
+    his_hours: { setting: "strategy.order_flow_cfg.his_hours", on: false, window: ["09:30", "11:00"] } };
+  const calls: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (init?.method === "PUT") calls.push(String(init.body));
+    return new Response(JSON.stringify(String(url) === "/api/strategies" ? { ...resp, strategies: [...resp.strategies.filter((x: { key: string }) => x.key !== "order_flow"), card] } : {}));
+  });
+  render(<QueryClientProvider client={new QueryClient()}><StrategyButtons /></QueryClientProvider>);
+  expect(await screen.findByTestId("of-london")).toHaveTextContent("ON · London session: MNQ 03:00–09:30 ET");
+  expect(screen.getByTestId("of-london-gold")).toHaveTextContent("OFF · Gold in the London session");
+  expect(screen.getByTestId("of-his-hours")).toHaveTextContent("OFF · Creamer's hours only: entries 09:30–11:00 ET, no London");
+  await userEvent.click(screen.getByTestId("of-london-gold"));
+  await waitFor(() => expect(calls).toHaveLength(1));
+  await waitFor(() => expect(screen.getByTestId("of-his-hours")).toBeEnabled());
+  await userEvent.click(screen.getByTestId("of-his-hours"));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(calls.map((c) => JSON.parse(c).changes)).toEqual([{ "strategy.order_flow_cfg.london.gold": true }, { "strategy.order_flow_cfg.his_hours": true }]);
+});
+
 test("D253: London session toggle on the Order Flow card saves only its own setting", async () => {
   const card = (enabled: boolean) => ({ key: "order_flow", name: "Order Flow", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: true, setting: "strategy.order_flow",
     london: { setting: "strategy.order_flow_cfg.london.enabled", enabled, symbols: ["MGC", "MNQ"], window: ["03:00", "09:30"] },

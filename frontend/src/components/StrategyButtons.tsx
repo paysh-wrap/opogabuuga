@@ -26,7 +26,8 @@ export interface Strat {
   disabled?: boolean; off_for_now?: string; // D175: Iceberg proxy card greyed out, OFF for now
   ar_side_by_side?: ArSideBySide; // D160: AR Model beside NOISE + pre-session TradingAgents runs
   sizes?: OfSizes; // D253: Order Flow size rows (plan file)
-  london?: { setting: string; enabled: boolean; symbols: string[]; window: [string, string] } | null; // D253: London session
+  london?: { setting: string; enabled: boolean; symbols: string[]; window: [string, string]; gold?: { setting: string; on: boolean } | null } | null; // D253: London session, D257: gold in it
+  his_hours?: { setting: string; on: boolean; window: [string, string] } | null; // D257: Creamer's hours only
   fast?: { setting: string; on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; // D253: Fast size (evaluations)
   ar_layers?: { key: string; on: boolean; rule: string }[]; // D101: AR Model layers (plan file)
   jj_rules?: { key: string; on: boolean; rule: string }[]; // JJ F.P.T STRAT: his rules with the plan's live numbers
@@ -334,7 +335,19 @@ export default function StrategyButtons() {
           {s.london && (
             <button type="button" data-testid="of-london" aria-pressed={s.london.enabled} disabled={ofSwitch.isPending} onClick={() => ofSwitch.mutate({ setting: s.london!.setting, on: !s.london!.enabled, title: "London session" })}
               className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.london.enabled ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
-              {s.london.enabled ? "ON" : "OFF"} · London session: {s.london.symbols.join(" + ")} {s.london.window[0]}–{s.london.window[1]} ET (UNVERIFIED)
+              {s.london.enabled ? "ON" : "OFF"} · London session: {s.london.symbols.join(" + ") || "no market"} {s.london.window[0]}–{s.london.window[1]} ET (UNVERIFIED){s.his_hours?.on && s.london.enabled ? " · paused while Creamer's hours are on" : ""}
+            </button>
+          )}
+          {s.london?.gold && (
+            <button type="button" data-testid="of-london-gold" aria-pressed={s.london.gold.on} disabled={ofSwitch.isPending} onClick={() => ofSwitch.mutate({ setting: s.london!.gold!.setting, on: !s.london!.gold!.on, title: "Gold in London" })}
+              className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.london.gold.on ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
+              {s.london.gold.on ? "ON" : "OFF"} · Gold in the London session. Gold in New York is not affected (UNVERIFIED)
+            </button>
+          )}
+          {s.his_hours && (
+            <button type="button" data-testid="of-his-hours" aria-pressed={s.his_hours.on} disabled={ofSwitch.isPending} onClick={() => ofSwitch.mutate({ setting: s.his_hours!.setting, on: !s.his_hours!.on, title: "Creamer's hours only" })}
+              className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.his_hours.on ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
+              {s.his_hours.on ? "ON" : "OFF"} · Creamer's hours only: entries {s.his_hours.window[0]}–{s.his_hours.window[1]} ET, no London (UNVERIFIED)
             </button>
           )}
           {s.fast && (

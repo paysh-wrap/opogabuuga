@@ -420,6 +420,7 @@ class OfLondonCfg(_M):
     enabled: bool = False
     symbols: list[Literal["MNQ", "MGC"]] = ["MGC"]
     window: tuple[str, str] = ("03:00", "09:30")  # ET; must end before the day session starts
+    gold: bool = True  # D257 switch (Order Flow card): False = MGC does not trade London, MNQ still may
 
 
 class OfFastCfg(_M):
@@ -451,6 +452,9 @@ class OrderFlowCfg(_M):
     # D253 (user 2026-12-28): Order Flow's own entry hours (ET); None = the market's hours (lunch excluded)
     entry_windows: list[tuple[str, str]] | None = None
     london: OfLondonCfg = OfLondonCfg()  # D253: London session (OFF unless the plan file has it)
+    # D257 (user 2026-12-28) switch "Creamer's hours only": entries only in his_window, London off while it is on
+    his_hours: bool = False
+    his_window: tuple[str, str] = ("09:30", "11:00")  # ET, his first 90 minutes of New York
     fast: OfFastCfg | None = None  # D253: Fast size row of this plan; None = the switch does nothing
     fast_on: bool = False  # My Settings switch (Order Flow card), default OFF
     # D253 (user 2026-12-28, 100K: $1,100 / $500): one step smaller per FULL step lost from the max loss limit,
@@ -503,6 +507,9 @@ class OrderFlowCfg(_M):
                 raise ValueError("order_flow.london: window is HH:MM, start < end")
             if first is None or b > first:
                 raise ValueError("order_flow.london: the window ends by the first entry_windows start")
+        a, b = self.his_window
+        if any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in (a, b)) or not a < b <= self.flat_at:
+            raise ValueError("order_flow: his_window is HH:MM, start < end ≤ flat_at")
         f = self.fast
         if f is not None and (
             self.max_loss_usd is None
@@ -517,13 +524,21 @@ class OrderFlowCfg(_M):
 
     @property
     def london_on(self) -> bool:
-        return self.london.enabled and any(s in self.instruments for s in self.london.symbols)
+        return any(self._in_london(s) for s in self.instruments)
+
+    @property
+    def london_symbols(self) -> list[str]:
+        """The markets London may trade: the plan's list without gold when its switch is off (D257)."""
+        lon = self.london
+        return [s for s in lon.symbols if s in self.instruments and (lon.gold or s != "MGC")]
 
     def _in_london(self, symbol: str) -> bool:
-        return self.london.enabled and symbol in self.london.symbols and symbol in self.instruments
+        return self.london.enabled and not self.his_hours and symbol in self.london_symbols
 
     def windows_for(self, symbol: str) -> list[tuple[str, str]] | None:
         """This market's entry hours (None = the market's own): London first when it is on for the symbol."""
+        if self.his_hours:
+            return [self.his_window]
         lon = self.london
         extra = [lon.window] if self._in_london(symbol) else []
         return [*extra, *self.entry_windows] if self.entry_windows else None

@@ -162,7 +162,7 @@ def size_rules(c: Any) -> dict[str, Any]:
         "contracts": c.contracts,
         "max_loss_usd": _s(c.max_loss_usd),
         "a_plus": {"contracts": ap.contracts, "max_loss_usd": _s(ap.max_loss_usd)} if ap.enabled else None,
-        "london": {"symbols": [x for x in c.london.symbols if x in c.instruments], "window": list(c.london.window)}
+        "london": {"symbols": c.london_symbols, "window": list(c.london.window)}
         if c.london_on
         else None,
         "fast": {
