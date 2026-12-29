@@ -1663,3 +1663,21 @@ These are the day before's levels, not the live 0DTE levels Creamer watches. Cbo
 extraction. If the read fails, the user gets one info note and the label is missing for that day.
 Not built: big trades, opening range and fair value gaps (not in the user's five videos).
 The 20,000-contract label of D255 has no source in the videos: kept as a label, marked unsourced. Study: docs/results/ar_model_v2/CREAMER_FULL.md.
+## D257 (user 2026-12-28 "Build", "still have another toggle for just his regular trading times"): no gold in London, Creamer's hours switch
+Two switches on the Order Flow card. They only ever take entry hours away; sizes, stops, exits, limits and checks are unchanged.
+- `order_flow_cfg.london.gold`, now false in every plan: MGC enters 09:30-15:30 ET only. MNQ keeps London 03:00-09:30.
+- `order_flow_cfg.his_hours`, default OFF: both markets enter only in `his_window` 09:30-11:00 ET, London is paused while it is on.
+Why gold: replay of the 39 stored sessions (Oct 26 - Dec 28, ESTIMATED delta, 100K $175 / $225, costs included). London gold 15 trades -$416, and its
+losses used up the shared day limits (4 trades, 2 losses in a row).
+
+| Setup | Trades | Net $ | Max drawdown | Fast: net / drawdown | Fast: pass in 14 weeks, edge as measured / half |
+|---|---|---|---|---|---|
+| London with gold (D253) | 59 | +1,162 | 715 | +2,466 / 1,551 | 36 % / 17 % |
+| London without gold (now) | 58 | +2,189 | 765 | +4,532 / 1,804 | 76 % / 31 % |
+| Creamer's hours only | 14 | +535 | 453 | +1,111 / 1,018 | 3 % / 1 % |
+
+Found after comparing several versions on the same trades, so the numbers flatter it; about 540 of the gain is one day (Dec 28).
+Check on a month it was not chosen from (Sep 24 - Oct 25, coarser 5-minute bars): 26 trades +436 without London gold, 38 trades +238 with it. Gold in
+London Sep 24 - Nov 22: 23 trades, -0.08 +- 0.17R. Same direction, about half the size, not proof. The weakness of 07:00-09:30 seen in the 39 sessions
+did NOT repeat for gold, so nothing was built on it.
+UNVERIFIED. The 5-year test of the New York rules on estimated delta loses (CREAMER_CHECK.md), so no edge is shown yet.

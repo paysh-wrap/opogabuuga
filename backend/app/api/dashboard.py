@@ -857,11 +857,20 @@ def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
         "london": {
             "setting": "strategy.order_flow_cfg.london.enabled",
             "enabled": cfg.london.enabled,
-            "symbols": [x for x in cfg.london.symbols if x in cfg.instruments],
+            "symbols": cfg.london_symbols,
             "window": list(cfg.london.window),
+            # D257: gold's own London switch, shown only when the plan trades gold in London at all
+            "gold": {"setting": "strategy.order_flow_cfg.london.gold", "on": cfg.london.gold}
+            if "MGC" in cfg.instruments and "MGC" in cfg.london.symbols
+            else None,
         }
         if any(x in cfg.instruments for x in cfg.london.symbols)
         else None,
+        "his_hours": {
+            "setting": "strategy.order_flow_cfg.his_hours",
+            "on": cfg.his_hours,
+            "window": list(cfg.his_window),
+        },
         "fast": {"setting": "strategy.order_flow_cfg.fast_on", **(ar_rules(r)["sizes"]["fast"])} if cfg.fast else None,
         "ar_layers": ar_rules(r)["layers"],  # D101: ENVIRONMENT → LOCATION → PATH → CONFIRMATION
     }
