@@ -106,11 +106,16 @@ def order_flow_lab(
 ) -> dict[str, Any]:
     """D253: Order Flow winners and losers, skips and exits on the recorded signals (read-only)."""
     from app.automation import state as stt
+    from app.lab import creamer as CR
     from app.lab import order_flow as OFL
 
+    rules, now = request.app.state.rules.rules, request.app.state.clock.now()
     last = stt.get_setting(db, "lab.order_flow_patterns")
+    stacks, left = CR.continuation(db, rules, now)  # D256: measured only, never a signal
     return {
-        **OFL.report(db, request.app.state.rules.rules, request.app.state.clock.now()),
+        **OFL.report(db, rules, now),
+        "continuation": stacks,
+        "continuation_left": left,
         "last_check": last["at"] if last else None,
     }
 
