@@ -227,7 +227,13 @@ def describe(r: Any) -> list[dict[str, Any]]:
             if of.loss_step_usd is not None
             else []
         ),
-        _g("DAILY_CAP", "Daily cap", f"At most {of.max_per_day} per day.", ("OF_DAILY_CAP",)),
+        _g(
+            "DAILY_CAP",
+            "Daily cap",
+            f"At most {of.max_per_day} per day"
+            + (f", at most {of.london.max_trades} of them in London." if of.london_on and of.london.max_trades else "."),
+            ("OF_DAILY_CAP", "OF_LONDON_CAP"),
+        ),
         _lucid_step(),
         _g("FLAT", "Flat", f"Closed from {of.flat_at} ET.", (), "exit"),
     ]

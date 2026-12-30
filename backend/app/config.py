@@ -421,6 +421,7 @@ class OfLondonCfg(_M):
     symbols: list[Literal["MNQ", "MGC"]] = ["MGC"]
     window: tuple[str, str] = ("03:00", "09:30")  # ET; must end before the day session starts
     gold: bool = True  # D257 switch (Order Flow card): False = MGC does not trade London, MNQ still may
+    max_trades: int | None = Field(default=None, ge=1, le=10)  # D267: most trades placed in London a day (None = no own cap)
 
 
 class OfFastCfg(_M):

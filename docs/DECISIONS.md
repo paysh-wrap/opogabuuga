@@ -1720,3 +1720,9 @@ In theory only, NOT built: a $203 standard cap (2 micros at a 50 point stop). Se
 accounts only, 100K plans only. Turning Medium or Fast on switches the other off; if both are ever saved ON, the smaller (Medium) counts. The loss
 steps, day limits and every account check still apply. In theory (39-session replay, ESTIMATED delta; model in docs/results/ar_model_v2/stop_70): median pass
 about 14 weeks if the edge is real, 25 weeks at half of it, and it fails about 84 % of the time with no edge. UNVERIFIED.
+
+## D267 (user 2026-12-30 "only 1 trade can be executed before creamer strategy times"): one London trade a day
+`order_flow_cfg.london.max_trades: 1` in every plan: before 09:30 ET at most one Order Flow trade is placed a day (all markets together), then OF_LONDON_CAP.
+Only a placed trade counts, or a signal of the last 5 minutes that may still be placed. New York hours, the shared cap of 4 and the two-losses-in-a-row stop
+are unchanged, and the London trade still counts in both. Tighten-only. NOT measured: the trade list of the 39-session replay is not stored, so its effect
+on profit is unknown. UNVERIFIED.

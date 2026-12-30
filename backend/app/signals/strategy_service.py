@@ -567,6 +567,10 @@ def run_order_flow(
         gate = (False, "OF_POSITION_OPEN", "one order-flow position at a time")
     if gate[0] and sum(1 for x in _of_today(s, day) if x.status == "PASS") >= cfg.max_per_day:
         gate = (False, "OF_DAILY_CAP", f"max {cfg.max_per_day} per day (MNQ + MGC together)")
+    lon_cap = cfg.london.max_trades
+    if gate[0] and lon_cap is not None and cfg.session_of(symbol, at.strftime("%H:%M")) == "LONDON":
+        if sum(1 for x in _of_today(s, day) if _of_london_trade(s, x, at)) >= lon_cap:
+            gate = (False, "OF_LONDON_CAP", f"max {lon_cap} London trade(s) a day; New York keeps the rest")
     if gate[0]:
         for tag in ("NOISE", "DUO", "OD", "FADE", "AI"):  # "OD": legacy Opening-drive positions still lock (D107)
             lock = hedge_lock_vs(s, symbol, tag, day, direction)
@@ -745,6 +749,14 @@ def _of_holds_position(s: Session, sig: Signal, at: datetime) -> bool:
     """D254: like _holds_position, but an Order Flow signal that never became a trade (automation off, account not
     armed, refused by a risk check) stops counting as a position. A booked open trade always keeps the market locked."""
     if not _holds_position(s, sig):
+        return False
+    booked = s.execute(select(Trade.id).where(Trade.signal_id == sig.id).limit(1)).first() is not None
+    return booked or at - sig.bar_time < OF_UNTRADED_HOLD
+
+
+def _of_london_trade(s: Session, sig: Signal, at: datetime) -> bool:
+    """D267: a London signal that became a trade (open or closed), or may still become one (approvals live 90 s)."""
+    if sig.status != "PASS" or (sig.features or {}).get("of_session") != "LONDON":
         return False
     booked = s.execute(select(Trade.id).where(Trade.signal_id == sig.id).limit(1)).first() is not None
     return booked or at - sig.bar_time < OF_UNTRADED_HOLD

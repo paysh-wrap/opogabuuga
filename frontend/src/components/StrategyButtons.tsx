@@ -26,7 +26,7 @@ export interface Strat {
   disabled?: boolean; off_for_now?: string; // D175: Iceberg proxy card greyed out, OFF for now
   ar_side_by_side?: ArSideBySide; // D160: AR Model beside NOISE + pre-session TradingAgents runs
   sizes?: OfSizes; // D253: Order Flow size rows (plan file)
-  london?: { setting: string; enabled: boolean; symbols: string[]; window: [string, string]; gold?: { setting: string; on: boolean } | null } | null; // D253: London session, D257: gold in it
+  london?: { setting: string; enabled: boolean; symbols: string[]; window: [string, string]; max_trades?: number | null; gold?: { setting: string; on: boolean } | null } | null; // D253: London session, D257: gold in it
   new_york?: { symbols: string[]; windows: [string, string][] }[]; // D262: New York entry hours per market (what the gate uses)
   his_hours?: { setting: string; on: boolean; window: [string, string] } | null; // D257: Creamer's hours only
   medium?: { setting: string; on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; // D266: Medium size (evaluations)
@@ -347,7 +347,7 @@ export default function StrategyButtons() {
             <button type="button" data-testid="of-london" aria-pressed={s.london.enabled} disabled={ofSwitch.isPending} onClick={() => ofSwitch.mutate({ setting: s.london!.setting, on: !s.london!.enabled, title: "London session" })}
               className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.london.enabled ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
               {s.new_york && <NewYorkHours rows={s.new_york} />}
-              {s.london.enabled ? "ON" : "OFF"} · London session: {s.london.symbols.join(" + ") || "no market"} {s.london.window[0]}–{s.london.window[1]} ET (UNVERIFIED){s.his_hours?.on && s.london.enabled ? " · paused while Creamer's hours are on" : ""}
+              {s.london.enabled ? "ON" : "OFF"} · London session: {s.london.symbols.join(" + ") || "no market"} {s.london.window[0]}–{s.london.window[1]} ET{s.london.max_trades ? `, at most ${s.london.max_trades} trade${s.london.max_trades === 1 ? "" : "s"} a day` : ""} (UNVERIFIED){s.his_hours?.on && s.london.enabled ? " · paused while Creamer's hours are on" : ""}
               {s.new_york && <span className="block text-xs font-normal text-blueLight">Tap switches London only. New York stays on.</span>}
             </button>
           )}

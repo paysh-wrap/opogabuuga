@@ -873,6 +873,7 @@ def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
             "enabled": cfg.london.enabled,
             "symbols": cfg.london_symbols,
             "window": list(cfg.london.window),
+            "max_trades": cfg.london.max_trades,  # D267
             # D257: gold's own London switch, shown only when the plan trades gold in London at all
             "gold": {"setting": "strategy.order_flow_cfg.london.gold", "on": cfg.london.gold}
             if "MGC" in cfg.instruments and "MGC" in cfg.london.symbols

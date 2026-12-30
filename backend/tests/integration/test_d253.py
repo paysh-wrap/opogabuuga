@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app.config import OrderFlowCfg, load_rules
 from app.engine import order_flow as OF
 from app.engine.trade_plan import Direction
-from app.models import Account, AuditLog, Bar, Event, Signal
+from app.models import Account, AuditLog, Bar, Event, Signal, Trade
 from tests.conftest import WEBHOOK_SECRET
 from tests.integration.test_order_flow import AT, MS, _p, _pm, _rules, _run, _run_mgc
 
@@ -297,7 +297,7 @@ def test_controller_never_trades_more_than_the_size_row(authed, clock, stem, sym
 
 
 # ---------------------------------------------------------------- London session, Fast size, loss steps
-LON = {"enabled": True, "symbols": ["MGC", "MNQ"], "window": ("03:00", "09:30"), "gold": True}
+LON = {"enabled": True, "symbols": ["MGC", "MNQ"], "window": ("03:00", "09:30"), "gold": True, "max_trades": None}
 STEPS = {25: (366, 500), 50: (733, 500), 100: (1100, 500), 150: (1650, 750)}  # loss step, cushion to stop at
 
 
@@ -305,7 +305,7 @@ STEPS = {25: (366, 500), 50: (733, 500), 100: (1100, 500), 150: (1650, 750)}  # 
 def test_london_and_loss_steps_per_plan(path):
     r = load_rules(path).rules
     of = r.strategy.order_flow_cfg
-    assert of.london.model_dump() == {**LON, "gold": False}  # D257: every plan ships without gold in London
+    assert of.london.model_dump() == {**LON, "gold": False, "max_trades": 1}  # D257, D267: every plan ships without gold in London
     assert of.london_on and of.london_symbols == ["MNQ"] and not of.his_hours
     assert of.windows_for("MNQ") == [("03:00", "09:30"), ("09:30", "15:30")]
     assert of.windows_for("MGC") == [("09:30", "15:30")]  # gold keeps New York
@@ -479,7 +479,7 @@ def test_london_card_row_with_gold_on(loaded_rules):
         row = _order_flow_markets({"key": "order_flow"}, _london(loaded_rules, enabled=on))["london"]
         gold = {"setting": "strategy.order_flow_cfg.london.gold", "on": True}
         assert row == {"setting": "strategy.order_flow_cfg.london.enabled", "symbols": ["MGC", "MNQ"],
-                       "enabled": on, "window": ["03:00", "09:30"], "gold": gold}  # fmt: skip
+                       "enabled": on, "window": ["03:00", "09:30"], "max_trades": None, "gold": gold}  # fmt: skip
     row = _order_flow_markets({"key": "order_flow"}, _london(loaded_rules, gold=False))["london"]
     assert row["symbols"] == ["MNQ"] and row["gold"]["on"] is False  # off, but the switch stays visible
 
@@ -530,3 +530,31 @@ def test_medium_on_the_card():
     row = _order_flow_markets({"key": "order_flow"}, r)["medium"]
     assert row == {"setting": "strategy.order_flow_cfg.medium_on", "on": False, "contracts": 8, "max_loss_usd": "250",
                    "a_plus_max_loss_usd": "350"}  # fmt: skip
+
+
+def test_d267_one_london_trade_then_new_york_is_free(client, loaded_rules):
+    """Only a placed trade uses the London slot (open or closed); 09:30 on is not touched."""
+    rules = _london(loaded_rules, max_trades=1)
+
+    def go(s, hhmm, r=rules):
+        return _run(s, r, _p(ms=_ms(hhmm))).updates[0]
+
+    with client.app.state.sessionmaker() as s:
+        first = go(s, "03:10")
+        assert first.status == "PASS"
+        gold = _run_mgc(s, rules, _pm(ms=_ms("03:12"))).updates[0]  # still being placed: the slot is held for MGC too
+        assert (gold.status, gold.reason) == ("SKIP", "OF_LONDON_CAP")
+        second = go(s, "03:30")  # the first never became a trade: the slot is free again
+        assert second.status == "PASS"
+        sig = s.get(Signal, second.signal_id)
+        acct = Account(broker_account_id="LON1", label="LON1", stage="EVAL", drawdown_type="eod")
+        s.add(acct)
+        s.flush()
+        s.add(Trade(account_id=acct.id, signal_id=sig.id, symbol="MNQ", direction="LONG", qty=1, entry=D("20010"),
+                    risk_usd=D("20"), opened_at=AT, mode="PAPER"))  # fmt: skip
+        sig.features = {**sig.features, "state": "CLOSED"}
+        s.commit()
+        third = go(s, "05:00")
+        assert (third.status, third.reason) == ("SKIP", "OF_LONDON_CAP")
+        assert go(s, "09:29").reason == "OF_LONDON_CAP"
+        assert go(s, "09:30").status == "PASS"  # New York
