@@ -155,6 +155,18 @@ def ar_rules(rules: Any) -> dict[str, Any]:
     }
 
 
+def _eval_row(row: Any, on: bool) -> dict[str, Any] | None:
+    """The Medium / Fast row (evaluations only); on = the size really in use. None = the plan has no such row."""
+    if row is None:
+        return None
+    return {
+        "on": on,
+        "contracts": row.contracts,
+        "max_loss_usd": _s(row.max_loss_usd),
+        "a_plus_max_loss_usd": _s(row.a_plus_max_loss_usd),
+    }
+
+
 def size_rules(c: Any) -> dict[str, Any]:
     """D253: the most a trade may be, from the plan file. Every account check can only lower it."""
     ap = c.a_plus
@@ -165,14 +177,8 @@ def size_rules(c: Any) -> dict[str, Any]:
         "london": {"symbols": c.london_symbols, "window": list(c.london.window)}
         if c.london_on
         else None,
-        "fast": {
-            "on": c.fast_on,
-            "contracts": c.fast.contracts,
-            "max_loss_usd": _s(c.fast.max_loss_usd),
-            "a_plus_max_loss_usd": _s(c.fast.a_plus_max_loss_usd),
-        }
-        if c.fast is not None
-        else None,
+        "medium": _eval_row(c.medium, c.medium_active),  # D266
+        "fast": _eval_row(c.fast, c.fast_active),
         "loss_step_usd": _s(c.loss_step_usd),
         "stop_cushion_usd": _s(c.stop_cushion_usd),
     }

@@ -1714,3 +1714,9 @@ stop between 60 and 70 points, so the result is the same and proves nothing eith
 is raised, not removed. UNVERIFIED.
 In theory only, NOT built: a $203 standard cap (2 micros at a 50 point stop). Session profit modelled as normal, spread fitted to the published Fast odds
 (gives 32 % at half the edge, published 31 %): median pass about 89-94 sessions against 103 at $175. Scripts: docs/results/ar_model_v2/stop_70.
+
+## D266 (user 2026-12-29 "yes add the medium switch"): Medium size for Order Flow, 100K evaluations
+`order_flow_cfg.medium` $250 standard / $350 A+, at most 8 micros, switch `medium_on` on the Order Flow card, default OFF, asks before turning on. EVAL
+accounts only, 100K plans only. Turning Medium or Fast on switches the other off; if both are ever saved ON, the smaller (Medium) counts. The loss
+steps, day limits and every account check still apply. In theory (39-session replay, ESTIMATED delta; model in docs/results/ar_model_v2/stop_70): median pass
+about 14 weeks if the edge is real, 25 weeks at half of it, and it fails about 84 % of the time with no edge. UNVERIFIED.

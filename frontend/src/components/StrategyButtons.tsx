@@ -29,6 +29,7 @@ export interface Strat {
   london?: { setting: string; enabled: boolean; symbols: string[]; window: [string, string]; gold?: { setting: string; on: boolean } | null } | null; // D253: London session, D257: gold in it
   new_york?: { symbols: string[]; windows: [string, string][] }[]; // D262: New York entry hours per market (what the gate uses)
   his_hours?: { setting: string; on: boolean; window: [string, string] } | null; // D257: Creamer's hours only
+  medium?: { setting: string; on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; // D266: Medium size (evaluations)
   fast?: { setting: string; on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; // D253: Fast size (evaluations)
   ar_layers?: { key: string; on: boolean; rule: string }[]; // D101: AR Model layers (plan file)
   jj_rules?: { key: string; on: boolean; rule: string }[]; // JJ F.P.T STRAT: his rules with the plan's live numbers
@@ -284,8 +285,8 @@ export default function StrategyButtons() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ["strategies"] }),
   });
   const ofSwitch = useMutation({
-    mutationFn: ({ setting, on, title }: { setting: string; on: boolean; title: string }) =>
-      api("/api/risk/settings", { method: "PUT", body: JSON.stringify({ changes: { [setting]: on }, note: `Order Flow ${title}: ${on ? "on" : "off"}` }) }),
+    mutationFn: ({ setting, on, title, off }: { setting: string; on: boolean; title: string; off?: string }) => // off = the other size, switched off in the same save
+      api("/api/risk/settings", { method: "PUT", body: JSON.stringify({ changes: { [setting]: on, ...(off ? { [off]: false } : {}) }, note: `Order Flow ${title}: ${on ? "on" : "off"}` }) }),
     onSuccess: () => saved.ok(),
     onError: (e, v) => saved.fail(v.title, e),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["strategies"] }),
@@ -362,11 +363,18 @@ export default function StrategyButtons() {
               {s.his_hours.on ? "ON" : "OFF"} · Creamer's hours only: entries {s.his_hours.window[0]}–{s.his_hours.window[1]} ET, no London (UNVERIFIED)
             </button>
           )}
+          {s.medium && (
+            <button type="button" data-testid="of-medium" aria-pressed={s.medium.on} disabled={ofSwitch.isPending}
+              onClick={() => { const m = s.medium!; if (m.on || window.confirm(`Turn MEDIUM on? Each trade on an evaluation account may then lose up to $${Number(m.max_loss_usd)} ($${Number(m.a_plus_max_loss_usd)} on A+)${s.fast?.on ? ". This turns FAST off" : ", more than the normal size. Losing streaks are deeper too"}.`)) ofSwitch.mutate({ setting: m.setting, on: !m.on, title: "Medium size", off: !m.on && s.fast ? s.fast.setting : undefined }); }}
+              className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.medium.on ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
+              {s.medium.on ? "MEDIUM size is ON" : `${s.fast?.on ? "Fast" : "Normal"} size · tap for MEDIUM`}: up to ${Number(s.medium.max_loss_usd)} a trade, ${Number(s.medium.a_plus_max_loss_usd)} on A+, at most {s.medium.contracts} micros, evaluation accounts only (UNVERIFIED)
+            </button>
+          )}
           {s.fast && (
             <button type="button" data-testid="of-fast" aria-pressed={s.fast.on} disabled={ofSwitch.isPending}
-              onClick={() => { const f = s.fast!; if (f.on || window.confirm(`Turn FAST on? Each trade on an evaluation account may then lose up to $${Number(f.max_loss_usd)} ($${Number(f.a_plus_max_loss_usd)} on A+), twice the normal size. Losing streaks are twice as deep too.`)) ofSwitch.mutate({ setting: f.setting, on: !f.on, title: "Fast size" }); }}
+              onClick={() => { const f = s.fast!; if (f.on || window.confirm(`Turn FAST on? Each trade on an evaluation account may then lose up to $${Number(f.max_loss_usd)} ($${Number(f.a_plus_max_loss_usd)} on A+), twice the normal size. Losing streaks are twice as deep too.`)) ofSwitch.mutate({ setting: f.setting, on: !f.on, title: "Fast size", off: !f.on && s.medium?.on ? s.medium.setting : undefined }); }}
               className={`mt-2 w-full rounded-md border px-3 py-2 text-left font-semibold ${s.fast.on ? "toggle-on border-gold bg-gold/10 text-gold" : "toggle-off border-border text-blueLight"} disabled:opacity-50`}>
-              {s.fast.on ? "FAST size is ON" : "Normal size · tap for FAST"}: up to ${Number(s.fast.max_loss_usd)} a trade, ${Number(s.fast.a_plus_max_loss_usd)} on A+, at most {s.fast.contracts} micro{s.fast.contracts === 1 ? "" : "s"}, evaluation accounts only (UNVERIFIED)
+              {s.fast.on ? "FAST size is ON" : s.medium?.on ? "Medium size · tap for FAST" : "Normal size · tap for FAST"}: up to ${Number(s.fast.max_loss_usd)} a trade, ${Number(s.fast.a_plus_max_loss_usd)} on A+, at most {s.fast.contracts} micro{s.fast.contracts === 1 ? "" : "s"}, evaluation accounts only (UNVERIFIED)
             </button>
           )}
           <MoreInfo label="More info + setup" testId={`more-${s.key}`}>

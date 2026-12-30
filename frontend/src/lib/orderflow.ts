@@ -4,7 +4,7 @@ import type { Connection } from "./api";
 export type FlowSource = "estimated" | "tick";
 /** D253: real TradingView footprint bars in the shown session (null = none). live = a message arrived in the last minutes. */
 export interface RealInfo { bars: number; total: number; last_ms: number; closed: boolean; live: boolean }
-export interface OfSizes { contracts: number; max_loss_usd: string | null; a_plus: { contracts: number; max_loss_usd: string | null } | null; london?: { symbols: string[]; window: [string, string] } | null; fast?: { on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; loss_step_usd?: string | null; stop_cushion_usd?: string | null }
+export interface OfSizes { contracts: number; max_loss_usd: string | null; a_plus: { contracts: number; max_loss_usd: string | null } | null; london?: { symbols: string[]; window: [string, string] } | null; medium?: { on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; fast?: { on: boolean; contracts: number; max_loss_usd: string; a_plus_max_loss_usd: string } | null; loss_step_usd?: string | null; stop_cushion_usd?: string | null }
 export interface FlowLevel { p: string; bid: string; ask: string }
 export interface FlowBar {
   time_ms: number; o: string; h: string; l: string; c: string; v: string;
@@ -54,7 +54,7 @@ export function arSummary(a: ArValues | undefined): string {
 export function sizesText(s: OfSizes | undefined): string {
   if (!s) return "";
   const one = (n: number, usd: string | null) => `${n} micro${n === 1 ? "" : "s"}${usd != null ? `, max loss $${Number(usd)}` : ""}`;
-  return `${one(s.contracts, s.max_loss_usd)}${s.a_plus ? ` · A+ setup ${one(s.a_plus.contracts, s.a_plus.max_loss_usd)}` : ""}${s.fast?.on ? ` · FAST on evaluation accounts: ${one(s.fast.contracts, s.fast.max_loss_usd)}, A+ $${Number(s.fast.a_plus_max_loss_usd)}` : ""}${s.london ? ` · London ${s.london.window[0]}–${s.london.window[1]} ET (${s.london.symbols.join(" + ")})` : ""}`;
+  return `${one(s.contracts, s.max_loss_usd)}${s.a_plus ? ` · A+ setup ${one(s.a_plus.contracts, s.a_plus.max_loss_usd)}` : ""}${s.medium?.on ? ` · MEDIUM on evaluation accounts: ${one(s.medium.contracts, s.medium.max_loss_usd)}, A+ $${Number(s.medium.a_plus_max_loss_usd)}` : ""}${s.fast?.on ? ` · FAST on evaluation accounts: ${one(s.fast.contracts, s.fast.max_loss_usd)}, A+ $${Number(s.fast.a_plus_max_loss_usd)}` : ""}${s.london ? ` · London ${s.london.window[0]}–${s.london.window[1]} ET (${s.london.symbols.join(" + ")})` : ""}`;
 }
 
 /** D253: how the size reacts to losses, from the plan file ("" = the plan has no steps). */

@@ -264,6 +264,33 @@ test("D253: London session toggle on the Order Flow card saves only its own sett
   expect(JSON.parse(calls[1]!).changes).toEqual({ "strategy.order_flow_cfg.fast_on": true });
 });
 
+test("D266: Medium asks first, and Medium and Fast switch each other off", async () => {
+  const card = (medium: boolean, fast: boolean) => ({ key: "order_flow", name: "Order Flow", source: "s", verified: false, status: "UNVERIFIED", win_pct: null, profit_factor: null, usd_per_trade: null, trades_per_week: null, held_out_trades: 0, pro25k_pass_pct: null, pro25k_bust_pct: null, period: "NOT tested", note: "n", enabled: true, setting: "strategy.order_flow",
+    medium: { setting: "strategy.order_flow_cfg.medium_on", on: medium, contracts: 8, max_loss_usd: "250", a_plus_max_loss_usd: "350" },
+    fast: { setting: "strategy.order_flow_cfg.fast_on", on: fast, contracts: 10, max_loss_usd: "350", a_plus_max_loss_usd: "450" } });
+  const calls: Record<string, boolean>[] = [];
+  let m = false, f = false;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (init?.method === "PUT") { const ch = JSON.parse(String(init.body)).changes; calls.push(ch); m = ch["strategy.order_flow_cfg.medium_on"] ?? m; f = ch["strategy.order_flow_cfg.fast_on"] ?? f; }
+    return new Response(JSON.stringify(String(url) === "/api/strategies" ? { ...resp, strategies: [...resp.strategies.filter((x: { key: string }) => x.key !== "order_flow"), card(m, f)] } : {}));
+  });
+  vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+  render(<QueryClientProvider client={new QueryClient()}><StrategyButtons /></QueryClientProvider>);
+  expect(await screen.findByTestId("of-medium")).toHaveTextContent("Normal size · tap for MEDIUM: up to $250 a trade, $350 on A+, at most 8 micros, evaluation accounts only");
+  await userEvent.click(screen.getByTestId("of-medium")); // "No" saves nothing
+  expect(calls).toHaveLength(0);
+  await userEvent.click(screen.getByTestId("of-medium"));
+  await waitFor(() => expect(screen.getByTestId("of-medium")).toHaveTextContent("MEDIUM size is ON"));
+  await waitFor(() => expect(screen.getByTestId("of-fast")).toBeEnabled());
+  await userEvent.click(screen.getByTestId("of-fast"));
+  await waitFor(() => expect(screen.getByTestId("of-fast")).toHaveTextContent("FAST size is ON"));
+  expect(screen.getByTestId("of-medium")).toHaveAttribute("aria-pressed", "false");
+  expect(calls).toEqual([
+    { "strategy.order_flow_cfg.medium_on": true, "strategy.order_flow_cfg.fast_on": false },
+    { "strategy.order_flow_cfg.fast_on": true, "strategy.order_flow_cfg.medium_on": false },
+  ]);
+});
+
 test("D167: main strategy first, one strategy ON at a time, four independent fast-pass cards", async () => {
   const calls: string[] = [];
   const fp = (n: string, on: boolean) => ({ key: `fast_pass_${n}`, setting: `strategy.fast_pass_${n}`, title: `${n.toUpperCase()} fast pass (evaluations)`, value: on, on_label: "on", off_label: "off", note: "n",

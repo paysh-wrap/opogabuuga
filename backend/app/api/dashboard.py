@@ -885,6 +885,9 @@ def _order_flow_markets(c: dict[str, object], r: Any) -> dict[str, object]:
             "on": cfg.his_hours,
             "window": list(cfg.his_window),
         },
+        "medium": {"setting": "strategy.order_flow_cfg.medium_on", **(ar_rules(r)["sizes"]["medium"])}
+        if cfg.medium
+        else None,
         "fast": {"setting": "strategy.order_flow_cfg.fast_on", **(ar_rules(r)["sizes"]["fast"])} if cfg.fast else None,
         "ar_layers": ar_rules(r)["layers"],  # D101: ENVIRONMENT → LOCATION → PATH → CONFIRMATION
     }

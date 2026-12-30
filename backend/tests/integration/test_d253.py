@@ -252,6 +252,7 @@ def test_strategy_card_and_page_show_the_sizes(authed):
         "max_loss_usd": str(c.max_loss_usd),
         "a_plus": {"contracts": c.a_plus.contracts, "max_loss_usd": str(c.a_plus.max_loss_usd)},
         "london": {"symbols": ["MNQ"], "window": ["03:00", "09:30"]},  # D257: no gold in London
+        "medium": None,  # D266: only the 100K plans have it
         "fast": {"on": False, "contracts": c.fast.contracts, "max_loss_usd": str(c.fast.max_loss_usd),
                  "a_plus_max_loss_usd": str(c.fast.a_plus_max_loss_usd)},
         "loss_step_usd": str(c.loss_step_usd),
@@ -426,6 +427,11 @@ def test_controller_sizes_london_and_loss_steps(authed, clock):
     ctx.set_rules({"order_flow": True, "order_flow_cfg": of.model_copy(update={"fast_on": True})})
     assert [qty("STANDARD", x) for x in (0, 1100, 2200)] == [10, 6, 3]
     assert qty("STANDARD", 0, wide) == int(350 // per(wide)) and qty("STANDARD", 0, wide, "FUNDED") == 2
+    # D266 Medium: 250 / 350, at most 8 micros, EVAL only; with Fast also saved ON the smaller size counts
+    ctx.set_rules({"order_flow": True, "order_flow_cfg": of.model_copy(update={"fast_on": True, "medium_on": True})})
+    assert [qty("STANDARD", x) for x in (0, 1100, 2200)] == [min(8, int(250 // per(tight))), 5, 2]
+    assert qty("STANDARD", 0, wide) == int(250 // per(wide)) and qty("STANDARD", 0, wide, "FUNDED") == 2
+    assert qty("A+", 0, wide) == int(350 // per(wide))
 
 
 def test_london_is_a_saved_toggle_on_the_card(authed):
@@ -483,3 +489,44 @@ def test_fast_is_never_below_normal(bad):
     of = load_rules(RULES / "lucid_pro_100k.yaml").rules.strategy.order_flow_cfg.model_dump()
     with pytest.raises(ValidationError):
         OrderFlowCfg.model_validate({**of, "fast": {**of["fast"], **bad}})
+
+
+@pytest.mark.parametrize("path", sorted(RULES.glob("lucid_*.yaml")), ids=lambda p: p.stem)
+def test_medium_size_is_off_and_only_on_100k_evaluations(path):
+    r = load_rules(path).rules
+    of = r.strategy.order_flow_cfg
+    on = of.model_copy(update={"medium_on": True})
+    assert not of.medium_on
+    if int(r.account_size) != 100_000:
+        assert of.medium is None and on.size_row("A+", "EVAL") == of.size_row("A+", "EVAL")
+        return
+    assert on.size_row("STANDARD", "EVAL") == (8, 250) and on.size_row("A+", "EVAL") == (8, 350)
+    for stage in ("FUNDED", "LIVE", None):
+        assert on.size_row("STANDARD", stage) == (5, 175) and on.size_row("A+", stage) == (5, 225)
+    both = on.model_copy(update={"fast_on": True})
+    assert both.size_row("STANDARD", "EVAL") == (8, 250) and both.medium_active and not both.fast_active
+
+
+@pytest.mark.parametrize("bad", [{"contracts": 4}, {"max_loss_usd": 100}, {"a_plus_max_loss_usd": 240},
+                                 {"contracts": 11}, {"max_loss_usd": 351, "a_plus_max_loss_usd": 400},
+                                 {"a_plus_max_loss_usd": 451}])  # fmt: skip
+def test_medium_stays_between_normal_and_fast(bad):
+    of = load_rules(RULES / "lucid_pro_100k.yaml").rules.strategy.order_flow_cfg.model_dump()
+    with pytest.raises(ValidationError):
+        OrderFlowCfg.model_validate({**of, "medium": {**of["medium"], **bad}})
+
+
+def test_medium_is_a_saved_switch(authed):
+    key = "strategy.order_flow_cfg.medium_on"
+    for on in (True, False):
+        r = authed.put("/api/risk/settings", json={"changes": {key: on}, "note": "t"})
+        assert r.status_code == 200 and authed.app.state.rules.rules.strategy.order_flow_cfg.medium_on is on, r.text
+
+
+def test_medium_on_the_card():
+    from app.api.dashboard import _order_flow_markets
+
+    r = load_rules(RULES / "lucid_pro_100k.yaml").rules
+    row = _order_flow_markets({"key": "order_flow"}, r)["medium"]
+    assert row == {"setting": "strategy.order_flow_cfg.medium_on", "on": False, "contracts": 8, "max_loss_usd": "250",
+                   "a_plus_max_loss_usd": "350"}  # fmt: skip

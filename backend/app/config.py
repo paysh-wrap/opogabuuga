@@ -457,6 +457,9 @@ class OrderFlowCfg(_M):
     his_window: tuple[str, str] = ("09:30", "11:00")  # ET, his first 90 minutes of New York
     fast: OfFastCfg | None = None  # D253: Fast size row of this plan; None = the switch does nothing
     fast_on: bool = False  # My Settings switch (Order Flow card), default OFF
+    # D266 (user 2026-12-29): the "Medium" size between Normal and Fast, EVAL accounts only; None = not in this plan
+    medium: OfFastCfg | None = None
+    medium_on: bool = False  # My Settings switch, default OFF; with Fast also saved ON the smaller one (Medium) counts
     # D253 (user 2026-12-28, 100K: $1,100 / $500): one step smaller per FULL step lost from the max loss limit,
     # nothing in between; no new order-flow entry with less than stop_cushion_usd left. None = the old brake and floor.
     loss_step_usd: Decimal | None = Field(default=None, gt=0)
@@ -510,14 +513,22 @@ class OrderFlowCfg(_M):
         a, b = self.his_window
         if any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in (a, b)) or not a < b <= self.flat_at:
             raise ValueError("order_flow: his_window is HH:MM, start < end ≤ flat_at")
-        f = self.fast
-        if f is not None and (
-            self.max_loss_usd is None
-            or f.contracts < max(self.contracts, ap.contracts if ap.enabled else 1)
-            or f.max_loss_usd < self.max_loss_usd
-            or f.a_plus_max_loss_usd < max(f.max_loss_usd, ap.max_loss_usd or D(0))
+        for name, f in (("fast", self.fast), ("medium", self.medium)):
+            if f is not None and (
+                self.max_loss_usd is None
+                or f.contracts < max(self.contracts, ap.contracts if ap.enabled else 1)
+                or f.max_loss_usd < self.max_loss_usd
+                or f.a_plus_max_loss_usd < max(f.max_loss_usd, ap.max_loss_usd or D(0))
+            ):
+                raise ValueError(f"order_flow.{name}: never below the normal rows, A+ never below its standard")
+        f, m = self.fast, self.medium
+        if m is not None and (
+            f is None
+            or m.contracts > f.contracts
+            or m.max_loss_usd > f.max_loss_usd
+            or m.a_plus_max_loss_usd > f.a_plus_max_loss_usd
         ):
-            raise ValueError("order_flow.fast: never below the normal rows, A+ never below fast standard")
+            raise ValueError("order_flow.medium: never above the fast row")
         if (self.loss_step_usd is None) != (self.stop_cushion_usd is None):
             raise ValueError("order_flow: loss_step_usd and stop_cushion_usd go together")
         return self
@@ -548,12 +559,22 @@ class OrderFlowCfg(_M):
         lon = self.london
         return "LONDON" if self._in_london(symbol) and lon.window[0] <= hhmm < lon.window[1] else "DAY"
 
+    @property
+    def medium_active(self) -> bool:
+        return self.medium is not None and self.medium_on
+
+    @property
+    def fast_active(self) -> bool:
+        """Never together with Medium: the smaller size wins (D266)."""
+        return self.fast is not None and self.fast_on and not self.medium_active
+
     def size_row(self, grade: str | None, stage: str | None = None) -> tuple[int, Decimal | None]:
         """(most contracts, most one trade may lose) for a signal's stored grade; anything but "A+" = the standard row.
-        The Fast row counts on EVAL accounts only."""
+        The Medium (D266) and Fast rows count on EVAL accounts only."""
         a_plus = self.a_plus.enabled and grade == "A+"
-        if self.fast is not None and self.fast_on and stage == "EVAL":
-            return self.fast.contracts, self.fast.a_plus_max_loss_usd if a_plus else self.fast.max_loss_usd
+        big = self.medium if self.medium_active else self.fast if self.fast_active else None
+        if big is not None and stage == "EVAL":
+            return big.contracts, big.a_plus_max_loss_usd if a_plus else big.max_loss_usd
         if a_plus:
             return self.a_plus.contracts, self.a_plus.max_loss_usd
         return self.contracts, self.max_loss_usd
@@ -1892,6 +1913,7 @@ class RulesConfig(_M):
             "order_flow_cfg.contracts": st.order_flow_cfg.contracts,
             "order_flow_cfg.a_plus.contracts": st.order_flow_cfg.a_plus.contracts,
             "order_flow_cfg.fast.contracts": st.order_flow_cfg.fast.contracts if st.order_flow_cfg.fast else 0,
+            "order_flow_cfg.medium.contracts": st.order_flow_cfg.medium.contracts if st.order_flow_cfg.medium else 0,
         }
         for table in (st.size_table, st.size_table_high, st.size_table_eval, st.size_table_eval_high):
             for t in table:

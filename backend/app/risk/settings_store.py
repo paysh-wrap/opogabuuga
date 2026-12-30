@@ -73,6 +73,7 @@ MY_SETTINGS_KEYS: frozenset[str] = frozenset(
         "strategy.order_flow_cfg.london.gold",  # D257: gold in the London session (Order Flow card)
         "strategy.order_flow_cfg.his_hours",  # D257: Creamer's hours only (Order Flow card)
         "strategy.order_flow_cfg.fast_on",  # D253: Fast size, EVAL accounts only (Order Flow card)
+        "strategy.order_flow_cfg.medium_on",  # D266: Medium size, EVAL accounts only (Order Flow card)
         "strategy.order_flow_cfg.ta_advisor",  # D109: TradingAgents advisor toggle (Order Flow page)
         "strategy.order_flow_cfg.ar_side_by_side",  # D160: AR Model beside NOISE on a different free account
         "strategy.ai_duo_cfg.markets",
