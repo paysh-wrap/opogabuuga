@@ -113,7 +113,7 @@ strategy:   # D63: per-account auto size (size_table). Previous: D58 (user 2026-
       path_max_zone: AVR      # move already beyond this Asia + ATR zone (with the trade) = not A+
     brake_below: 0.5          # D115 1 micro while (equity - MLL) < 50% of the MLL (the size-table brake)
     instruments: [MNQ, MGC]
-    max_risk_ticks: 240       # D247: ~60 pt MNQ stop beyond a 5-minute absorption
+    max_risk_ticks: 280       # D265 (user 2026-12-29; was 240): 70 pt, so a 69 pt MNQ stop fits; the $ caps still size the trade; UNVERIFIED
     max_risk_ticks_mgc: 120   # D247: gold keeps the old limit ($120 a micro)
     max_per_day: 4            # D247: a CAP (teacher takes 0-2), never a target; 2 losses in a row stop the day
     entry_cutoff: "15:30"     # D253 (user 2026-12-28; was 11:00): no new entries after this ET time; UNVERIFIED

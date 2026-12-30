@@ -1706,3 +1706,11 @@ One button now shows both sessions. Tapping it still switches London only, and i
 ## D264 (user 2026-12-29 "yes add a later button"): "Later" on the update lock screen
 The lock screen kept the owner out during trading hours when GitHub could not be reached. "Later" opens the app on the old version until the tab
 closes or a newer version comes out; the banner still offers the update. The members' app (client channel) keeps the forced update. Trading is unchanged.
+
+## D265 (user 2026-12-29 "raise the stop limit so his 69 point trades fit"): MNQ stop limit 60 to 70 points, 100K plans
+`order_flow_cfg.max_risk_ticks` 240 to 280 in lucid_pro_100k and lucid_flex_100k. Gold, other plan sizes, dollar caps and all other checks unchanged: a 69 point
+stop trades 1 micro (about -$140). Check on 21 stored New York sessions (Oct 19 - Nov 16, ESTIMATED delta, short warm-up): 13 trades, none with a
+stop between 60 and 70 points, so the result is the same and proves nothing either way. An older study let ALL wide stops through and lost, so the limit
+is raised, not removed. UNVERIFIED.
+In theory only, NOT built: a $203 standard cap (2 micros at a 50 point stop). Session profit modelled as normal, spread fitted to the published Fast odds
+(gives 32 % at half the edge, published 31 %): median pass about 89-94 sessions against 103 at $175. Scripts: docs/results/ar_model_v2/stop_70.
