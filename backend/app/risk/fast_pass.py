@@ -78,6 +78,11 @@ def funded_day_stop_hit(
     return day_profit >= pct / Decimal(100) * eval_target
 
 
+def order_flow_alone(st: Any) -> bool:
+    """D269: Order Flow is the chosen strategy and MAIN (NOISE / CANDACE) is off: no add-on of MAIN may open a trade."""
+    return bool(st.order_flow) and not (st.noise or st.candace_ict)
+
+
 def late_day_size(
     late_on: bool,
     fast_on: bool,

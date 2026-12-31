@@ -1731,3 +1731,8 @@ on profit is unknown. UNVERIFIED.
 `order_flow_cfg.stop_after_wins: 3` in every plan, per account, whole session (London + New York); reason CONSECUTIVE_WINS. A trade closed at zero or better
 counts as a win, as in the existing win streak. With the cap of 4 a day it can only remove the 4th trade after 3 straight wins. Two losses in a row still stop.
 Other strategies unchanged. NOT measured (no stored trade list). The user also decided: no minimum stop, the chart sets it. UNVERIFIED.
+
+## D269 (user 2026-12-31 "Only order flow strategy should be trading"): add-ons of MAIN never open a trade beside Order Flow
+With Order Flow ON and NOISE / CANDACE OFF, the late-day leg, the MGC add-on pair and the afternoon fade may only close, never open: no signal, and the order
+path refuses too (ORDER_FLOW_ONLY). Before this the late-day option had its own switch and still made a 15:00 signal; with the plan's fast pass also ON it
+could have traded on an evaluation. The combined option MAIN + ORDER FLOW (D175) is unchanged. Tighten-only.

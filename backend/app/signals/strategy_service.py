@@ -44,6 +44,7 @@ from app.engine.filters import in_windows, news_block
 from app.engine.trade_plan import Direction
 from app.indicators.bars import Bar as IBar
 from app.models import Bar, BiasDecision, Signal, SignalGate, Trade, TradePlanRow
+from app.risk import fast_pass
 from app.risk.early_close import entries_blocked as early_entries_blocked
 from app.signals.service import CalendarProvider, SignalUpdate
 
@@ -1464,18 +1465,19 @@ def run(
         r = _iso(out, "run_candace_ict", run_candace_ict, s, rules, clock, calendar, at, exits_only)
         out.updates += r.updates
         out.exits += r.exits
+    addon_exits = exits_only or fast_pass.order_flow_alone(st)  # D269: MAIN's add-ons may still close, never open
     if st.fast_pass_late_day and symbol == st.late_day_cfg.symbol:  # D166: the controller gates it per account
-        r = _iso(out, "run_late_day", run_late_day, s, rules, clock, calendar, at, exits_only)
+        r = _iso(out, "run_late_day", run_late_day, s, rules, clock, calendar, at, addon_exits)
         out.updates += r.updates
         out.exits += r.exits
     if st.mgc_noise_candace:  # D165: the MGC pair — own market switch, fixed 1 micro, no AI advisor
         mc = st.mgc_noise_candace_cfg
         if symbol == mc.noise.symbol:
-            r = _iso(out, "run_noise", run_noise, s, rules, clock, calendar, at, exits_only, mc.noise, "MGC_NOISE")
+            r = _iso(out, "run_noise", run_noise, s, rules, clock, calendar, at, addon_exits, mc.noise, "MGC_NOISE")
             out.updates += r.updates
             out.exits += r.exits
         if st.fast_pass_late_day and symbol == mc.late.symbol:  # D184: same option switch as the MNQ late-day leg
-            r = _iso(out, "run_late_day", run_late_day, s, rules, clock, calendar, at, exits_only, mc.late, "MGC_LATE_DAY")
+            r = _iso(out, "run_late_day", run_late_day, s, rules, clock, calendar, at, addon_exits, mc.late, "MGC_LATE_DAY")
             out.updates += r.updates
             out.exits += r.exits
         if symbol == mc.candace.symbol:
@@ -1488,7 +1490,7 @@ def run(
                 clock,
                 calendar,
                 at,
-                exits_only,
+                addon_exits,
                 mc.candace,
                 "MGC_CANDACE",
             )

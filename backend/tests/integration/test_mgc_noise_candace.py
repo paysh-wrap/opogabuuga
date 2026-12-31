@@ -21,7 +21,7 @@ def _rules(loaded_rules, on=True, **cand):
     r = loaded_rules.rules
     m = r.strategy.mgc_noise_candace_cfg
     m = m.model_copy(update={"candace": m.candace.model_copy(update=cand)}) if cand else m
-    st = r.strategy.model_copy(update={"mgc_noise_candace": on, "mgc_noise_candace_cfg": m})
+    st = r.strategy.model_copy(update={"order_flow": False, "mgc_noise_candace": on, "mgc_noise_candace_cfg": m})
     return r.model_copy(update={"strategy": st})
 
 
@@ -90,7 +90,7 @@ def test_controller_trades_one_micro(authed, clock):
     st.controller.mode = "FULL"
     st.controller.adapter.sim.last["MGC"] = D(4000)
     h = st.controller.rules
-    h.rules = h.rules.model_copy(update={"strategy": h.rules.strategy.model_copy(update={"mgc_noise_candace": True})})
+    h.rules = h.rules.model_copy(update={"strategy": h.rules.strategy.model_copy(update={"order_flow": False, "mgc_noise_candace": True})})
     with st.sessionmaker() as s:
         x = SS._new_signal(
             s, FixedClock(AT), symbol="MGC", key="MGC-NOISE-x-1", direction=Direction.SHORT, at=AT,

@@ -37,7 +37,7 @@ def _rules(loaded_rules, on=True):
     r = loaded_rules.rules
     mnq = r.instruments["MNQ"].model_copy(update={"enabled": True})
     return r.model_copy(
-        update={"strategy": r.strategy.model_copy(update={"fast_pass_late_day": on}),
+        update={"strategy": r.strategy.model_copy(update={"fast_pass_late_day": on, "order_flow": False}),
                 "instruments": {**r.instruments, "MNQ": mnq}}
     )  # fmt: skip
 
@@ -92,7 +92,7 @@ def _setup(
         a.mll, a.mll_peak = D(balance) - cushion, D(balance)
         s.commit()
     h = st.controller.rules
-    upd = {"fast_pass_late_day": late, "fast_pass_100k": fast, "fast_pass_100k_cfg": cfg, "fast_pass_25k_cfg": CFG25}
+    upd = {"order_flow": False, "fast_pass_late_day": late, "fast_pass_100k": fast, "fast_pass_100k_cfg": cfg, "fast_pass_25k_cfg": CFG25}
     rules = h.rules.model_copy(update={"strategy": h.rules.strategy.model_copy(update=upd)})
     if internal:
         rules = rules.model_copy(update={"internal": rules.internal.model_copy(update=internal)})
@@ -230,3 +230,24 @@ def test_paper_only_applies_to_late_day_and_mgc_strategies(authed, clock):
             sid = x.id
         [res] = asyncio.run(st.controller.execute(sid, "automation", only=[aid]))
         assert not res.ok and res.reason == "PAPER_ONLY_STRATEGY", (mode, res)
+
+
+@pytest.mark.parametrize(("flow", "noise", "signal"), [(True, False, False), (True, True, True), (False, False, True)])
+def test_d269_order_flow_alone_blocks_the_late_day_signal(client, loaded_rules, flow, noise, signal):
+    rules = _rules(loaded_rules)
+    st = rules.strategy.model_copy(update={"order_flow": flow, "noise": noise, "candace_ict": False})
+    rules = rules.model_copy(update={"strategy": st})
+    with client.app.state.sessionmaker() as s:
+        _store(s, history() + [b for b in session(DAY, D(20000), D(20)) if b.close_time.astimezone(UTC) <= AT])
+        out = SS.run(s, rules=rules, clock=FixedClock(AT), calendar=lambda _d: [], symbol="MNQ", tf="1", at=AT)
+        keys = [s.get(Signal, u.signal_id).model_key for u in out.updates]
+        assert any("-LATE-" in x for x in keys) is signal, (keys, out.errors)
+
+
+def test_d269_order_flow_alone_blocks_the_late_day_order(authed, clock):
+    st, aid = _setup(authed, clock)
+    h = st.controller.rules
+    s2 = h.rules.strategy.model_copy(update={"order_flow": True, "noise": False, "candace_ict": False})
+    h.rules = h.rules.model_copy(update={"strategy": s2})
+    res, sz = _run(st, aid)
+    assert not res.ok and res.reason == "ORDER_FLOW_ONLY" and sz == [] and not st.controller.om.trades

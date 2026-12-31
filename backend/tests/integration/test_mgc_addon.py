@@ -211,7 +211,7 @@ def test_mgc_late_day_signal_only_with_both_switches(client, loaded_rules):
         at = datetime(2026, 10, 9, 19, 0, tzinfo=UTC)  # 15:00 ET
 
         def go(on, late):
-            st = r.strategy.model_copy(update={"mgc_noise_candace": on, "fast_pass_late_day": late})
+            st = r.strategy.model_copy(update={"order_flow": False, "mgc_noise_candace": on, "fast_pass_late_day": late})
             return SS.run(s, rules=r.model_copy(update={"strategy": st}), clock=FixedClock(at),
                           calendar=lambda _d: [], symbol="MGC", tf="1", at=at)  # fmt: skip
 

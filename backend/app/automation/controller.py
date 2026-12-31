@@ -76,6 +76,7 @@ from app.risk.fast_pass import (
     fast_pass_size,
     funded_day_stop_hit,
     late_day_size,
+    order_flow_alone,
     plan_fast_pass,
     stage_switch_on,
 )
@@ -145,6 +146,9 @@ def fit_cfg(st: Any, mode: str) -> tuple[str, Any, int] | None:
 
 
 TWO_LEG_MODES = ("OKALA_8020",)
+
+
+MAIN_ADDONS = frozenset({"PM_FADE", "LATE_DAY", "MGC_NOISE", "MGC_CANDACE", "MGC_LATE_DAY"})  # D269: extras of MAIN
 
 
 def _strategy_day_limits(lim: Any, strategy: str | None, rules: Any) -> Any:
@@ -726,6 +730,8 @@ class Controller:
         fp = fast_pass_size(fp_on, fp_cfg, a.stage, acct_size, strategy, base, sw_on, r.strategy.mgc_noise_candace)
         funded_fp = fp is not None and a.stage != "EVAL"  # D180: funded / live guards stay on top of the same size
         late = None
+        if strategy in MAIN_ADDONS and order_flow_alone(r.strategy):
+            return AccountResult(a.id, False, "ORDER_FLOW_ONLY")  # D269: second lock behind the signal side
         if strategy == "MGC_LATE_DAY" and (a.stage != "EVAL" or not r.strategy.fast_pass_late_day):
             return AccountResult(a.id, False, "LATE_DAY_NOT_ACTIVE")  # D184: same gate as the MNQ late-day leg
         if strategy == "LATE_DAY":  # D166: only with the plan's fast pass ON + the late option ON, EVAL, own size
