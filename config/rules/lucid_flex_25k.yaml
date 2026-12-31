@@ -118,6 +118,7 @@ strategy:   # D63: per-account auto size (size_table). Previous: D58 (user 2026-
     max_per_day: 4            # D247: a CAP (teacher takes 0-2), never a target; 2 losses in a row stop the day
     entry_cutoff: "15:30"     # D253 (user 2026-12-28; was 11:00): no new entries after this ET time; UNVERIFIED
     entry_windows: [["09:30", "15:30"]]   # D253 (user): Order Flow only, lunch included; other strategies keep internal.windows
+    stop_after_wins: 3        # D268 (user 2026-12-30): 3 wins in a row end the day (2 losses in a row already do)
     london: {enabled: true, symbols: [MGC, MNQ], window: ["03:00", "09:30"], gold: false, max_trades: 1}   # D267 (user 2026-12-30): one London trade a day; D257 (user 2026-12-28): no gold in London (switch on the card); D253 (user): London session, same sizes; switch on the card; UNVERIFIED
     fast: {contracts: 1, max_loss_usd: 116, a_plus_max_loss_usd: 150}   # D253 (user): "Fast" size, twice the normal dollars, EVAL accounts only; UNVERIFIED
     fast_on: false            # D253 (user): starts on Normal; switch on the Order Flow card

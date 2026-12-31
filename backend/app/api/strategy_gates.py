@@ -231,8 +231,9 @@ def describe(r: Any) -> list[dict[str, Any]]:
             "DAILY_CAP",
             "Daily cap",
             f"At most {of.max_per_day} per day"
-            + (f", at most {of.london.max_trades} of them in London." if of.london_on and of.london.max_trades else "."),
-            ("OF_DAILY_CAP", "OF_LONDON_CAP"),
+            + (f", at most {of.london.max_trades} of them in London." if of.london_on and of.london.max_trades else ".")
+            + (f" {of.stop_after_wins} wins in a row end the day." if of.stop_after_wins else ""),
+            ("OF_DAILY_CAP", "OF_LONDON_CAP", "CONSECUTIVE_WINS"),
         ),
         _lucid_step(),
         _g("FLAT", "Flat", f"Closed from {of.flat_at} ET.", (), "exit"),

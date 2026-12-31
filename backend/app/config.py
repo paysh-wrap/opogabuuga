@@ -449,6 +449,7 @@ class OrderFlowCfg(_M):
     max_loss_usd: Decimal | None = Field(default=None, gt=0)  # D248: most one order-flow trade may lose
     max_risk_ticks_mgc: int = Field(default=120, ge=1)  # D247: gold ticks are twice the dollars of MNQ
     max_per_day: int = Field(default=4, ge=1, le=10)  # a cap, never a target
+    stop_after_wins: int | None = Field(default=None, ge=1, le=10)  # D268: wins in a row that end the day (None = off)
     entry_cutoff: str = "11:00"  # D247: no new entries after this ET time ("" = no cutoff)
     # D253 (user 2026-12-28): Order Flow's own entry hours (ET); None = the market's hours (lunch excluded)
     entry_windows: list[tuple[str, str]] | None = None

@@ -148,10 +148,12 @@ TWO_LEG_MODES = ("OKALA_8020",)
 
 
 def _strategy_day_limits(lim: Any, strategy: str | None, rules: Any) -> Any:
-    """D247: the 5-minute AR Model may take up to order_flow_cfg.max_per_day (4) entries; losses-in-a-row stop unchanged."""
+    """D247: the 5-minute AR Model may take up to order_flow_cfg.max_per_day (4) entries; losses-in-a-row stop unchanged.
+    D268: stop_after_wins wins in a row end the account's day for Order Flow."""
     if strategy != "ORDER_FLOW":
         return lim
-    return replace(lim, max_trades=max(lim.max_trades, rules.strategy.order_flow_cfg.max_per_day))  # first target leg + stop-to-entry runner (2+ micros)
+    of = rules.strategy.order_flow_cfg
+    return replace(lim, max_trades=max(lim.max_trades, of.max_per_day), stop_after_wins=of.stop_after_wins)  # first target leg + stop-to-entry runner (2+ micros)
 RESTART_UNMANAGED = "RESTART_UNMANAGED"  # paused_reason: a restart found a position nothing manages
 NO_PNL_PAUSE_S = 60  # D232: seconds without live P&L before the account pauses (entries are blocked from the start)
 CLOSE_GRACE_S = 60  # flat at the broker but no exit fill seen this long → close with a loud "P&L unverified" alert

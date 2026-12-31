@@ -33,11 +33,14 @@ class DayLimits:
     one_to_one: bool = False
     extended_max_trades: int = 0
     extend_after_win_streak: int = 0
+    stop_after_wins: int | None = None  # D268: this many wins in a row end the day (None = off)
 
 
 def day_stop_reason(day: DayState, lim: DayLimits, consistency: ConsistencyLimits | None) -> str | None:
     if day.consecutive_losses_today >= lim.max_consecutive_losses:
         return "CONSECUTIVE_LOSSES"
+    if lim.stop_after_wins is not None and day.current_win_streak_today >= lim.stop_after_wins:
+        return "CONSECUTIVE_WINS"
     if consistency is not None and day_stopped(day.today_profit_for_consistency, consistency):
         return "CONSISTENCY_DAY_STOP"
     # D7: in 1:1 mode trades 4–5 only while today's win streak is ≥ 3 (a loss on the 4th ends the day)

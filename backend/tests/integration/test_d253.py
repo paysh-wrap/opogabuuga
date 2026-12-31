@@ -558,3 +558,35 @@ def test_d267_one_london_trade_then_new_york_is_free(client, loaded_rules):
         assert (third.status, third.reason) == ("SKIP", "OF_LONDON_CAP")
         assert go(s, "09:29").reason == "OF_LONDON_CAP"
         assert go(s, "09:30").status == "PASS"  # New York
+
+
+@pytest.mark.parametrize("path", sorted(RULES.glob("lucid_*.yaml")), ids=lambda p: p.stem)
+def test_d268_three_wins_stop_order_flow_only(path):
+    from app.automation import state as ST
+    from app.automation.controller import _strategy_day_limits
+
+    r = load_rules(path).rules
+    base = ST.day_limits(r, "EVAL")
+    of = _strategy_day_limits(base, "ORDER_FLOW", r)
+    assert of.stop_after_wins == 3 and of.max_consecutive_losses == base.max_consecutive_losses
+    assert _strategy_day_limits(base, "NOISE", r).stop_after_wins is None
+
+
+def test_d268_the_order_path_refuses_after_three_wins(authed, clock):
+    from app.automation import state as ST
+    from tests.integration import test_rule_matrix as M
+
+    ctx = M.Ctx(authed.app, clock, authed, "lucid_pro_100k")
+    r = ctx.set_rules({"order_flow": True})
+    i = r.instrument("MGC")
+    spec = next(x for x in M.SPECS if x.mode == "ORDER_FLOW" and x.symbol == "MGC")
+    pts = (i.min_stop_ticks or r.trade_plan.min_stop_ticks) * i.tick * D("1.5")
+    for wins, want in ((2, None), (3, "CONSECUTIVE_WINS")):
+        aid = ctx.account("EVAL")
+        with ctx.st.sessionmaker() as s:
+            ds = ST.day_stats(s, s.get(Account, aid), clock.now())
+            ds.trades, ds.win_streak = 3, wins
+            s.commit()
+        res = ctx.execute(ctx.signal(spec, pts, f"w{wins}"), aid)
+        assert bool(ctx.trades(aid)) is (want is None) and (want is None or res[0].reason == want), res
+        ctx.flat_all()

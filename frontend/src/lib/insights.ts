@@ -31,6 +31,7 @@ const SKIP_LABELS: Record<string, string> = {
   NEAR_MLL: "Too close to the max loss limit",
   DRAWDOWN_TOO_DEEP: "Drawdown too deep",
   CONSECUTIVE_LOSSES: "Too many losses in a row",
+  CONSECUTIVE_WINS: "Won 3 in a row: done for the day",
   MAX_TRADES: "Max trades for the day reached",
   CUSHION_MAX_TRADES: "Cushion level allows no more trades today",
   CUSHION_STOP: "Cushion too low to trade",

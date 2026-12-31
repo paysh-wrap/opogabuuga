@@ -1726,3 +1726,8 @@ about 14 weeks if the edge is real, 25 weeks at half of it, and it fails about 8
 Only a placed trade counts, or a signal of the last 5 minutes that may still be placed. New York hours, the shared cap of 4 and the two-losses-in-a-row stop
 are unchanged, and the London trade still counts in both. Tighten-only. NOT measured: the trade list of the 39-session replay is not stored, so its effect
 on profit is unknown. UNVERIFIED.
+
+## D268 (user 2026-12-30 "if we win 3 in a row to stop for the day"): three wins in a row end the Order Flow day
+`order_flow_cfg.stop_after_wins: 3` in every plan, per account, whole session (London + New York); reason CONSECUTIVE_WINS. A trade closed at zero or better
+counts as a win, as in the existing win streak. With the cap of 4 a day it can only remove the 4th trade after 3 straight wins. Two losses in a row still stop.
+Other strategies unchanged. NOT measured (no stored trade list). The user also decided: no minimum stop, the chart sets it. UNVERIFIED.

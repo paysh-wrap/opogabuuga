@@ -549,3 +549,11 @@ def test_tp_fit_waiver_is_noise_only_other_fixed_size_modes_shrink_to_the_cap():
     # NOISE keeps the N6 waiver (live day stop instead): same day, no TP fit
     r = run(plan=plan, lim=_fixed(5), acct_dll=None, day=DayState(1, 0, 1, D(400), D(400)))
     assert r.ok and r.contracts == 5
+
+
+def test_d268_wins_in_a_row_end_the_day_only_when_set():
+    lim = DayLimits(4, 2, stop_after_wins=3)
+    assert day_stop_reason(DayState(3, 0, 3, D(300), D(300)), lim, None) == "CONSECUTIVE_WINS"
+    assert day_stop_reason(DayState(3, 0, 2, D(100), D(100)), lim, None) is None  # loss, win, win
+    assert day_stop_reason(DayState(3, 0, 3, D(300), D(300)), DayLimits(4, 2), None) is None  # off
+    assert day_stop_reason(DayState(3, 2, 0, D(-300), D(0)), lim, None) == "CONSECUTIVE_LOSSES"
